@@ -541,7 +541,6 @@ export class ArchiveRoom {
 
   private file() {
     const s = this.s; this.filing = true; this.filedN++; this.lightT = 0;
-    s.floorText(s.x, s.y - 110, 'FILED', '#f0d8b0', 18, 900);
     this.playSample('sfx_filed', 0.7);
     // Fern's one hint, after the first filing; a second, plainer one after the next
     if (!s.save.seen.includes('a13filed')) { s.save.seen.push('a13filed'); writeSave(s.save); s.say('fern', "It reads everything. Don't be read.", 2600, { box: true }); }

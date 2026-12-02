@@ -22,7 +22,7 @@ Danishpreet (pt202u): Dez's design is good, but awake he stood right in front of
 
 **The lit moment** (`archive.ts`, no circles or rings): as lightT climbs, `focusK` (0..1, smoothstep) narrows the beam (x0.68), brightens it (x2.1), thins and brightens the slit bars and adds a hot core line, and raises the hum (rate +0.34, volume +0.16). Small flat file-card fragments (rotated quads, cream) lift off Noor and drift toward the Keeper's drawers (`DRAWERS` 690,425), where a flat warm slit pulses as they land. On FILED a 16-piece burst flies to the drawers while she dissolves (0.30 s); she reappears at the doorway as seven fragments settle on her (0.30 s). Fairness is unchanged: the head still moves first (>= 1.2 s before any filing), the beam never gets faster, the grace after respawn stays 1.2 s, no damage.
 
-**`FILED` floor text.** Pre-existing since GB-5 (`11a88b7`). The wording is unchanged. Its on-screen life is 900 ms (was 1100 ms) to match the shorter fade. Left in place: Danishpreet dislikes overlay text that doesn't sit in the world, but this was not added here.
+**`FILED` floor text: removed (GB-10, Danishpreet pt203u).** It dated from GB-5 and is gone; the filing moment is the fragment burst to the drawers, the dissolve/reappear fade and `sfx_filed`. Test: no `FILED` text object exists while she is filed.
 
 **1x visibility.** The FILED burst of cream file-card fragments is readable at 1x as they fly toward the drawers. The earlier lift-off during the 0.7 s focus, and the slit narrowing, are subtle at 1x and easy to miss. The hum rise is heard, not seen.
 
