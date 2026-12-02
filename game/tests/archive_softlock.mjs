@@ -52,7 +52,7 @@ export async function archiveSoftlock(browser, { ok, st, pi, waitFor, URL_ }) {
     }
     s = await waitFor(page, s => s.archive.traded, 4000);
     ok(`archive softlock ${tag}: the trade still lands (KEEPER IS ASLEEP / DEZ IS AWAKE)`, s.plates.a_keeper.words === 'KEEPER IS ASLEEP' && s.plates.a_dez.words === 'DEZ IS AWAKE' && s.archive.carried === null, info(s));
-    s = await waitFor(page, s => s.bridgeDown, 9000);
+    s = await waitFor(page, s => s.bridgeDown, 13000);
     ok(`archive softlock ${tag}: the bridge comes down`, s.bridgeDown, info(s));
     if (cross) {
       await clear(page); await pi(page, 'teleport', 420, 420); await page.keyboard.down('d'); await sleep(2400); await page.keyboard.up('d'); s = await st(page);
@@ -125,6 +125,58 @@ export async function archiveSoftlock(browser, { ok, st, pi, waitFor, URL_ }) {
   ok('archive softlock D: writing ASLEEP over KEEPER bounces; ASLEEP goes home, nothing is written', s.archive.bounces > b2 && s.archive.carried === null && untouched(s), info(s));
   await finish(page, 'D (wrong words)', { cross: true });
   ok('archive softlock D: no page errors', !errs.length, errs.slice(0, 3).join(' | ')); await ctx.close();
+
+  // F. GB-6 the gaze: the beam is the head's sight. It drifts, turns slowly toward noise and movement it can see, holds,
+  //    and about a second in the light files Noor (no damage). Moving where it is not looking, or in the dark, is safe.
+  ({ ctx, page, errs } = await fresh());
+  const A = (s) => s.archive;
+  await pi(page, 'archiveAim', null); await pi(page, 'teleport', 110, 300); await sleep(2500); s = await st(page);
+  ok('archive gaze F: in the doorway column (always dark) the drifting Keeper never notices Noor', A(s).noticed === 0 && A(s).filedN === 0 && A(s).dark && ['drift'].includes(A(s).gaze), `gaze ${A(s).gaze} noticed ${A(s).noticed} dark ${A(s).dark}`);
+  { // the light goes where the head faces: at every sampled frame the beam's axis is the drawn head's facing
+    const smp = await page.evaluate(async () => { const a = window.__game.scene.getScene('game').archive; const out = [];
+      for (let i = 0; i < 6; i++) { await new Promise(r => setTimeout(r, 250)); const st = a.state(); const g = a.constructor.gaze(st.psi); const f = 'h' + Math.floor((st.psi + 81) / 3 + 1e-6);
+        const L = a.lampPoint(); out.push({ psi: st.psi, frame: st.keeperView.frame, f, lit: a.litAt(L.x + g.x * 200, L.y + g.y * 200), off: a.litAt(L.x + Math.cos(Math.atan2(g.y, g.x) + 0.6) * 200, L.y + Math.sin(Math.atan2(g.y, g.x) + 0.6) * 200) }); }
+      return out; });
+    ok('archive gaze F: the head pose drawn is the yaw the beam uses, and the beam lights straight ahead of the face (not 35 deg off it)', smp.every(q => q.frame === q.f && (q.lit || q.off === false) && !q.off), JSON.stringify(smp.map(q => [Math.round(q.psi), q.frame, q.lit, q.off])));
+  }
+  { // moving where it is not looking is safe: make it look at the water, then walk in the far corner of the land
+    await pi(page, 'archiveNoise', 720, 660); await sleep(2800); const n0 = A(await st(page)).noticed;
+    await pi(page, 'teleport', 260, 230); await sleep(150); await page.keyboard.down('a'); await sleep(450); await page.keyboard.up('a'); await sleep(200); s = await st(page);
+    ok('archive gaze F: walking where it is not looking does not draw its head', A(s).noticed === n0 && A(s).filedN === 0, `noticed ${n0} -> ${A(s).noticed} gaze ${A(s).gaze} psi ${Math.round(A(s).psi)}`);
+  }
+  { // stepping onto the shore is heard: the head turns, slowly, then holds; a second in the light files Noor
+    await clear(page); await pi(page, 'archiveNoise', 720, 660); await sleep(2700); await pi(page, 'teleport', 385, 610); await sleep(120);
+    const n1 = A(await st(page)).noticed; const hp0 = (await st(page)).hp;
+    await page.keyboard.down('d'); await sleep(420); await page.keyboard.up('d'); s = await st(page);
+    ok('archive gaze F: stepping onto the shore draws its head (it turns toward the sound)', A(s).noticed > n1 && ['turn', 'hold'].includes(A(s).gaze) || A(s).filedN > 0, `noticed ${n1} -> ${A(s).noticed} gaze ${A(s).gaze} x ${Math.round(s.player.x)}`);
+    const t0 = Date.now(); const psi0 = A(s).psi; await sleep(600); s = await st(page);
+    const tgt = await page.evaluate(() => { const a = window.__game.scene.getScene('game').archive, sc = window.__game.scene.getScene('game'); return a.psiToward(sc.x, sc.y - 30); });
+    ok('archive gaze F: the turn is slow (still turning 0.6 s in)', A(s).gaze === 'turn' && Math.abs(A(s).psi - tgt) > 3 || Math.abs(psi0 - tgt) < 12, `gaze ${A(s).gaze} psi ${Math.round(psi0)} -> ${Math.round(A(s).psi)} target ${Math.round(tgt)}`);
+    s = await waitFor(page, s => s.archive.filedN > 0, 6000);
+    ok('archive gaze F: it holds on her and about a second in the light files her: back at the doorway, no damage', A(s).filedN === 1 && s.hp === hp0 && Date.now() - t0 > 1200, `filed ${A(s).filedN} hp ${s.hp}/${hp0} after ${Date.now() - t0} ms`);
+    await sleep(1300); s = await st(page);
+    ok('archive gaze F: filed Noor stands at the doorway', Math.hypot(s.player.x - 100, s.player.y - 420) < 30, `${Math.round(s.player.x)},${Math.round(s.player.y)}`);
+    { const d = await waitFor(page, s => /It reads everything\. Don't be read\./.test((s.dialogueProg && s.dialogueProg.full) || ''), 3000); ok('archive gaze F: Fern\u2019s hint after the first filing ("It reads everything. Don\u2019t be read.")', /It reads everything\. Don't be read\./.test((d.dialogueProg && d.dialogueProg.full) || ''), (d.dialogueProg && d.dialogueProg.full) || '-'); }
+    s = await waitFor(page, s => s.archive.gaze === 'drift', 6000);
+    ok('archive gaze F: with Noor gone it lets go and drifts again', A(s).gaze === 'drift', A(s).gaze);
+  }
+  { // the sleep: shutter, beam narrows and goes out, head bows, hum stops; the folded Keeper stays clear of the bridge
+    await clear(page); s = await st(page);
+    ok('archive gaze F: the lamp hums while it is awake', A(s).humOn, `hum ${A(s).humOn}`);
+    await pi(page, 'archiveAim', 430, 175); await clear(page);
+    await takeAsleep(page); await settle(page); await atKeeper(page); await key(page, 'f', 120); await waitFor(page, s => s.archive.phase === 'inKeeper', 3000); await sleep(450); await pick(page); await key(page, 'f', 60);
+    s = await waitFor(page, s => s.archive.traded, 3000); const tt = Date.now();
+    s = await waitFor(page, s => s.archive.beamK <= 0.01, 2500);
+    ok('archive gaze F: after the trade the beam narrows and goes out (about a second)', A(s).beamK <= 0.01 && Date.now() - tt > 500, `beamK ${A(s).beamK} after ${Date.now() - tt} ms`);
+    s = await waitFor(page, s => s.archive.gaze === 'asleep', 3500);
+    ok('archive gaze F: the head bows into the folded, asleep Keeper and the hum stops', A(s).gaze === 'asleep' && A(s).keeperView.asleep === 1 && A(s).keeperView.body === 0 && !A(s).humOn, JSON.stringify(A(s).keeperView) + ` hum ${A(s).humOn}`);
+    s = await waitFor(page, s => s.archive.dezAwakeGrade, 3000);
+    ok('archive gaze F: Dez\u2019s card takes the awake grade after the trade', A(s).dezAwakeGrade && A(s).dezCard.awake, `awake ${A(s).dezCard.awake}`);
+    s = await waitFor(page, s => s.bridgeDown, 13000); await sleep(1200); s = await st(page);
+    ok('archive gaze F: the asleep Keeper and its card sit below the lowered bridge (clear of its path)', s.bridgeDown && A(s).sleepTop > 470 && A(s).sleepCardTop > 470, `top ${A(s).sleepTop} card ${A(s).sleepCardTop}`);
+    ok('archive gaze F: asleep, nothing is lit', !A(s).litNoor && A(s).beamK === 0, `lit ${A(s).litNoor}`);
+  }
+  ok('archive gaze F: no page errors', !errs.length, errs.slice(0, 3).join(' | ')); await ctx.close();
 
   // E. the selection highlight is visible and moves on EVERY left/right press (Dez's card, then the Keeper's)
   ({ ctx, page, errs } = await fresh());

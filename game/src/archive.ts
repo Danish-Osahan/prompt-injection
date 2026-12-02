@@ -46,6 +46,7 @@ const LOSE_T = 1.2;                // seconds out of sight (in the dark / out of
 const FLOOR = { x0: 60, x1: 860, y0: 180, y1: 700 };   // where the beam can land (land and water)
 const FAR_X = 150;                 // the light dies out before the doorway column (x < 160 is always dark)
 const H17 = K17.heads;
+const SLEEP_DY = -30;               // the folded Keeper sits a little up the water so it fills the space under the bridge without touching it
 const PSI_MAX: number = H17.psiMin + (H17.n - 1) * H17.psiStep;
 type GazeMode = 'drift' | 'turn' | 'hold' | 'linger' | 'sleep' | 'asleep';
 const DESK = { x0: 238, y0: 344, x1: 362, y1: 392 };   // Dez's desk on screen (the shadow it throws from the lamp)
@@ -319,9 +320,9 @@ export class ArchiveRoom {
     this.setTradedLook(false);
     // the last light goes out (shutter, hum, a second of silence, the drip: see setTradedLook), then Dez wakes
     s.time.delayedCall(2700, () => {
-      s.say('noor', 'Sorry. Someone should have come sooner.', 2000, { box: true });
-      s.say('dez', 'Monday came. Nobody read it.', 2600, { box: true });
-      s.say('dez', "The winch. I've got it.", 2000, { box: true, onStart: () => { s.time.delayedCall(700, () => { this.holdBridge = false; s.evaluate(false); }); } });
+      s.say('noor', 'Sorry. Someone should have come sooner.', 1800, { box: true });
+      s.say('dez', 'Monday came. Nobody read it.', 2400, { box: true });
+      s.say('dez', "The winch. I've got it.", 1900, { box: true, onStart: () => { s.time.delayedCall(450, () => { this.holdBridge = false; s.evaluate(false); }); } });
     });
     // never leave the bridge held if the dialogue is skipped or cleared
     s.time.delayedCall(10500, () => { if (this.holdBridge) { this.holdBridge = false; s.evaluate(false); } });
@@ -394,7 +395,7 @@ export class ArchiveRoom {
   /** the yaw that puts the beam's axis on a floor point (the slit moves with the head: settle in a few passes) */
   private psiToward(x: number, y: number) {
     let p = this.psi;
-    for (let i = 0; i < 4; i++) { const L = this.lampPoint(p); p = ArchiveRoom.psiFor(x - L.x, y - L.y); }
+    for (let i = 0; i < 10; i++) { const L = this.lampPoint(p), q = ArchiveRoom.psiFor(x - L.x, y - L.y); if (Math.abs(q - p) < 0.05) return q; p = p + (q - p) * (i < 4 ? 1 : 0.6); }
     return p;
   }
   private deskArc(L: { x: number; y: number }) {
@@ -457,7 +458,8 @@ export class ArchiveRoom {
     const wl = this.waterLine; wl.clear();
     // the waterline at the stilts: two short flat strokes (no rings)
     const k = this.gazeMode === 'asleep' ? K17.asleep : K17.body;
-    const sl = { x: P.x + (k.stiltL[0] - k.foot[0]) * KS, y: P.y }, sr = { x: P.x + (k.stiltR[0] - k.foot[0]) * KS, y: P.y };
+    const wy = P.y + (this.gazeMode === 'asleep' ? SLEEP_DY : 0);
+    const sl = { x: P.x + (k.stiltL[0] - k.foot[0]) * KS, y: wy }, sr = { x: P.x + (k.stiltR[0] - k.foot[0]) * KS, y: wy };
     wl.lineStyle(1.5, 0x5a8a96, 0.55); wl.lineBetween(sl.x - 9, sl.y, sl.x + 9, sl.y); wl.lineBetween(sr.x - 9, sr.y, sr.x + 9, sr.y);
     wl.lineStyle(1, 0x2a4a54, 0.5); wl.lineBetween(sl.x - 5, sl.y + 4, sr.x + 5, sr.y + 4);
     const sg = this.slitGlow; sg.clear();
@@ -477,8 +479,9 @@ export class ArchiveRoom {
   private notice(x: number, y: number) {
     const s = this.s;
     this.noise = { x, y };
-    if (this.gazeMode === 'turn' || this.gazeMode === 'hold') return;
+    if (this.gazeMode === 'turn') return;   // already turning: it turns toward the newest sound
     const to = this.psiToward(x, y);
+    if (this.gazeMode === 'hold' && Math.abs(to - this.psi) < 15) return;   // already looking there
     this.turnFrom = this.psi; this.turnT = 0;
     this.turnDur = Phaser.Math.Clamp(0.9 + Math.abs(to - this.psi) / 55, TURN_MIN, TURN_MAX);
     this.gazeMode = 'turn'; this.lostT = 0; this.noticedN++;
@@ -495,7 +498,7 @@ export class ArchiveRoom {
     const N = { x: s.x, y: s.y - 30 };   // her torso
     const able = !this.filing && s.caretOwned && !s.dying && this.graceT <= 0;
     const moving = this.noorSpeed > 25;
-    const seen = able && !this.inDark(s.x, s.y) && Math.hypot(N.x - this.lampPoint().x, N.y - this.lampPoint().y) < HEAR;
+    const seen = able && (this.canSee(s.x, s.y) || this.litAt(s.x, s.y));   // it only follows what it can see
     // noise and movement: stepping onto the shore is always heard; moving in the open is noticed where it can see; being lit is being seen
     const heard = able && moving && (s.x > SHORE_X || this.canSee(s.x, s.y));
     if (able && (heard || this.litAt(s.x, s.y))) this.notice(N.x, N.y);
@@ -561,7 +564,7 @@ export class ArchiveRoom {
    *  silence, then the drip. Dez wakes after that (the room's warm plate comes up with him). */
   private setTradedLook(initial: boolean) {
     const s = this.s, ks = K17.asleep;
-    const anc = { x: (ks.card[0] - ks.foot[0]) * KS, y: (ks.card[1] - ks.foot[1]) * KS + CH };
+    const anc = { x: (ks.card[0] - ks.foot[0]) * KS, y: (ks.card[1] - ks.foot[1]) * KS + CH + SLEEP_DY };
     STAFF_RECORDS.a_keeper.anchor = anc; STAFF_RECORDS.a_keeper.tilt = 0.1;
     const wakeDez = () => {
       const aw = A13.dez_awake; this.dez.setTexture('a13_dez_awake').setOrigin(aw.desk_front[0] / aw.w, aw.desk_front[1] / aw.h);
@@ -569,7 +572,7 @@ export class ArchiveRoom {
     };
     if (initial) {
       this.gazeMode = 'asleep'; this.beamK = 0; this.sleepT = 99;
-      this.keeper.setAlpha(0); this.headA.setAlpha(0); this.headB.setAlpha(0); this.keeperSleep.setAlpha(1);
+      this.keeper.setAlpha(0); this.headA.setAlpha(0); this.headB.setAlpha(0); this.keeperSleep.setAlpha(1).setY(SLEEP_DY);
       this.keeperCard.setLean(0); this.warm?.setAlpha(1); wakeDez(); this.refreshCards();
       return;
     }
@@ -604,7 +607,7 @@ export class ArchiveRoom {
     // 1.4..2.3 s: it folds down into the water, head bowed
     if (t >= 1.4) {
       const u = Math.min(1, (t - 1.4) / 0.9), e = u * u * (3 - 2 * u);
-      this.keeper.setAlpha(1 - e); this.headA.setAlpha(1 - e); this.keeperSleep.setAlpha(e).setY(-8 * (1 - e));
+      this.keeper.setAlpha(1 - e); this.headA.setAlpha(1 - e); this.keeperSleep.setAlpha(e).setY(SLEEP_DY - 8 * (1 - e));
       if (u >= 1) { this.gazeMode = 'asleep'; try { this.hum?.stop(); } catch { /* */ } }
     }
   }
@@ -671,7 +674,7 @@ export class ArchiveRoom {
       dezCard: { ...this.dezCard.testState(), bounds: this.dezCard.bounds(0) }, keeperCard: { ...this.keeperCard.testState(), bounds: this.keeperCard.bounds(0) },
       chip: { visible: this.chip.isShown(), key: this.chip.currentKey(), verb: this.chip.currentVerb() }, wordChip: this.wordChip.visible ? this.wordChipText.text : null,
       lamp: this.lampPoints().L, keeper: this.traded() ? 'a13_keeper_asleep' : 'a13_keeper_awake', keeperView: { body: this.keeper.alpha, head: this.headA.alpha, asleep: this.keeperSleep.alpha, frame: this.headA.frame.name, blend: this.headB.alpha },
-      dark: this.inDark(this.s.x, this.s.y), dezAwakeGrade: this.dezCard.awake,
+      dark: this.inDark(this.s.x, this.s.y), dezAwakeGrade: this.dezCard.awake, humOn: !!this.hum && this.hum.isPlaying, sleepTop: Math.round(this.keeperSleep.getBounds().y), sleepCardTop: Math.round(this.keeperCard.bounds(0).y0),
     };
   }
   /** test hook: hold the head on a floor point (frozen) or let it look around again */

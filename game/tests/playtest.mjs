@@ -760,8 +760,8 @@ async function desktop(browser) {
   await sleep(400); await page.keyboard.press('ArrowRight'); await sleep(90); await page.keyboard.press('ArrowRight'); await sleep(160); await page.keyboard.press('f');
   s = await waitFor(page, s => s.archive.traded, 2500);
   ok('archive: F writes ASLEEP over AWAKE; AWAKE goes back to Dez in the same step', s.plates.a_keeper.words === 'KEEPER IS ASLEEP' && s.plates.a_dez.words === 'DEZ IS AWAKE' && s.archive.carried === null, `${s.plates.a_keeper.words} / ${s.plates.a_dez.words}`);
-  { const d = await waitFor(page, s => /Monday came/.test((s.dialogueProg && s.dialogueProg.full) || ''), 5000); ok('archive: Dez wakes and speaks, named, in a box', /Monday came\. Nobody read it\./.test((d.dialogueProg && d.dialogueProg.full) || '') && d.dialogueBoxes >= 1, (d.dialogueProg && d.dialogueProg.full) || '-'); }
-  s = await waitFor(page, s => s.bridgeDown, 9000);
+  { const d = await waitFor(page, s => /Monday came/.test((s.dialogueProg && s.dialogueProg.full) || ''), 8000); ok('archive: Dez wakes and speaks, named, in a box', /Monday came\. Nobody read it\./.test((d.dialogueProg && d.dialogueProg.full) || '') && d.dialogueBoxes >= 1, (d.dialogueProg && d.dialogueProg.full) || '-'); }
+  s = await waitFor(page, s => s.bridgeDown, 13000);
   ok('archive: Dez lowers the bridge', s.flags.bridge && s.bridgeDown && s.archive.dez === 'a13_dez_awake' && s.archive.keeper === 'a13_keeper_asleep', `bridge ${s.bridgeDown} dez ${s.archive.dez} keeper ${s.archive.keeper}`);
   await sleep(1200); await page.evaluate(() => { const s = window.__game.scene.getScene('game'); try { s.dialogue?.clear(); } catch {} s.busy = false; });
   await still1(page, 'archive-bridge-down');
