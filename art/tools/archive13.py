@@ -146,6 +146,8 @@ def render_dez(kind):
     cam = camera(sc, W, H, (0.05, 0.12, 0.30), ortho=max(W, H) / (PXU * DZS))
     awake = kind == 'dez_awake'
     bulb = desk_set((0, 0, 0), chair_back=0.18 if awake else 0.0, awake=awake)
+    # GB-6: a shadow catcher floor so the desk and Dez sit on the room's floor (contact shadows, nothing else drawn)
+    bpy.ops.mesh.primitive_plane_add(size=4, location=(0.2, 0.2, 0)); bpy.context.object.is_shadow_catcher = True
     archive_light(bulb, 9.0)
     RIM = float(os.environ.get('RIM', 1.2))
     if RIM: light('SUN', (0, 0, 5), RIM, (1.0, 0.80, 0.58), 8, (R(-30), R(-25), R(150)), False)   # a warm rim from the lamp side so his shape separates
@@ -155,7 +157,7 @@ def render_dez(kind):
         bend(arm, 'torso', *TORSO); bend(arm, 'head', *HEADB)
         bend(arm, 'arm-left', *ARML); bend(arm, 'arm-right', *ARMR)
     else:
-        AWK = _v('AWK', '0.62,0.18,-20')
+        AWK = _v('AWK', '0.70,-0.26,-24')   # GB-6: in front of the desk's right end, feet on the floor (was 0.62,0.18: read as perched on the desk)
         h, arm, meshes, lm = dez_char((AWK[0], AWK[1], 0), R(AWK[2]), 'interact-right', 0.45)
         bend(arm, 'head', -6, 0, 0)
     bpy.context.view_layer.update()

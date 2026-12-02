@@ -304,10 +304,13 @@ export class StaffCard {
     });
     this.printed = this.state === 'hidden' ? '' : printed.join(' ');
     if (this.state === 'ready') { c.fillStyle = `rgba(150,238,248,${0.26 * this.glow})`; c.fillRect(ox, oy, W, H);
-      // the magstripe lights cyan and reads OPEN
-      c.fillStyle = `rgba(86,232,238,${0.75 + 0.2 * this.glow})`; c.fillRect(ox, oy + 2.5 * s, W, 3.25 * s);
-      c.font = `800 ${(3.1 / 0.70) * s}px ${FONT}`; try { (c as unknown as { letterSpacing: string }).letterSpacing = `${0.55 * s}px`; } catch { /* */ }
-      c.fillStyle = 'rgb(4,26,34)'; c.fillText('OPEN', ox + (CARD_W / 2 - 5.2) * s, oy + 5.2 * s); try { (c as unknown as { letterSpacing: string }).letterSpacing = '0px'; } catch { /* */ } }
+      // the magstripe lights cyan and reads OPEN (GB-6: a wider, brighter band with a dark edge and bigger print, so it reads at 1x)
+      c.fillStyle = 'rgb(6,30,38)'; c.fillRect(ox, oy + 1.4 * s, W, 6.8 * s);
+      c.fillStyle = `rgba(110,240,246,${0.88 + 0.12 * this.glow})`; c.fillRect(ox, oy + 1.9 * s, W, 5.8 * s);
+      c.fillStyle = `rgba(230,255,255,${0.35 + 0.35 * this.glow})`; c.fillRect(ox, oy + 1.9 * s, W, 0.7 * s);
+      c.font = `800 ${(4.4 / 0.70) * s}px ${FONT}`; try { (c as unknown as { letterSpacing: string }).letterSpacing = `${0.9 * s}px`; } catch { /* */ }
+      const ow = c.measureText('OPEN').width;
+      c.fillStyle = 'rgb(2,22,30)'; c.fillText('OPEN', ox + W / 2 - ow / 2, oy + 6.9 * s); try { (c as unknown as { letterSpacing: string }).letterSpacing = '0px'; } catch { /* */ } }
     // footer: name and a staff-record barcode
     c.font = `800 ${(4.75 / 0.70) * s}px ${FONT}`;
     c.fillStyle = this.awake ? RED : GREY; c.fillText(this.rec.name, ox + INNER_L * s, oy + 37.5 * s);

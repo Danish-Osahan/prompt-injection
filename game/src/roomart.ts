@@ -411,8 +411,8 @@ export const ROOMART: Record<string, RoomArt> = {
    }
   ],
   "bridge": {
-   "x": 382,
-   "y": 65,
+   "x": 380,
+   "y": 40,
    "frames": [
     "rooms/fg/a13_bridge_00.png",
     "rooms/fg/a13_bridge_01.png",

@@ -221,8 +221,26 @@ function applyBedLevel() {
   try { bedGain.gain.setTargetAtTime(lvl, a.currentTime, 0.15); } catch { bedGain.gain.value = lvl; }
 }
 
+let hushUntil = 0;
+/** GB-6: the room goes quiet for `sec` (the Keeper's last light going out), then the bed comes back */
+export function hushAmbience(sec: number) {
+  const a = getAudioContext();
+  if (!a || !duckGain) return;
+  const t = a.currentTime, back = ducked ? 0.28 : 1;
+  try {
+    duckGain.gain.cancelScheduledValues(t);
+    duckGain.gain.setValueAtTime(Math.max(0.0001, duckGain.gain.value), t);
+    duckGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+    duckGain.gain.setValueAtTime(0.0001, t + 0.35 + sec);
+    duckGain.gain.exponentialRampToValueAtTime(back, t + 0.35 + sec + 0.8);
+  } catch { /* */ }
+  hushUntil = performance.now() + (sec + 1.2) * 1000;
+}
+export function ambienceHushed() { return performance.now() < hushUntil; }
+
 export function setAmbienceDuck(on: boolean) {
   if (on === ducked) return;
+  if (performance.now() < hushUntil) return;   // applied once the hush has passed
   ducked = on;
   const a = getAudioContext();
   if (!a || !duckGain) return;

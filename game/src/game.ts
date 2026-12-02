@@ -3263,6 +3263,7 @@ export class GameScene extends Phaser.Scene {
       state: () => this.getTestState(),
       teleport: (x: number, y: number) => { this.x = x; this.y = y; },
       archiveAim: (x: number | null, y?: number) => { this.archive?.aim(x, y ?? 0); return !!this.archive; },
+      archiveNoise: (x: number, y: number) => { this.archive?.noiseAt(x, y); return !!this.archive; },
       canStand: (x: number, y: number) => this.canStand(x, y),
       interact: () => this.interact(),
       read: (id: string) => { const p = this.plateById(id); if (!p || !p.visible) return false; this.x = p.def.x; this.y = p.def.y - 20; return this.read(p); },

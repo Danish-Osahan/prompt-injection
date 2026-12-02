@@ -5,11 +5,14 @@
 //   the Caret comes home carrying it. Near the water the Keeper's shut card shows the open-line sign (print
 //   readable under a grey wash, a pale cyan edge): only then will it take the word. F sends the Caret, word and
 //   all, into KEEPER IS AWAKE; left/right to AWAKE, F writes ASLEEP. AWAKE goes back to Dez: DEZ IS AWAKE.
-//   The Keeper sets its lamp on the water, Dez wakes and lowers the bridge.
+//   The Keeper's shutter clacks shut and its head bows; after a beat of silence Dez wakes and lowers the bridge.
 // Shut lines still bounce (the corridor rule): F with a word and no sign showing sends the Caret at the card,
 // it bounces off, and the word goes home to Dez.
-// The Keeper's lamp sweeps the left floor in a slow arc. About a second in its light files Noor: a soft fade
-// back to the doorway, no damage, any carried word goes home.
+// GB-6: the Keeper is the last reader, an old lamp grown a body of filing drawers. Its lamp-face is its eye: the beam
+// always points where the head faces. The head drifts when idle, turns slowly (about 2.4 s) toward noise and movement
+// (Noor stepping onto the shore, or moving in the open where it can see), and holds on her once it notices. About a
+// second in its light files Noor: a soft fade back to the doorway, no damage, any carried word goes home.
+// The doorway column and the shadow behind Dez's desk are always dark.
 // Soft-lock safety: the plates only ever change in one atomic trade; a carried word is a view state (Dez's slot
 // shows a blank) that snaps home on recall, bounce, filing or leaving; input during the Caret's flight is held.
 import Phaser from 'phaser';
@@ -19,20 +22,32 @@ import { A13 } from './archive13art';
 import { sfx, getMasterVolume } from './sfx';
 import { writeSave, logSwap } from './save';
 import { InteractChip } from './ui/InteractChip';
+import { K17 } from './keeper17art';
+import { hushAmbience } from './ambience';
 
 export const A13_POS = {
   dez: { x: 300, y: 390 },        // desk front centre on the floor (sprite anchor)
   keeper: { x: 676, y: 612 },     // the Keeper's feet at the waterline
   door: { x: 100, y: 420 },       // where filing puts Noor back
 };
-const KS = 0.92;                   // the Keeper at 0.92 of its render: about twice Noor's height
+const KS = 0.92;                   // the Keeper at 0.92 of its render: the hooked tower stands about 2.5x Noor's height
 const DEZ_REACH = 165;             // F sends the Caret into Dez's card from this close (to the card)
 const KEEPER_REACH = 320;          // a carried word opens the Keeper's line from this close (to the card)
 const TAKE_HOLD = 0.4;
 const LIGHT_FILE = 1.0;            // seconds in the lamp's light before Noor is filed
-const SWEEP_T = 10, SWEEP_A = 0.55, SWEEP_C = -0.14, HALF = 0.17;
-const LAND = { x0: 60, x1: 440, y0: 180, y1: 690 };
+const HALF = 0.17;                 // the beam's half-width (radians); Noor is lit inside 0.85 of it
+const RANGE = 560;                 // how far the beam reaches (px from the lamp-face)
+const HEAR = 600;                  // movement within this range (and in sight) or on the shore draws its head
+const SEE = 50;                    // degrees either side of its gaze it can see movement
+const SHORE_X = 405;               // stepping past this onto the shore strip is always heard
+const TURN_MAX = 2.6, TURN_MIN = 1.2;   // a big turn takes about 2.4 s (smoothstep); small ones are quicker
+const HOLD_RATE = 46;              // deg/s it can follow Noor once it holds on her
+const LOSE_T = 1.2;                // seconds out of sight (in the dark / out of range) before it lets go
+const FLOOR = { x0: 60, x1: 860, y0: 180, y1: 700 };   // where the beam can land (land and water)
 const FAR_X = 150;                 // the light dies out before the doorway column (x < 160 is always dark)
+const H17 = K17.heads;
+const PSI_MAX: number = H17.psiMin + (H17.n - 1) * H17.psiStep;
+type GazeMode = 'drift' | 'turn' | 'hold' | 'linger' | 'sleep' | 'asleep';
 const DESK = { x0: 238, y0: 344, x1: 362, y1: 392 };   // Dez's desk on screen (the shadow it throws from the lamp)
 const SLOT = 2;
 const CH = CARD_H * 1.35;           // the archive's cards are 1.35x (84 x 57 px) so the line reads at 1x
@@ -46,9 +61,11 @@ export class ArchiveRoom {
   private dezRig: Phaser.GameObjects.Container;
   private keeperRig: Phaser.GameObjects.Container;
   private dez: Phaser.GameObjects.Image;
-  private keeper: Phaser.GameObjects.Image;
-  private lantern: Phaser.GameObjects.Image;
-  private pole: Phaser.GameObjects.Graphics;
+  private keeper: Phaser.GameObjects.Image;          // the awake body + neck
+  private headA: Phaser.GameObjects.Image;           // the lantern head: the pose at or below the current yaw...
+  private headB: Phaser.GameObjects.Image;           // ...and the next pose, blended in by the fraction (smooth turn)
+  private keeperSleep: Phaser.GameObjects.Image;     // the folded, asleep Keeper
+  private slitGlow: Phaser.GameObjects.Graphics;
   private beam: Phaser.GameObjects.Graphics;
   private beamMaskG: Phaser.GameObjects.Graphics;
   private waterLine: Phaser.GameObjects.Graphics;
@@ -67,13 +84,21 @@ export class ArchiveRoom {
   private takeT = 0;
   private landedAt = -9;
   private recallQueued = false;
-  private sweepT = 0;
-  private theta = SWEEP_C;
-  private lastDir = 0;
+  private psi = 20;                          // head yaw, degrees (0 faces the camera, +90 screen-left)
+  private gazeMode: GazeMode = 'drift';
+  private driftT = 0;
+  private turnFrom = 0; private turnT = 0; private turnDur = 2.4;
+  private noise = { x: 0, y: 0 };
+  private lostT = 0; private lingerT = 0; private blendT = 0; private blendFrom = 0;
+  private beamK = 1;                         // 1 = full beam; the sleep narrows it to 0
+  private sleepT = -1;
+  private prevNoor = { x: 0, y: 0 }; private noorSpeed = 0;
+  private hum?: Phaser.Sound.BaseSound;
+  noticedN = 0;
   private lightT = 0;
   private graceT = 0;
   private filing = false;
-  frozen: number | null = null;              // test hook: a fixed lamp angle (radians), or null to sweep
+  frozen: number | null = null;              // test hook: a fixed head yaw (degrees), or null to let it look around
   private breath?: Phaser.Sound.BaseSound;
   private wrongSaidAt = -9;
   filedN = 0;
@@ -90,19 +115,25 @@ export class ArchiveRoom {
     STAFF_RECORDS.a_dez.anchor = { x: -30, y: -51.6 + CH };   // hung over the desk's front lip, left of Dez
     this.dezCard = new StaffCard(s, this.dezRig, STAFF_RECORDS.a_dez, 'card_a_dez');
     this.dezCard.setAwake(false);
-    // The Keeper: stilts in the water, archive boxes for a body, a card-catalogue drawer for a head, card on a lanyard
+    // The Keeper (GB-6): heron legs in the water, a hooked tower of filing drawers, a neck of index-tab blocks and a
+    // shuttered iron lantern for a face. The body is one render; the head is drawn on top from a yaw atlas.
     this.keeperRig = s.add.container(P.keeper.x, P.keeper.y).setDepth(P.keeper.y);
-    const ka = A13.keeper_awake;
-    this.keeper = s.add.image(0, 0, 'a13_keeper_awake').setOrigin(ka.foot[0] / ka.w, ka.foot[1] / ka.h).setScale(0.5 * KS);
-    this.keeperRig.add(this.keeper);
-    STAFF_RECORDS.a_keeper.anchor = { x: (ka.card[0] - ka.foot[0]) * KS, y: (ka.card[1] - ka.foot[1]) * KS + CH };
+    const kb17 = K17.body, ksl = K17.asleep;
+    this.keeper = s.add.image(0, 0, 'a13_k17_body').setOrigin(kb17.foot[0] / kb17.w, kb17.foot[1] / kb17.h).setScale(0.5 * KS);
+    const tex = s.textures.get('a13_k17_heads');
+    if (!tex.has('h0')) for (let i = 0; i < H17.n + 4; i++) tex.add('h' + i, 0, (i % H17.cols) * H17.fw * 2, Math.floor(i / H17.cols) * H17.fh * 2, H17.fw * 2, H17.fh * 2);
+    this.headA = s.add.image(H17.origin[0] * KS, H17.origin[1] * KS, 'a13_k17_heads', 'h0').setOrigin(0).setScale(0.5 * KS);
+    this.headB = s.add.image(H17.origin[0] * KS, H17.origin[1] * KS, 'a13_k17_heads', 'h1').setOrigin(0).setScale(0.5 * KS).setAlpha(0);
+    this.keeperSleep = s.add.image(0, 0, 'a13_k17_asleep').setOrigin(ksl.foot[0] / ksl.w, ksl.foot[1] / ksl.h).setScale(0.5 * KS).setAlpha(0);
+    this.keeperRig.add([this.keeper, this.headA, this.headB, this.keeperSleep]);
+    STAFF_RECORDS.a_keeper.anchor = { x: (kb17.card[0] - kb17.foot[0]) * KS, y: (kb17.card[1] - kb17.foot[1]) * KS + CH };
+    STAFF_RECORDS.a_keeper.tilt = 0;
     this.keeperCard = new StaffCard(s, this.keeperRig, STAFF_RECORDS.a_keeper, 'card_a_keeper');
     this.waterLine = s.add.graphics().setDepth(P.keeper.y + 1);
-    this.pole = s.add.graphics().setDepth(P.keeper.y + 2);
-    this.lantern = s.add.image(0, 0, 'a13_keeper_lantern').setOrigin(A13.keeper_lantern.hook[0] / A13.keeper_lantern.w, A13.keeper_lantern.hook[1] / A13.keeper_lantern.h).setScale(0.5).setDepth(P.keeper.y + 3);
-    // the lamp's light on the floor (additive), masked to the land so it never paints the water or walls
+    this.slitGlow = s.add.graphics().setDepth(P.keeper.y + 2).setBlendMode(Phaser.BlendModes.ADD);
+    // the lamp's light (additive), on the floor and the water; it never reaches the doorway column
     this.beam = s.add.graphics().setDepth(-990).setBlendMode(Phaser.BlendModes.ADD);
-    this.beamMaskG = s.make.graphics({}, false); this.beamMaskG.fillStyle(0xffffff, 1).fillRect(LAND.x0, LAND.y0, LAND.x1 - LAND.x0, LAND.y1 - LAND.y0);
+    this.beamMaskG = s.make.graphics({}, false); this.beamMaskG.fillStyle(0xffffff, 1).fillRect(FAR_X, FLOOR.y0, FLOOR.x1 - FAR_X, FLOOR.y1 - FLOOR.y0);
     this.beam.setMask(this.beamMaskG.createGeometryMask());
     this.lampGlow = s.add.graphics().setDepth(P.keeper.y - 2).setBlendMode(Phaser.BlendModes.ADD);
     this.warm = s.bg.warm;   // art plate 'warm': Dez's lamp up, the Keeper's lamp on the water, the left floor lit
@@ -112,17 +143,21 @@ export class ArchiveRoom {
     const slip = s.add.graphics(); slip.fillStyle(0x0a0e14, 0.5).fillRect(-26, -7, 54, 17); slip.fillStyle(0xe8e0cc, 1).fillRect(-27, -9, 54, 17); slip.lineStyle(1, 0x3a3226, 1).strokeRect(-27, -9, 54, 17);
     this.wordChipText = s.add.text(0, -1, '', { fontFamily: '"Barlow Condensed", "Arial Narrow", sans-serif', fontSize: '13px', fontStyle: '800', color: '#12161f' }).setOrigin(0.5);
     this.wordChip.add([slip, this.wordChipText]);
-    s.objs.push(this.dezRig, this.keeperRig, this.waterLine, this.pole, this.lantern, this.beam, this.beamMaskG, this.lampGlow, this.chip.root, this.wordChip);
+    s.objs.push(this.dezRig, this.keeperRig, this.waterLine, this.slitGlow, this.beam, this.beamMaskG, this.lampGlow, this.chip.root, this.wordChip);
+    this.prevNoor = { x: s.x, y: s.y };
     s.dyn.a13desk = { x: DESK.x0 + 2, y: 356, w: DESK.x1 - DESK.x0 - 4, h: 34 };
     const kb = s.input.keyboard;
     if (kb) { this.keyF = kb.addKey('F'); this.keyL = kb.addKey('LEFT'); this.keyR = kb.addKey('RIGHT'); this.keyQ = kb.addKey('Q'); }
     if (this.traded()) this.setTradedLook(true);
-    else this.startBreath();
+    else { this.startBreath(); this.startHum(); }
     this.refreshCards();
     this.update(0);
   }
 
-  destroy() { try { this.breath?.stop(); this.breath?.destroy(); } catch { /* */ } this.breath = undefined; }
+  destroy() {
+    try { this.breath?.stop(); this.breath?.destroy(); } catch { /* */ } this.breath = undefined;
+    try { this.hum?.stop(); this.hum?.destroy(); } catch { /* */ } this.hum = undefined;
+  }
 
   // ------------------------------------------------------------------ state
   private w(id: string) { return this.s.plateById(id)?.slotWord ?? null; }
@@ -153,6 +188,7 @@ export class ArchiveRoom {
     this.dezCard.setSel(this.phase === 'inDez' ? this.sel : -1);
     this.keeperCard.setSel(this.phase === 'inKeeper' ? this.sel : -1);
     this.keeperCard.setAwake(!done);
+    this.dezCard.setAwake(done);   // GB-6: Dez's card takes the awake grade after the trade
   }
 
   // ------------------------------------------------------------------ input
@@ -281,12 +317,14 @@ export class ArchiveRoom {
     this.holdBridge = true;
     s.evaluate(false);
     this.setTradedLook(false);
-    s.time.delayedCall(900, () => {
+    // the last light goes out (shutter, hum, a second of silence, the drip: see setTradedLook), then Dez wakes
+    s.time.delayedCall(2700, () => {
+      s.say('noor', 'Sorry. Someone should have come sooner.', 2000, { box: true });
       s.say('dez', 'Monday came. Nobody read it.', 2600, { box: true });
       s.say('dez', "The winch. I've got it.", 2000, { box: true, onStart: () => { s.time.delayedCall(700, () => { this.holdBridge = false; s.evaluate(false); }); } });
     });
     // never leave the bridge held if the dialogue is skipped or cleared
-    s.time.delayedCall(6500, () => { if (this.holdBridge) { this.holdBridge = false; s.evaluate(false); } });
+    s.time.delayedCall(10500, () => { if (this.holdBridge) { this.holdBridge = false; s.evaluate(false); } });
   }
 
   private setPlate(id: string, word: string) {
@@ -329,84 +367,177 @@ export class ArchiveRoom {
     this.refreshCards();
   }
 
-  // ------------------------------------------------------------------ the lamp
-  private lampPoints() {
-    const k = A13.keeper_awake, P = A13_POS.keeper;
-    const hand = { x: P.x + (k.hand[0] - k.foot[0]) * KS, y: P.y + (k.hand[1] - k.foot[1]) * KS };
-    const sw = (this.theta - SWEEP_C) / SWEEP_A;   // -1..1 across the sweep
-    const tip = { x: hand.x - 56, y: hand.y - 34 + sw * 16 };
-    const L = { x: tip.x, y: tip.y + (A13.keeper_lantern.glow[1] - A13.keeper_lantern.hook[1]) };
-    return { hand, tip, L };
+  // ------------------------------------------------------------------ the lamp-face (the Keeper's gaze)
+  /** screen direction the lamp-face throws its light for head yaw psi (degrees): the head's facing with a slight downward pitch */
+  static gaze(psi: number) {
+    const r = psi * Math.PI / 180, dx = -Math.sin(r), dy = 0.616 * Math.cos(r) + 0.10, n = Math.hypot(dx, dy);
+    return { x: dx / n, y: dy / n };
   }
-  private ray(L: { x: number; y: number }, a: number, x: number) { return { x, y: L.y + (L.x - x) * Math.tan(a) }; }
+  private static screenAng(psi: number) { const g = ArchiveRoom.gaze(psi); let a = Math.atan2(g.y, g.x) * 180 / Math.PI; if (a < -90) a += 360; return a; }
+  /** the head yaw that faces a screen direction (inverse of gaze, clamped to the rendered poses) */
+  static psiFor(dx: number, dy: number) {
+    let a = Math.atan2(dy, dx) * 180 / Math.PI; if (a < -90) a += 360;
+    let lo: number = H17.psiMin, hi: number = PSI_MAX;
+    if (a <= ArchiveRoom.screenAng(lo)) return lo; if (a >= ArchiveRoom.screenAng(hi)) return hi;
+    for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (ArchiveRoom.screenAng(m) < a) lo = m; else hi = m; }
+    return (lo + hi) / 2;
+  }
+  /** pose index (fractional) for a yaw */
+  private poseF(psi: number) { return Phaser.Math.Clamp((psi - H17.psiMin) / H17.psiStep, 0, H17.n - 1); }
+  /** the lamp-face's slit on screen (where the light leaves the head) */
+  lampPoint(psi = this.psi) {
+    const P = A13_POS.keeper, f = this.poseF(psi), i0 = Math.floor(f), i1 = Math.min(H17.n - 1, i0 + 1), w = f - i0;
+    const a = H17.slits[i0], b = H17.slits[i1];
+    return { x: P.x + (a[0] + (b[0] - a[0]) * w) * KS, y: P.y + (a[1] + (b[1] - a[1]) * w) * KS };
+  }
+  private lampPoints() { return { L: this.lampPoint() }; }
+  /** the yaw that puts the beam's axis on a floor point (the slit moves with the head: settle in a few passes) */
+  private psiToward(x: number, y: number) {
+    let p = this.psi;
+    for (let i = 0; i < 4; i++) { const L = this.lampPoint(p); p = ArchiveRoom.psiFor(x - L.x, y - L.y); }
+    return p;
+  }
   private deskArc(L: { x: number; y: number }) {
-    const cs = [[DESK.x0, DESK.y0], [DESK.x1, DESK.y0], [DESK.x0, DESK.y1], [DESK.x1, DESK.y1]].map(([x, y]) => Math.atan2(y - L.y, L.x - x));
-    return { a0: Math.min(...cs), a1: Math.max(...cs) };
+    const cs = [[DESK.x0, DESK.y0], [DESK.x1, DESK.y0], [DESK.x0, DESK.y1], [DESK.x1, DESK.y1]].map(([x, y]) => Math.atan2(y - L.y, x - L.x));
+    const ds = [[DESK.x0, DESK.y0], [DESK.x1, DESK.y0], [DESK.x0, DESK.y1], [DESK.x1, DESK.y1]].map(([x, y]) => Math.hypot(x - L.x, y - L.y));
+    return { a0: Math.min(...cs), a1: Math.max(...cs), r: Math.min(...ds) };
   }
-  /** is the floor point lit by the lamp right now (desk shadow counted) */
+  /** always dark: the doorway column and the shadow Dez's desk throws from the lamp */
+  inDark(x: number, y: number) {
+    if (x < FAR_X + 10) return true;
+    const L = this.lampPoint(), d = this.deskArc(L), a = Math.atan2(y - L.y, x - L.x);
+    return a > d.a0 && a < d.a1 && Math.hypot(x - L.x, y - L.y) > d.r + 6 && x < DESK.x1;
+  }
+  /** is the floor point in the lamp's light right now */
   litAt(x: number, y: number) {
-    if (this.traded() || x > LAND.x1 || x < FAR_X + 10) return false;
-    const { L } = this.lampPoints(); const a = Math.atan2(y - L.y, L.x - x);
-    if (Math.abs(a - this.theta) > HALF * 0.85) return false;
-    const d = this.deskArc(L);
-    if (a > d.a0 && a < d.a1 && x < DESK.x1) return false;   // behind the desk: Dez's shadow
-    return true;
+    if (this.traded() || this.beamK < 0.5 || this.inDark(x, y)) return false;
+    const L = this.lampPoint(), g = ArchiveRoom.gaze(this.psi), dx = x - L.x, dy = y - L.y, r = Math.hypot(dx, dy);
+    if (r > RANGE || r < 8) return false;
+    const off = Math.acos(Phaser.Math.Clamp((dx * g.x + dy * g.y) / r, -1, 1));
+    return off < HALF * 0.85;
+  }
+  /** can it see (and so notice) movement at this point: in range, in its field of view, not in the dark */
+  private canSee(x: number, y: number) {
+    if (this.inDark(x, y)) return false;
+    const L = this.lampPoint(), g = ArchiveRoom.gaze(this.psi), dx = x - L.x, dy = y - L.y, r = Math.hypot(dx, dy);
+    if (r > HEAR) return false;
+    return Math.acos(Phaser.Math.Clamp((dx * g.x + dy * g.y) / Math.max(1, r), -1, 1)) < SEE * Math.PI / 180;
   }
   private drawBeam() {
     const g = this.beam; g.clear();
-    if (this.traded()) return;
-    const { L } = this.lampPoints(); const d = this.deskArc(L);
-    const bands: [number, number, number][] = [];
-    for (let i = 0, n = 14; i < n; i++) { const x0 = LAND.x1 - (LAND.x1 - FAR_X) * i / n, x1 = LAND.x1 - (LAND.x1 - FAR_X) * (i + 1) / n; const t = (i + 0.5) / n; bands.push([x0, x1, Math.min(1, 1.15 - t * t * 1.05)]); }
-    const layers: [number, number][] = [[HALF * 1.4, 0.035], [HALF * 1.15, 0.045], [HALF * 0.9, 0.06], [HALF * 0.65, 0.07], [HALF * 0.4, 0.06]];
-    for (const [hw, al] of layers) {
-      // split the wedge where the desk throws its shadow
-      const a0 = this.theta - hw, a1 = this.theta + hw;
-      const parts: [number, number, boolean][] = [];
-      const c0 = Math.max(a0, d.a0), c1 = Math.min(a1, d.a1);
-      if (c1 > c0) { if (c0 > a0) parts.push([a0, c0, false]); parts.push([c0, c1, true]); if (a1 > c1) parts.push([c1, a1, false]); } else parts.push([a0, a1, false]);
-      for (const [p0, p1, shaded] of parts) for (const [xn, xf, k] of bands) {
-        const far = shaded ? Math.max(xf, DESK.x1) : xf; if (far >= xn) continue;
-        const pts = [this.ray(L, p0, xn), this.ray(L, p1, xn), this.ray(L, p1, far), this.ray(L, p0, far)];
-        g.fillStyle(0xffc98a, al * k); g.fillPoints(pts as unknown as Phaser.Math.Vector2[], true);
+    if (this.beamK <= 0.01) return;
+    const L = this.lampPoint(), d = this.deskArc(L), ga = Math.atan2(ArchiveRoom.gaze(this.psi).y, ArchiveRoom.gaze(this.psi).x);
+    const n = 16, r0 = 14, k = this.beamK;
+    const layers: [number, number][] = [[HALF * 1.4, 0.03], [HALF * 1.15, 0.04], [HALF * 0.9, 0.055], [HALF * 0.65, 0.065], [HALF * 0.4, 0.06]];
+    const at = (a: number, r: number) => ({ x: L.x + Math.cos(a) * r, y: L.y + Math.sin(a) * r });
+    for (const [hw0, al] of layers) {
+      const hw = hw0 * (0.25 + 0.75 * k), sub = 6;
+      for (let j = 0; j < sub; j++) {
+        const p0 = ga - hw + (2 * hw) * j / sub, p1 = ga - hw + (2 * hw) * (j + 1) / sub, pm = (p0 + p1) / 2;
+        const shaded = pm > d.a0 && pm < d.a1;
+        for (let i = 0; i < n; i++) {
+          let ra = r0 + (RANGE - r0) * i / n, rb = r0 + (RANGE - r0) * (i + 1) / n;
+          if (shaded) { if (ra > d.r) continue; rb = Math.min(rb, d.r); }
+          const t = (i + 0.5) / n, kk = Math.min(1, 1.15 - t * t * 1.05);
+          g.fillStyle(0xffc98a, al * kk * k); g.fillPoints([at(p0, ra), at(p1, ra), at(p1, rb), at(p0, rb)] as unknown as Phaser.Math.Vector2[], true);
+        }
       }
     }
+  }
+  /** put the head on screen at the current yaw: two neighbouring poses, the upper one blended in by the fraction */
+  private placeHead() {
+    if (this.gazeMode === 'asleep') return;
+    const f = this.poseF(this.psi), i0 = Math.floor(f), w = f - i0;
+    if (this.sleepT >= 0.6) return;   // the shutter frames own the head during the sleep
+    this.headA.setFrame('h' + i0);
+    if (i0 + 1 < H17.n && w > 0.02) this.headB.setFrame('h' + (i0 + 1)).setAlpha(w * this.headA.alpha); else this.headB.setAlpha(0);
   }
   private drawKeeperBits() {
     const done = this.traded(), P = A13_POS.keeper;
     const wl = this.waterLine; wl.clear();
     // the waterline at the stilts: two short flat strokes (no rings)
-    const k = done ? A13.keeper_asleep : A13.keeper_awake;
+    const k = this.gazeMode === 'asleep' ? K17.asleep : K17.body;
     const sl = { x: P.x + (k.stiltL[0] - k.foot[0]) * KS, y: P.y }, sr = { x: P.x + (k.stiltR[0] - k.foot[0]) * KS, y: P.y };
     wl.lineStyle(1.5, 0x5a8a96, 0.55); wl.lineBetween(sl.x - 9, sl.y, sl.x + 9, sl.y); wl.lineBetween(sr.x - 9, sr.y, sr.x + 9, sr.y);
     wl.lineStyle(1, 0x2a4a54, 0.5); wl.lineBetween(sl.x - 5, sl.y + 4, sr.x + 5, sr.y + 4);
-    const pg = this.pole; pg.clear();
+    const sg = this.slitGlow; sg.clear();
     const lg = this.lampGlow; lg.clear();
-    if (!done) {
-      const { hand, tip } = this.lampPoints();
-      pg.lineStyle(3, 0x1a1c20, 1).lineBetween(hand.x, hand.y, tip.x, tip.y);
-      pg.lineStyle(1, 0x5a5e66, 0.8).lineBetween(hand.x, hand.y - 1, tip.x, tip.y - 1);
-      this.lantern.setPosition(tip.x, tip.y).setRotation(0);
-      // its reflection: a vertical warm streak on the black water under the lamp
-      const rx = tip.x, ry = Math.max(tip.y + 40, 470);
-      for (let i = 0; i < 6; i++) { lg.fillStyle(0xffb870, 0.035); lg.fillRect(rx - 3 + i * 0.3, ry, 6 - i * 0.6, 84 - i * 13); }
+    if (done && this.beamK <= 0.01) return;
+    const L = this.lampPoint(), gz = ArchiveRoom.gaze(this.psi), k2 = this.beamK;
+    // the slit's glow: a few flat warm bars just off the face, toward where it looks (no discs)
+    const fx = L.x + gz.x * 4, fy = L.y + gz.y * 3;
+    for (let i = 0; i < 3; i++) { sg.fillStyle(0xffc070, (0.10 - i * 0.03) * k2); sg.fillRect(fx - 9 - i * 5, fy - 2 - i * 1.5, 18 + i * 10, 4 + i * 3); }
+    // its reflection: a vertical warm streak on the black water under the head
+    const rx = L.x, ry = Math.max(L.y + 34, 470);
+    if (rx > 450) for (let i = 0; i < 6; i++) { lg.fillStyle(0xffb870, 0.035 * k2); lg.fillRect(rx - 3 + i * 0.3, ry, 6 - i * 0.6, 84 - i * 13); }
+  }
+
+  // ------------------------------------------------------------------ the gaze: drift, notice, turn, hold, let go
+  private driftPsi(t: number) { return 5 + 45 * Math.sin(t * Math.PI * 2 / 12) + 12 * Math.sin(t * Math.PI * 2 / 4.7 + 1); }
+  private notice(x: number, y: number) {
+    const s = this.s;
+    this.noise = { x, y };
+    if (this.gazeMode === 'turn' || this.gazeMode === 'hold') return;
+    const to = this.psiToward(x, y);
+    this.turnFrom = this.psi; this.turnT = 0;
+    this.turnDur = Phaser.Math.Clamp(0.9 + Math.abs(to - this.psi) / 55, TURN_MIN, TURN_MAX);
+    this.gazeMode = 'turn'; this.lostT = 0; this.noticedN++;
+    // the shutter stops with a clack, its stilts shift toward her
+    this.playSample('sfx_keeper_shutter', 0.35 * Math.max(0.4, this.near(A13_POS.keeper, 900)));
+    this.playSample('sfx_keeper_clunk', 0.3 * this.near(A13_POS.keeper, 900));
+    s.tweens.add({ targets: this.keeper, y: 2, duration: 160, yoyo: true, ease: 'Sine.easeOut' });
+  }
+  private updateGaze(dt: number) {
+    const s = this.s;
+    if (this.gazeMode === 'sleep' || this.gazeMode === 'asleep') return;
+    if (this.frozen !== null) { this.psi = this.frozen; return; }
+    this.driftT += dt;
+    const N = { x: s.x, y: s.y - 30 };   // her torso
+    const able = !this.filing && s.caretOwned && !s.dying && this.graceT <= 0;
+    const moving = this.noorSpeed > 25;
+    const seen = able && !this.inDark(s.x, s.y) && Math.hypot(N.x - this.lampPoint().x, N.y - this.lampPoint().y) < HEAR;
+    // noise and movement: stepping onto the shore is always heard; moving in the open is noticed where it can see; being lit is being seen
+    const heard = able && moving && (s.x > SHORE_X || this.canSee(s.x, s.y));
+    if (able && (heard || this.litAt(s.x, s.y))) this.notice(N.x, N.y);
+    if (this.gazeMode === 'turn') {
+      if (seen) this.noise = N;   // it keeps turning toward where she is while it can see her
+      this.turnT += dt;
+      const u = Math.min(1, this.turnT / this.turnDur), e = u * u * (3 - 2 * u);
+      const to = this.psiToward(this.noise.x, this.noise.y);
+      this.psi = this.turnFrom + (to - this.turnFrom) * e;
+      if (u >= 1) { this.gazeMode = 'hold'; this.lostT = 0; }
+    } else if (this.gazeMode === 'hold') {
+      if (seen) { this.noise = N; this.lostT = 0; } else this.lostT += dt;
+      const to = this.psiToward(this.noise.x, this.noise.y);
+      const step = Phaser.Math.Clamp((to - this.psi) * Math.min(1, dt * 3.2), -HOLD_RATE * dt, HOLD_RATE * dt);
+      this.psi += step;
+      if (this.lostT > LOSE_T) { this.gazeMode = 'linger'; this.lingerT = 0; }
+    } else if (this.gazeMode === 'linger') {
+      this.lingerT += dt;
+      if (this.lingerT > 0.8) { this.gazeMode = 'drift'; this.blendT = 0; this.blendFrom = this.psi; }
     } else {
-      // set down on the water beside its feet: a warm streak, still
-      const lx = P.x - 56, ly = P.y + 8; this.lantern.setPosition(lx, ly - 30);
-      for (let i = 0; i < 6; i++) { lg.fillStyle(0xffb870, 0.05); lg.fillRect(lx - 5 + i * 0.6, ly, 10 - i * 1.2, 70 - i * 11); }
+      // drift: slow looks over the water and the near shore; after letting go it eases back into the drift
+      const d = this.driftPsi(this.driftT);
+      if (this.blendT < 2.2) { this.blendT += dt; const u = Math.min(1, this.blendT / 2.2), e = u * u * (3 - 2 * u); this.psi = this.blendFrom + (d - this.blendFrom) * e; }
+      else this.psi = d;
     }
+    this.psi = Phaser.Math.Clamp(this.psi, H17.psiMin, PSI_MAX);
   }
 
   private file() {
     const s = this.s; this.filing = true; this.filedN++; this.lightT = 0;
     s.floorText(s.x, s.y - 110, 'FILED', '#f0d8b0', 18, 1100);
     this.playSample('sfx_filed', 0.7);
-    if (!s.save.seen.includes('a13filed')) { s.save.seen.push('a13filed'); writeSave(s.save); s.say('fern', 'Its light files you. Keep to the dark.', 2600, { box: true }); }
+    // Fern's one hint, after the first filing; a second, plainer one after the next
+    if (!s.save.seen.includes('a13filed')) { s.save.seen.push('a13filed'); writeSave(s.save); s.say('fern', "It reads everything. Don't be read.", 2600, { box: true }); }
+    else if (!s.save.seen.includes('a13filed2')) { s.save.seen.push('a13filed2'); writeSave(s.save); s.say('fern', 'Its light files you. Keep to the dark.', 2600, { box: true }); }
     this.snapAll();
     s.busy = true;
     s.tweens.add({ targets: [s.noor, s.caret], alpha: 0, duration: 380, onComplete: () => {
       s.x = A13_POS.door.x; s.y = A13_POS.door.y; s.noor.setPosition(s.x, s.y); s.caret.setPosition(s.x - 46, s.y - 56);
-      s.tweens.add({ targets: [s.noor, s.caret], alpha: 1, duration: 380, onComplete: () => { s.busy = false; this.filing = false; this.graceT = 1.2; s.noor.clearTint(); } });
+      s.tweens.add({ targets: [s.noor, s.caret], alpha: 1, duration: 380, onComplete: () => { s.busy = false; this.filing = false; this.graceT = 1.2; s.noor.clearTint(); this.prevNoor = { x: s.x, y: s.y }; } });
+      // it lets go: the head lingers on the empty spot, then drifts away
+      if (this.gazeMode === 'turn' || this.gazeMode === 'hold') { this.gazeMode = 'linger'; this.lingerT = 0; }
     } });
   }
 
@@ -418,37 +549,81 @@ export class ArchiveRoom {
     try { if (this.s.cache.audio.exists('sfx_dez_breath')) { this.breath = this.s.sound.add('sfx_dez_breath', { loop: true, volume: 0 }); this.breath.play(); } } catch { /* */ }
   }
 
+  private startHum() {
+    try { if (this.s.cache.audio.exists('sfx_keeper_hum')) { this.hum = this.s.sound.add('sfx_keeper_hum', { loop: true, volume: 0 }); this.hum.play(); } } catch { /* */ }
+  }
+  private setHum(vol: number, rate = 1) {
+    if (!this.hum) return;
+    try { const h = this.hum as Phaser.Sound.WebAudioSound; h.setVolume(Math.max(0, vol) * getMasterVolume()); h.setRate(rate); } catch { /* */ }
+  }
+
+  /** after the trade: the shutter clacks shut, the beam narrows and goes out, the head bows, the hum stops; a second of
+   *  silence, then the drip. Dez wakes after that (the room's warm plate comes up with him). */
   private setTradedLook(initial: boolean) {
-    const s = this.s, ks = A13.keeper_asleep;
-    this.keeper.setTexture('a13_keeper_asleep').setOrigin(ks.foot[0] / ks.w, ks.foot[1] / ks.h);
+    const s = this.s, ks = K17.asleep;
     const anc = { x: (ks.card[0] - ks.foot[0]) * KS, y: (ks.card[1] - ks.foot[1]) * KS + CH };
-    STAFF_RECORDS.a_keeper.anchor = anc; STAFF_RECORDS.a_keeper.tilt = 0.16;
-    if (initial) { this.keeperCard.setLean(0); this.warm?.setAlpha(1); }
-    else { s.tweens.add({ targets: this.keeperCard.root, x: anc.x, y: anc.y, rotation: 0.16, duration: 700, ease: 'Sine.easeInOut' }); if (this.warm) s.tweens.add({ targets: this.warm, alpha: 1, duration: 2200, ease: 'Sine.easeInOut' }); }
-    const aw = A13.dez_awake; this.dez.setTexture('a13_dez_awake').setOrigin(aw.desk_front[0] / aw.w, aw.desk_front[1] / aw.h);
-    try { this.breath?.stop(); } catch { /* */ }
-    if (!initial) { this.playSample('sfx_dez_wake', 0.8); this.playSample('sfx_keeper_clunk', 0.6); }
+    STAFF_RECORDS.a_keeper.anchor = anc; STAFF_RECORDS.a_keeper.tilt = 0.1;
+    const wakeDez = () => {
+      const aw = A13.dez_awake; this.dez.setTexture('a13_dez_awake').setOrigin(aw.desk_front[0] / aw.w, aw.desk_front[1] / aw.h);
+      try { this.breath?.stop(); } catch { /* */ }
+    };
+    if (initial) {
+      this.gazeMode = 'asleep'; this.beamK = 0; this.sleepT = 99;
+      this.keeper.setAlpha(0); this.headA.setAlpha(0); this.headB.setAlpha(0); this.keeperSleep.setAlpha(1);
+      this.keeperCard.setLean(0); this.warm?.setAlpha(1); wakeDez(); this.refreshCards();
+      return;
+    }
+    this.gazeMode = 'sleep'; this.sleepT = 0; this.turnFrom = this.psi;
+    s.tweens.add({ targets: this.keeperCard.root, x: anc.x, y: anc.y, rotation: 0.1, duration: 900, delay: 1400, ease: 'Sine.easeInOut' });
+    // the shutter: six clacks, slowing, as the slats drop over the slit
+    [0.6, 0.72, 0.86, 1.02, 1.2, 1.42].forEach((t, i) => s.time.delayedCall(t * 1000, () => this.playSample('sfx_keeper_shutter', 0.55 - i * 0.06)));
+    s.time.delayedCall(1500, () => this.playSample('sfx_keeper_clunk', 0.55));
+    // a second of silence (the hum is gone, the room bed hushes), then one drip
+    s.time.delayedCall(1550, () => hushAmbience(1.0));
+    s.time.delayedCall(2550, () => {
+      this.playSample('sfx_drip', 0.6);
+      wakeDez(); this.playSample('sfx_dez_wake', 0.8);
+      if (this.warm) s.tweens.add({ targets: this.warm, alpha: 1, duration: 2200, ease: 'Sine.easeInOut' });
+      this.refreshCards();
+    });
     this.refreshCards();
+  }
+  private updateSleep(dt: number) {
+    if (this.gazeMode !== 'sleep') return;
+    this.sleepT += dt; const t = this.sleepT;
+    // 0..0.6 s: the head comes round to its resting yaw; the beam starts to narrow
+    if (t < 0.6) { const u = t / 0.6, e = u * u * (3 - 2 * u); this.psi = this.turnFrom + (H17.sleepPsi - this.turnFrom) * e; this.placeHead(); }
+    else {
+      this.psi = H17.sleepPsi;
+      // 0.6..1.1 s: the shutter frames, slat by slat
+      const k = Math.min(4, 1 + Math.floor((t - 0.6) / 0.13));
+      this.headA.setFrame('h' + (H17.shutFirst + k - 1)); this.headB.setAlpha(0);
+    }
+    this.beamK = t < 1.1 ? 1 - Math.min(1, t / 1.1) : 0;
+    this.setHum(0.22 * Math.max(0, 1 - Math.max(0, t - 0.6) / 0.9) * this.near(A13_POS.keeper, 1000), 1 - 0.18 * Math.min(1, t / 1.5));
+    // 1.4..2.3 s: it folds down into the water, head bowed
+    if (t >= 1.4) {
+      const u = Math.min(1, (t - 1.4) / 0.9), e = u * u * (3 - 2 * u);
+      this.keeper.setAlpha(1 - e); this.headA.setAlpha(1 - e); this.keeperSleep.setAlpha(e).setY(-8 * (1 - e));
+      if (u >= 1) { this.gazeMode = 'asleep'; try { this.hum?.stop(); } catch { /* */ } }
+    }
   }
 
   // ------------------------------------------------------------------ per frame
   update(dt: number) {
     const s = this.s, done = this.traded();
-    // the sweep
+    // how fast Noor is moving (teleports and filing fades don't count as footsteps)
+    const mv = Math.hypot(s.x - this.prevNoor.x, s.y - this.prevNoor.y);
+    this.noorSpeed = dt > 0 && mv < 60 ? mv / dt : 0; this.prevNoor = { x: s.x, y: s.y };
+    // the gaze, and the head that carries it
+    this.graceT = Math.max(0, this.graceT - dt);
     if (!done) {
-      this.sweepT += dt;
-      const prev = this.theta;
-      this.theta = this.frozen ?? SWEEP_C + SWEEP_A * Math.sin((this.sweepT / SWEEP_T) * Math.PI * 2);
-      const dir = Math.sign(this.theta - prev);
-      if (dir && this.lastDir && dir !== this.lastDir && this.frozen === null) {   // the Keeper shifts its stilts at each end of the arc
-        this.playSample('sfx_keeper_clunk', 0.35 * this.near(A13_POS.keeper, 900));
-        s.tweens.add({ targets: this.keeper, y: 2, duration: 140, yoyo: true, ease: 'Sine.easeOut' });
-      }
-      if (dir) this.lastDir = dir;
-    }
+      this.updateGaze(dt); this.placeHead();
+      const hold = this.gazeMode === 'hold' || this.gazeMode === 'turn';
+      this.setHum((hold ? 0.3 : 0.2) * Math.max(0.15, this.near(A13_POS.keeper, 1000)), hold ? 1.06 : 1);
+    } else this.updateSleep(dt);
     this.drawBeam(); this.drawKeeperBits();
     // the light on Noor
-    this.graceT = Math.max(0, this.graceT - dt);
     const lit = !done && !this.filing && this.graceT <= 0 && s.caretOwned && !s.dying && this.litAt(s.x, s.y);
     if (lit) this.lightT += dt; else this.lightT = Math.max(0, this.lightT - dt * 0.5);
     if (!this.filing) { if (this.lightT > 0.02) { const k = Math.min(1, this.lightT / LIGHT_FILE); const c = Phaser.Display.Color.Interpolate.ColorWithColor(new Phaser.Display.Color(255, 255, 255), new Phaser.Display.Color(255, 206, 140), 100, Math.round(k * 100)); s.noor.setTint(Phaser.Display.Color.GetColor(c.r, c.g, c.b)); } else s.noor.clearTint(); }
@@ -478,28 +653,33 @@ export class ArchiveRoom {
   private updateChip() {
     const s = this.s; let show: [number, number, string, number, string] | null = null;
     const top = (c: StaffCard) => { const b = c.bounds(0); return { x: (b.x0 + b.x1) / 2, y: b.y0 - 18 }; };
+    // GB-6: the Keeper's chip sits off the card's left edge, clear of its OPEN stripe and lanyard clip
+    const side = (c: StaffCard) => { const b = c.bounds(0); return { x: b.x0 - 34, y: (b.y0 + b.y1) / 2 - 4 }; };
     if (!this.traded() && !this.filing && !s.dialogue?.busy) {
       if (this.phase === 'inDez' && this.sel === SLOT && !this.carried) { const p = top(this.dezCard); show = [p.x, p.y, 'take', this.takeT / TAKE_HOLD, 'E']; }
       else if (this.phase === 'idle' && this.nearDez() && s.caretMode === 'follow') { const p = top(this.dezCard); show = [p.x, p.y, 'send', 0, 'F']; }
-      else if (this.keeperReady()) { const p = top(this.keeperCard); show = [p.x, p.y, 'send', 0, 'F']; }
-      else if (this.phase === 'inKeeper' && this.carried && this.sel === SLOT) { const p = top(this.keeperCard); show = [p.x, p.y, 'write', 0, 'F']; }
+      else if (this.keeperReady()) { const p = side(this.keeperCard); show = [p.x, p.y, 'send', 0, 'F']; }
+      else if (this.phase === 'inKeeper' && this.carried && this.sel === SLOT) { const p = side(this.keeperCard); show = [p.x, p.y, 'write', 0, 'F']; }
     }
     if (show) this.chip.show(show[0], show[1], show[2], show[3], show[4]); else this.chip.hide();
   }
 
   state() {
     return {
-      phase: this.phase, carried: this.carried, sel: this.sel, theta: this.theta, lightT: this.lightT, filing: this.filing, filedN: this.filedN, bounces: this.bounces,
+      phase: this.phase, carried: this.carried, sel: this.sel, theta: Math.atan2(ArchiveRoom.gaze(this.psi).y, ArchiveRoom.gaze(this.psi).x), psi: this.psi, gaze: this.gazeMode, noticed: this.noticedN, beamK: this.beamK, lightT: this.lightT, filing: this.filing, filedN: this.filedN, bounces: this.bounces,
       ready: this.keeperReady(), nearDez: this.nearDez(), traded: this.traded(), holdBridge: this.holdBridge, frozen: this.frozen, litNoor: this.litAt(this.s.x, this.s.y),
       dezCard: { ...this.dezCard.testState(), bounds: this.dezCard.bounds(0) }, keeperCard: { ...this.keeperCard.testState(), bounds: this.keeperCard.bounds(0) },
       chip: { visible: this.chip.isShown(), key: this.chip.currentKey(), verb: this.chip.currentVerb() }, wordChip: this.wordChip.visible ? this.wordChipText.text : null,
-      lamp: this.lampPoints().L, keeper: this.keeper.texture.key, dez: this.dez.texture.key,
+      lamp: this.lampPoints().L, keeper: this.traded() ? 'a13_keeper_asleep' : 'a13_keeper_awake', keeperView: { body: this.keeper.alpha, head: this.headA.alpha, asleep: this.keeperSleep.alpha, frame: this.headA.frame.name, blend: this.headB.alpha },
+      dark: this.inDark(this.s.x, this.s.y), dezAwakeGrade: this.dezCard.awake,
     };
   }
-  /** test hook: point the lamp at a floor point (frozen) or let it sweep again */
+  /** test hook: hold the head on a floor point (frozen) or let it look around again */
   aim(x: number | null, y = 0) {
-    if (x === null) { this.frozen = null; return; }
-    // the lamp hangs from the pole, so its point moves with the angle: settle it in a few passes
-    for (let i = 0; i < 6; i++) { const { L } = this.lampPoints(); this.frozen = Math.atan2(y - L.y, L.x - x); this.theta = this.frozen; }
+    if (x === null) { this.frozen = null; this.gazeMode = this.traded() ? this.gazeMode : 'drift'; this.blendT = 0; this.blendFrom = this.psi; return; }
+    this.frozen = this.psiToward(x, y); this.psi = this.frozen;
+    if (!this.traded()) this.gazeMode = 'drift';
   }
+  /** test hook: make a noise at a point (the head turns toward it) */
+  noiseAt(x: number, y: number) { if (!this.traded()) { this.frozen = null; this.gazeMode = 'drift'; this.notice(x, y); } }
 }
