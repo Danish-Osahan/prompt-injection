@@ -1,5 +1,31 @@
 # Room 4 audit — The Flooded Archive
 
+## 2026-12-02 — GB-6: the Keeper's gaze, a gantry bridge, Dez on the floor
+
+Danishpreet approved the l16 combined preview (drawer-tower body, iron lantern head, gaze-light) and asked to fix the weak spots and to make the bridge read as part of a flooded records archive.
+
+**The Keeper.** New figure (`art/tools/keeper17.py`, procedural Blender, no third-party models): a warm steel / brass / olive drawer tower on thicker sleeved arms and fingers, with an iron lantern for a head. The head is an 85-pose yaw atlas (3° steps, `keeper17_heads.webp`) plus four shutter frames; adjacent poses are blended so the turn is as smooth as a still atlas allows. The old `keeper_awake` / `keeper_asleep` / `keeper_lantern` sprites are gone. Card anchors, lamp points, reach and colliders were reworked from the new renders; the F SEND chip sits off the left edge of the Keeper's card (`x0 - 34`, mid-height) so it no longer crowds the top.
+
+**Gaze-light.** The beam is drawn from the lantern slit along `gaze(ψ)` — it always points where the head faces (additive polar bands, desk shadow, masked to the land; no discs or rings). Idle, the head drifts. It turns slowly (about 1.2–2.6 s, smoothstep) toward noise and toward movement: stepping onto the shore (`x > 405`), or moving in the open inside its hear range and see cone. It holds on Noor (rate-limited), lets go after 1.2 s out of sight, lingers, then blends back to the drift. About 1 s in the beam files her: FILED stamp, fade to the doorway, no damage, everything snaps home, the head lingers on the empty spot. The doorway column (`x < 160`) and the shadow behind Dez's desk are always dark. First filing, Fern: "It reads everything. Don't be read." Second: "Its light files you. Keep to the dark."
+
+**Sleep sequence (the ASLEEP / AWAKE trade is unchanged).** After the trade: the head turns to its rest yaw (0–0.6 s), the shutter clacks shut (0.6–1.1 s, six slowing clacks), the beam narrows and goes out, the hum fades, the head bows and the body folds into the water (1.4–2.3 s). At 1.55 s the room bed hushes; at 2.55 s one drip, Dez wakes standing on the floor in front of the desk, the warm plate fades in. Then the lines: Noor "Sorry. Someone should have come sooner."; Dez "Monday came. Nobody read it."; Dez "The winch. I've got it." (the bridge releases 450 ms after that line starts). A 10.5 s safety release still drops the bridge if the dialogue is skipped. The folded Keeper sits under the gantry (`SLEEP_DY -30`) and stays clear of the walkable path (tested: `sleepTop` / `sleepCardTop` > 470).
+
+**Dez.** Re-posed in `archive13.py` standing on the floor in front of the desk's right end, with a shadow-catcher; `dezCard.setAwake(true)` after the trade so his card takes the awake grade (this was staying false).
+
+**Open-line sign.** The `OPEN` magstripe is a wider dark-edged cyan band with bigger centred print, so it reads at 1x (`staffCard.ts`).
+
+**The bridge.** Rebuilt in `art/tools/bridge17.py` as a lowered steel library gantry / rolling-ladder catwalk: grating deck, channel stringers, a lit edge, archive-catalogue drawers with a few labels, two boxes, a steel mast and two rectangular-link winch chains. The lowering frames `fg/a13_bridge_00`–`07` were replaced (00 raised, 07 down). The warm plate no longer bakes the Keeper's lamp onto the water (`archive13_post.py`).
+
+**Sound.** New loops and one-shots synthesized in `art/tools/keeper17_sound.py`: `sfx_keeper_hum` (awake bed, rises slightly when it holds), `sfx_keeper_shutter`, `sfx_drip`. The existing clunk, Dez breath / wake, and filed stamp stay.
+
+**Not built (follow-up).** A thrown word, or a Caret click, pulling the Keeper's gaze. The test hook `archiveNoise` / `noiseAt` is in place; the tools themselves didn't fit cleanly next to F-to-card.
+
+**Tests.** `archive_softlock.mjs` F covers: the doorway is dark; the drawn head pose matches the beam yaw; walking where it isn't looking is not noticed; stepping onto the shore is, the turn is slow, then a filing with no damage back at the doorway, and Fern's hint; the hum is on while awake; after the trade the beam is out, the Keeper is asleep and clear of the bridge, the hum is off, `dezAwakeGrade` is true, nothing is lit. Bridge-down waits are 13 s (the sad beat is longer). The desktop playtest waits 8 s for "Monday came" and 13 s for the bridge, and still checks `archive.dez === 'a13_dez_awake'`.
+
+**Stills (not in the repo, `/workspace/l17-archive/`):** `l17_1x_1_overview.png`, `l17_1x_2_keeper_noticing_noor.png`, `l17_1x_3_beam_away_sneaking.png`, `l17_1x_4_open_line_sign.png`, `l17_1x_5_asleep_keeper_bridge_down.png`, `l17_1x_6_dez_awake_on_floor.png`, and `l17_keeper_gaze_filing.mp4` (the head turning and filing).
+
+**Weak spots.** The head is yaw-only; the 3° blend can ghost slightly between poses. The asleep card covers a lot of the folded body. Dez is the Kenney mini-character, so his standing proportions are still short-legged. The near winch chain crosses the lowered deck, and the raised gantry reads tall beside Dez. The beam is flat additive polygons. The player tools above are not built. The sad beat delays the bridge by about eight seconds (covered by the 10.5 s fallback and the longer test waits).
+
 ## 2026-11-28 — GB-5b: playtest fixes (Dez's size, visible word selection, weak spots)
 
 Danishpreet playtested `19e419e`: Dez was far too big next to the desk and Noor; with the Caret inside a card, ←/→ only played a sound and the highlight never moved.

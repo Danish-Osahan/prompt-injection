@@ -1,5 +1,23 @@
 # HANDOFF
 
+## 2026-12-02 — GB-6: the approved Keeper, gaze-light, gantry bridge
+
+Danishpreet approved the l16 Keeper preview and asked to build it, fix the weak spots, and improve the bridge so it belongs in a flooded records archive. Built from `7205202`.
+
+**The Keeper (`art/tools/keeper17.py` + `game/src/archive.ts`).** Drawer-tower body (warm steel, brass, olive — no longer a flat grey-blue) on thicker sleeved arms and block fingers, iron lantern head. 85 yaw poses at 3° plus four shutter frames, blended in-game. The beam is the game's real light and always points where the head faces. Idle drift; a slow turn (about 1.2–2.6 s) toward noise and toward movement (stepping onto the shore, or moving in the open); a hold on Noor. About 1 s lit files her (fade to the doorway, no damage). First filing, Fern: "It reads everything. Don't be read." The ASLEEP / AWAKE trade is the same, but the sleep is a sequence: shutter clacks, beam dies, head bows, hum out, a second of silence, one drip; then Noor "Sorry. Someone should have come sooner.", Dez "Monday came. Nobody read it." / "The winch. I've got it." (bridge on that last line, 10.5 s fallback). The folded Keeper sits under the new gantry and stays off its path.
+
+**Weak spots fixed.** Thicker arms and fingers; warmer metal on the tower; asleep Keeper clear of the bridge; Dez replanted standing on the floor in front of the desk; `dezCard.awake` now flips true after the trade; a wider, darker-edged `OPEN` magstripe with bigger print; the F SEND chip parked off the left edge of the Keeper's card. The bridge is a steel library gantry / rolling-ladder catwalk (grating, labelled catalogue drawers, lit edge, winch chains); `a13_bridge_00`–`07` replaced. The warm plate no longer bakes a lamp-spot onto the water. `state().dez` still reports the texture key (`a13_dez_awake` / `_asleep`).
+
+**Not built (follow-up).** A thrown word or a Caret click pulling its gaze.
+
+**Art/sound.** `keeper17.py`, `bridge17.py`, `keeper17_post.py`, `keeper17_sound.py` (hum, shutter, drip — synthesized, no third-party assets). Dez re-posed in `archive13.py`. Logged in CREDITS.md. Details: `docs/audit/archive.md`, `docs/caret.md` (Room 3).
+
+**Tests.** New section F in `tests/archive_softlock.mjs` (gaze matches beam, sneak vs shore, filing, Fern's hint, hum, sleep clear of the bridge, `dezAwakeGrade`). Bridge waits are 13 s. Run `ONLY_ARCHIVE=1`, `ONLY_SOFTLOCK=1`, and the full `npm run playtest`.
+
+**Stills (not in the repo, `/workspace/l17-archive/`):** overview; the Keeper noticing Noor with the beam on her; the beam pointed away while she sneaks; the open-line sign; the asleep Keeper with the lowered gantry; Dez awake standing on the floor; `l17_keeper_gaze_filing.mp4`.
+
+**Remaining weak spots.** Yaw-only head, slight blend ghosting; the asleep card covers the folded body; Dez's mini-character proportions; the near chain crosses the deck; the raised gantry is tall beside Dez; the beam is flat polygons; player tools not built; the sad beat delays the bridge by about eight seconds.
+
 ## 2026-11-28 — GB-5b: Dez's size, visible word selection, archive weak spots
 
 Danishpreet playtested `19e419e`. Fixed: (1) Dez 1.5x Noor tall -> re-rendered at 1.12 scale (about Noor's height), desk collider / card anchor / speaker spot follow; (2) the highlight never moved because `ArchiveRoom.select()` didn't redraw the cards -> `select()` refreshes, `StaffCard.setSel()` draws immediately, selected word is a reverse-print block + cyan underline + cyan flash with the others dimmed, on every StaffCard (guard too); (3) cards 1.35x, fuller Keeper, new asleep-Dez pose/rim light, open-line sign (cyan `OPEN` magstripe + wash + glowing edge + underlines), right half with two records lockers / a warm floor lamp / a box stack (Kenney Furniture Kit, CC0, `art/tools/archive13_props.py`), and a baked relit `archive13_warm.jpg` cross-fade after the trade instead of the multiply rectangle. Details: `docs/audit/archive.md`, `docs/caret.md` ("Word selection must be visible"). `DEZ_REACH` is now 165 (walkable floor ends about x 460), Keeper test spot (480,470).

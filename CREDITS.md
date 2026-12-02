@@ -268,3 +268,22 @@ Sound (all made by `art/tools/archive13_sound.py`, numpy + ffmpeg):
 | `sfx/sfx_filed.ogg` | synthesized (soft stamp + paper slide) | project original |
 
 Dez's voice blips are synthesized live in `game/src/voice.ts` (triangle wave), like the other speakers.
+
+## GB-6 Keeper gaze and gantry bridge (game, added 2 Dec 2026)
+
+All free / project-original, no AI art, no new third-party assets:
+
+- The Keeper (drawer-tower body, sleeved arms and fingers, iron lantern head, asleep fold) is procedural Blender geometry built in `art/tools/keeper17.py`; no third-party models. Renders in `art/render/archive17/`; shipped as `game/public/assets/archive13/keeper17_body.png`, `keeper17_asleep.png`, and the yaw / shutter atlas `keeper17_heads.webp`. The GB-5 `keeper_awake` / `keeper_asleep` / `keeper_lantern` sprites were removed.
+- The archive bridge (steel library gantry / rolling-ladder catwalk, grating deck, catalogue drawers, winch chains) is procedural Blender geometry built in `art/tools/bridge17.py`; no third-party models. Shipped as the lowering frames `game/public/assets/rooms/fg/a13_bridge_00.png`–`07.png`, replacing the GB-5 frames.
+- Dez is still Kenney *Mini Characters* `character-male-a` (CC0, already credited above) at the Furniture Kit desk (CC0, already credited above), re-posed standing on the floor in `art/tools/archive13.py` and re-rendered with a shadow-catcher. Shipped as `dez_asleep.png` / `dez_awake.png`.
+- `rooms/archive13_warm.jpg` was regenerated in `art/tools/archive13_post.py` from the project's own archive render, without the baked lamp-on-water spot.
+
+Sound (all made by `art/tools/keeper17_sound.py`, numpy + ffmpeg; no third-party samples):
+| File | Source | Licence |
+|---|---|---|
+| `sfx/sfx_keeper_hum.ogg` | synthesized (low tonal loop, plays while the Keeper is awake) | project original |
+| `sfx/sfx_keeper_shutter.ogg` | synthesized (short metal clack, the lantern shutter) | project original |
+| `sfx/sfx_drip.ogg` | synthesized (one water drip after the hum dies) | project original |
+
+The GB-5 archive bed, clunk, Dez breath / wake and filed stamp are unchanged (see above).
+
