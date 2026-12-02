@@ -673,7 +673,7 @@ export class ArchiveRoom {
       ready: this.keeperReady(), nearDez: this.nearDez(), traded: this.traded(), holdBridge: this.holdBridge, frozen: this.frozen, litNoor: this.litAt(this.s.x, this.s.y),
       dezCard: { ...this.dezCard.testState(), bounds: this.dezCard.bounds(0) }, keeperCard: { ...this.keeperCard.testState(), bounds: this.keeperCard.bounds(0) },
       chip: { visible: this.chip.isShown(), key: this.chip.currentKey(), verb: this.chip.currentVerb() }, wordChip: this.wordChip.visible ? this.wordChipText.text : null,
-      lamp: this.lampPoints().L, keeper: this.traded() ? 'a13_keeper_asleep' : 'a13_keeper_awake', keeperView: { body: this.keeper.alpha, head: this.headA.alpha, asleep: this.keeperSleep.alpha, frame: this.headA.frame.name, blend: this.headB.alpha },
+      lamp: this.lampPoints().L, keeper: this.traded() ? 'a13_keeper_asleep' : 'a13_keeper_awake', dez: this.dez.texture.key, keeperView: { body: this.keeper.alpha, head: this.headA.alpha, asleep: this.keeperSleep.alpha, frame: this.headA.frame.name, blend: this.headB.alpha },
       dark: this.inDark(this.s.x, this.s.y), dezAwakeGrade: this.dezCard.awake, humOn: !!this.hum && this.hum.isPlaying, sleepTop: Math.round(this.keeperSleep.getBounds().y), sleepCardTop: Math.round(this.keeperCard.bounds(0).y0),
     };
   }
