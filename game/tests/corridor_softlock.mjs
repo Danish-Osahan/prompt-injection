@@ -54,7 +54,8 @@ export async function corridorSoftlock(browser, { ok, st, pi, waitFor, URL_ }) {
   ok('softlock A: F with STILL in hand sends the Caret and keeps the word', s.plates.c_dummy.visible && s.steal?.held?.word === 'STILL' && s.caret.mode === 'sent', info(s));
   ok('softlock A: the Caret lands on the first word, GUARD', s.caret.sel === 0 && s.caret.inLine, JSON.stringify(s.caret));
   ok('card A: the open line is printed on the card, GUARD reverse-printed under the Caret', s.card.state === 'open' && s.card.printed === 'GUARD IS QUICK' && s.card.selWord === 'GUARD', cardInfo(s));
-  await pick(page); await sleep(300); s = await st(page);
+  await pick(page);
+  s = await waitFor(page, s => s.caret.sel === 2 && s.card && s.card.spot && Math.hypot(s.caret.x - s.card.spot.x, s.caret.y - s.card.spot.y) < 8, 1200);
   ok('softlock A: two right arrows select QUICK', s.caret.sel === 2, JSON.stringify(s.caret));
   { const q = s.card.boxes[2], sp = s.card.spot;
     ok('card A: QUICK is reverse-printed and the Caret stands at the card edge on its row, clear of the word', s.card.selWord === 'QUICK' && Math.hypot(s.caret.x - sp.x, s.caret.y - sp.y) < 8 && s.caret.x - 8 > q.x + q.w / 2 && s.caret.x > s.card.edge.x, cardInfo(s) + ' caret ' + Math.round(s.caret.x) + ',' + Math.round(s.caret.y) + ' spot ' + Math.round(sp.x) + ',' + Math.round(sp.y)); }
