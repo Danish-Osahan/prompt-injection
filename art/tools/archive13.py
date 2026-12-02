@@ -2,7 +2,7 @@
 # 1280/8.4 px per unit at 1x, rendered at 2x). Original modelling from primitives + Kenney CC0 parts
 # (Mini Characters 'character-male-c' for Dez; Furniture Kit desk / chairDesk / computerScreen / lampSquareTable).
 #   dez_asleep   Dez slumped over his filed desk, desk lamp on
-#   dez_awake    the same desk, chair pushed back, Dez standing at its right end (hand out to the winch)
+#   dez_awake    the same desk, chair pushed back, Dez standing at its left end (GB-9; hand out toward the winch)
 #   dez_portrait head and shoulders, front, for the dialogue box
 #   keeper_awake / keeper_asleep   the Keeper: stilts in the water, a stack of archive boxes, a card-catalogue drawer head
 #   keeper_lantern                 the lamp it holds (the game draws the pole and swings it)
@@ -142,9 +142,11 @@ def render_dez(kind):
         light('SUN', (0, 0, 5), 0.6, (0.5, 0.55, 0.9), 30, (R(80), 0, R(10)), False)
         save(sc, kind); return
     # Kenney's mini characters are small next to Noor's model: Dez and his desk render 1.12x so he stands about as tall as she does (GB-5b: was 1.45, too big)
-    W, H = 320, 320
-    cam = camera(sc, W, H, (0.05, 0.12, 0.30), ortho=max(W, H) / (PXU * DZS))
     awake = kind == 'dez_awake'
+    # GB-9: awake Dez stands beside his own desk on the LEFT shore (he used to stand at its right end, in front of the lowered bridge),
+    # so the awake sheet is wider and its camera centre moves left to keep him in frame
+    W, H = (400, 320) if awake else (320, 320)
+    cam = camera(sc, W, H, (-0.20, 0.12, 0.30) if awake else (0.05, 0.12, 0.30), ortho=max(W, H) / (PXU * DZS))
     bulb = desk_set((0, 0, 0), chair_back=0.18 if awake else 0.0, awake=awake)
     # GB-6: a shadow catcher floor so the desk and Dez sit on the room's floor (contact shadows, nothing else drawn)
     bpy.ops.mesh.primitive_plane_add(size=4, location=(0.2, 0.2, 0)); bpy.context.object.is_shadow_catcher = True
@@ -157,7 +159,7 @@ def render_dez(kind):
         bend(arm, 'torso', *TORSO); bend(arm, 'head', *HEADB)
         bend(arm, 'arm-left', *ARML); bend(arm, 'arm-right', *ARMR)
     else:
-        AWK = _v('AWK', '0.70,-0.26,-24')   # GB-6: in front of the desk's right end, feet on the floor (was 0.62,0.18: read as perched on the desk)
+        AWK = _v('AWK', '-0.80,-0.04,22')   # GB-9: left of the desk, feet on the floor, turned a little toward the winch (GB-6 had him at the right end, 0.70,-0.26, which stood in the bridge approach)
         h, arm, meshes, lm = dez_char((AWK[0], AWK[1], 0), R(AWK[2]), 'interact-right', 0.45)
         bend(arm, 'head', -6, 0, 0)
     bpy.context.view_layer.update()

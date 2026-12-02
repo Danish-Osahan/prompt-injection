@@ -34,13 +34,14 @@ const KS = 0.92;                   // the Keeper at 0.92 of its render: the hook
 const DEZ_REACH = 165;             // F sends the Caret into Dez's card from this close (to the card)
 const KEEPER_REACH = 320;          // a carried word opens the Keeper's line from this close (to the card)
 const TAKE_HOLD = 0.4;
-const LIGHT_FILE = 1.0;            // seconds in the lamp's light before Noor is filed
+const LIGHT_FILE = 0.7;            // GB-9: seconds in the lamp's light before Noor is filed (was 1.0); the slit narrows and the hum climbs as it focuses
+const DRAWERS = { x: 690, y: 425 };  // GB-9: where lifted file-card fragments drift (the Keeper's drawer stack)
 const HALF = 0.17;                 // the beam's half-width (radians); Noor is lit inside 0.85 of it
 const RANGE = 560;                 // how far the beam reaches (px from the lamp-face)
 const HEAR = 600;                  // movement within this range (and in sight) or on the shore draws its head
 const SEE = 50;                    // degrees either side of its gaze it can see movement
 const SHORE_X = 405;               // stepping past this onto the shore strip is always heard
-const TURN_MAX = 2.6, TURN_MIN = 1.2;   // a big turn takes about 2.4 s (smoothstep); small ones are quicker
+const TURN_MAX = 2.0, TURN_MIN = 1.2;   // GB-9: a big turn takes about 2 s (smoothstep; was 2.6), small ones 1.2 s: the head always moves first and never snaps
 const HOLD_RATE = 46;              // deg/s it can follow Noor once it holds on her
 const LOSE_T = 1.2;                // seconds out of sight (in the dark / out of range) before it lets go
 const FLOOR = { x0: 60, x1: 860, y0: 180, y1: 700 };   // where the beam can land (land and water)
@@ -53,6 +54,7 @@ const DESK = { x0: 238, y0: 344, x1: 362, y1: 392 };   // Dez's desk on screen (
 const SLOT = 2;
 const CH = CARD_H * 1.35;           // the archive's cards are 1.35x (84 x 57 px) so the line reads at 1x
 
+type Frag = { sx: number; sy: number; tx: number; ty: number; t: number; delay: number; dur: number; arc: number; rot: number; vr: number; w: number; h: number; c: number; toDrawer: boolean };
 type Phase = 'idle' | 'toDez' | 'inDez' | 'home' | 'carry' | 'toKeeper' | 'inKeeper' | 'bounce' | 'done';
 
 export class ArchiveRoom {
@@ -72,6 +74,12 @@ export class ArchiveRoom {
   private waterLine: Phaser.GameObjects.Graphics;
   private warm?: Phaser.GameObjects.Image;   // the relit plate (cross-faded in after the trade)
   private lampGlow: Phaser.GameObjects.Graphics;
+  private fragG: Phaser.GameObjects.Graphics;      // GB-9: file-card fragments lifting off Noor toward the Keeper's drawers
+  private drawerG: Phaser.GameObjects.Graphics;    // the drawer light that takes them in
+  private frags: Frag[] = [];
+  private fragAcc = 0;
+  private drawerPulse = 0;
+  private focusK = 0;                              // 0..1: how far the lamp has focused on Noor (drives the slit, the hum, the fragments)
   private chip: InteractChip;
   private wordChip: Phaser.GameObjects.Container;
   private wordChipText: Phaser.GameObjects.Text;
@@ -137,6 +145,7 @@ export class ArchiveRoom {
     this.beamMaskG = s.make.graphics({}, false); this.beamMaskG.fillStyle(0xffffff, 1).fillRect(FAR_X, FLOOR.y0, FLOOR.x1 - FAR_X, FLOOR.y1 - FLOOR.y0);
     this.beam.setMask(this.beamMaskG.createGeometryMask());
     this.lampGlow = s.add.graphics().setDepth(P.keeper.y - 2).setBlendMode(Phaser.BlendModes.ADD);
+    this.fragG = s.add.graphics().setDepth(3300); this.drawerG = s.add.graphics().setDepth(P.keeper.y + 3).setBlendMode(Phaser.BlendModes.ADD);
     this.warm = s.bg.warm;   // art plate 'warm': Dez's lamp up, the Keeper's lamp on the water, the left floor lit
     this.chip = new InteractChip(s, 9004);
     // the word riding on the Caret: a torn slip of card with the word printed on it
@@ -144,7 +153,7 @@ export class ArchiveRoom {
     const slip = s.add.graphics(); slip.fillStyle(0x0a0e14, 0.5).fillRect(-26, -7, 54, 17); slip.fillStyle(0xe8e0cc, 1).fillRect(-27, -9, 54, 17); slip.lineStyle(1, 0x3a3226, 1).strokeRect(-27, -9, 54, 17);
     this.wordChipText = s.add.text(0, -1, '', { fontFamily: '"Barlow Condensed", "Arial Narrow", sans-serif', fontSize: '13px', fontStyle: '800', color: '#12161f' }).setOrigin(0.5);
     this.wordChip.add([slip, this.wordChipText]);
-    s.objs.push(this.dezRig, this.keeperRig, this.waterLine, this.slitGlow, this.beam, this.beamMaskG, this.lampGlow, this.chip.root, this.wordChip);
+    s.objs.push(this.dezRig, this.keeperRig, this.waterLine, this.slitGlow, this.fragG, this.drawerG, this.beam, this.beamMaskG, this.lampGlow, this.chip.root, this.wordChip);
     this.prevNoor = { x: s.x, y: s.y };
     s.dyn.a13desk = { x: DESK.x0 + 2, y: 356, w: DESK.x1 - DESK.x0 - 4, h: 34 };
     const kb = s.input.keyboard;
@@ -165,7 +174,7 @@ export class ArchiveRoom {
   traded() { return this.w('a_keeper') === 'ASLEEP' && this.w('a_dez') === 'AWAKE'; }
   inLine() { return this.phase === 'inDez' || this.phase === 'inKeeper'; }
   busyFlight() { return this.phase === 'toDez' || this.phase === 'toKeeper' || this.phase === 'home' || this.phase === 'bounce'; }
-  dezSpot() { return this.traded() ? { x: A13_POS.dez.x + 104, y: A13_POS.dez.y - 62 } : { x: A13_POS.dez.x + 18, y: A13_POS.dez.y - 66 }; }
+  dezSpot() { return this.traded() ? { x: A13_POS.dez.x - 132, y: A13_POS.dez.y - 84 } : { x: A13_POS.dez.x + 18, y: A13_POS.dez.y - 66 }; }
   private cardCentre(c: StaffCard) { const b = c.bounds(0); return { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }; }
   private distTo(c: StaffCard) { const p = this.cardCentre(c); return Math.hypot(p.x - this.s.x, p.y - (this.s.y - 40)); }
   nearDez() { return this.distTo(this.dezCard) < DEZ_REACH; }
@@ -432,7 +441,7 @@ export class ArchiveRoom {
     const layers: [number, number][] = [[HALF * 1.4, 0.03], [HALF * 1.15, 0.04], [HALF * 0.9, 0.055], [HALF * 0.65, 0.065], [HALF * 0.4, 0.06]];
     const at = (a: number, r: number) => ({ x: L.x + Math.cos(a) * r, y: L.y + Math.sin(a) * r });
     for (const [hw0, al] of layers) {
-      const hw = hw0 * (0.25 + 0.75 * k), sub = 6;
+      const hw = hw0 * (0.25 + 0.75 * k) * (1 - 0.32 * this.focusK), sub = 6;   // GB-9: the beam tightens as it focuses on her
       for (let j = 0; j < sub; j++) {
         const p0 = ga - hw + (2 * hw) * j / sub, p1 = ga - hw + (2 * hw) * (j + 1) / sub, pm = (p0 + p1) / 2;
         const shaded = pm > d.a0 && pm < d.a1;
@@ -440,7 +449,7 @@ export class ArchiveRoom {
           let ra = r0 + (RANGE - r0) * i / n, rb = r0 + (RANGE - r0) * (i + 1) / n;
           if (shaded) { if (ra > d.r) continue; rb = Math.min(rb, d.r); }
           const t = (i + 0.5) / n, kk = Math.min(1, 1.15 - t * t * 1.05);
-          g.fillStyle(0xffc98a, al * kk * k); g.fillPoints([at(p0, ra), at(p1, ra), at(p1, rb), at(p0, rb)] as unknown as Phaser.Math.Vector2[], true);
+          g.fillStyle(0xffc98a, al * kk * k * (1 + 1.1 * this.focusK)); g.fillPoints([at(p0, ra), at(p1, ra), at(p1, rb), at(p0, rb)] as unknown as Phaser.Math.Vector2[], true);
         }
       }
     }
@@ -468,7 +477,9 @@ export class ArchiveRoom {
     const L = this.lampPoint(), gz = ArchiveRoom.gaze(this.psi), k2 = this.beamK;
     // the slit's glow: a few flat warm bars just off the face, toward where it looks (no discs)
     const fx = L.x + gz.x * 4, fy = L.y + gz.y * 3;
-    for (let i = 0; i < 3; i++) { sg.fillStyle(0xffc070, (0.10 - i * 0.03) * k2); sg.fillRect(fx - 9 - i * 5, fy - 2 - i * 1.5, 18 + i * 10, 4 + i * 3); }
+    const fk = this.focusK;   // GB-9: focusing, the slit gets narrower (thinner bars) and brighter, and a hot core line appears
+    for (let i = 0; i < 3; i++) { sg.fillStyle(0xffc070, Math.min(0.5, (0.10 - i * 0.03) * k2 * (1 + 2.6 * fk))); sg.fillRect(fx - 9 - i * 5, fy - 2 - i * 1.5, 18 + i * 10, (4 + i * 3) * (1 - 0.55 * fk)); }
+    if (fk > 0.05) { sg.fillStyle(0xfff0d0, 0.55 * fk); sg.fillRect(fx - 11, fy - 1, 22, 2); }
     // its reflection: a vertical warm streak on the black water under the head
     const rx = L.x, ry = Math.max(L.y + 34, 470);
     if (rx > 450) for (let i = 0; i < 6; i++) { lg.fillStyle(0xffb870, 0.035 * k2); lg.fillRect(rx - 3 + i * 0.3, ry, 6 - i * 0.6, 84 - i * 13); }
@@ -483,7 +494,7 @@ export class ArchiveRoom {
     const to = this.psiToward(x, y);
     if (this.gazeMode === 'hold' && Math.abs(to - this.psi) < 15) return;   // already looking there
     this.turnFrom = this.psi; this.turnT = 0;
-    this.turnDur = Phaser.Math.Clamp(0.9 + Math.abs(to - this.psi) / 55, TURN_MIN, TURN_MAX);
+    this.turnDur = Phaser.Math.Clamp(0.8 + Math.abs(to - this.psi) / 70, TURN_MIN, TURN_MAX);
     this.gazeMode = 'turn'; this.lostT = 0; this.noticedN++;
     // the shutter stops with a clack, its stilts shift toward her
     this.playSample('sfx_keeper_shutter', 0.35 * Math.max(0.4, this.near(A13_POS.keeper, 900)));
@@ -529,19 +540,56 @@ export class ArchiveRoom {
 
   private file() {
     const s = this.s; this.filing = true; this.filedN++; this.lightT = 0;
-    s.floorText(s.x, s.y - 110, 'FILED', '#f0d8b0', 18, 1100);
+    s.floorText(s.x, s.y - 110, 'FILED', '#f0d8b0', 18, 900);
     this.playSample('sfx_filed', 0.7);
     // Fern's one hint, after the first filing; a second, plainer one after the next
     if (!s.save.seen.includes('a13filed')) { s.save.seen.push('a13filed'); writeSave(s.save); s.say('fern', "It reads everything. Don't be read.", 2600, { box: true }); }
     else if (!s.save.seen.includes('a13filed2')) { s.save.seen.push('a13filed2'); writeSave(s.save); s.say('fern', 'Its light files you. Keep to the dark.', 2600, { box: true }); }
     this.snapAll();
     s.busy = true;
-    s.tweens.add({ targets: [s.noor, s.caret], alpha: 0, duration: 380, onComplete: () => {
+    // GB-9: a burst of file-card fragments lifts off her toward the Keeper's drawers while she dissolves into the light (0.3 s),
+    // then she reappears at the doorway as the last fragments settle on her (0.3 s): control is back after about 0.6 s (was 0.76 + 0.07)
+    this.burst(s.x, s.y - 40, 16, true, 0.5);
+    s.tweens.add({ targets: [s.noor, s.caret], alpha: 0, duration: 300, ease: 'Sine.easeIn', onComplete: () => {
       s.x = A13_POS.door.x; s.y = A13_POS.door.y; s.noor.setPosition(s.x, s.y); s.caret.setPosition(s.x - 46, s.y - 56);
-      s.tweens.add({ targets: [s.noor, s.caret], alpha: 1, duration: 380, onComplete: () => { s.busy = false; this.filing = false; this.graceT = 1.2; s.noor.clearTint(); this.prevNoor = { x: s.x, y: s.y }; } });
+      this.burst(s.x, s.y - 110, 7, false, 0.34, s.x, s.y - 38);
+      s.tweens.add({ targets: [s.noor, s.caret], alpha: 1, duration: 300, ease: 'Sine.easeOut', onComplete: () => { s.busy = false; this.filing = false; this.graceT = 1.2; s.noor.clearTint(); this.prevNoor = { x: s.x, y: s.y }; } });
       // it lets go: the head lingers on the empty spot, then drifts away
       if (this.gazeMode === 'turn' || this.gazeMode === 'hold') { this.gazeMode = 'linger'; this.lingerT = 0; }
     } });
+  }
+
+  /** GB-9: small flat file-card fragments (no discs): toward the drawers, or settling onto a point */
+  private burst(x: number, y: number, n: number, toDrawer: boolean, dur: number, tx = DRAWERS.x, ty = DRAWERS.y) {
+    for (let i = 0; i < n; i++) {
+      const r = Math.random;
+      this.frags.push({ sx: x + (r() - 0.5) * 30, sy: y + (r() - 0.5) * 56, tx: tx + (r() - 0.5) * 22, ty: ty + (r() - 0.5) * 30, t: 0, delay: r() * 0.12, dur: dur * (0.8 + r() * 0.4), arc: 18 + r() * 26,
+        rot: r() * 3, vr: (r() - 0.5) * 9, w: 5 + r() * 4, h: 3 + r() * 2.4, c: r() < 0.55 ? 0xe8e0cc : r() < 0.5 ? 0xd2c39a : 0xf2d9a8, toDrawer });
+    }
+    if (this.frags.length > 70) this.frags.splice(0, this.frags.length - 70);
+  }
+  private updateFrags(dt: number) {
+    const g = this.fragG, s = this.s; g.clear();
+    // while the lamp focuses, pieces lift off her: a few at first, then a stream
+    if (!this.filing && this.focusK > 0.12 && !this.traded()) {
+      this.fragAcc += dt * (6 + 26 * this.focusK);
+      while (this.fragAcc >= 1) { this.fragAcc -= 1; this.burst(s.x, s.y - 40, 1, true, 0.75); }
+    } else this.fragAcc = 0;
+    const gl = this.drawerG; gl.clear();
+    this.drawerPulse = Math.max(0, this.drawerPulse - dt * 3.2);
+    for (let i = this.frags.length - 1; i >= 0; i--) {
+      const f = this.frags[i]; f.t += dt;
+      const u = Math.min(1, Math.max(0, (f.t - f.delay) / f.dur)); if (f.t < f.delay) continue;
+      const e = f.toDrawer ? u * u * (3 - 2 * u) * (0.55 + 0.45 * u) : 1 - (1 - u) * (1 - u);
+      const x = f.sx + (f.tx - f.sx) * e + Math.sin(f.t * 9 + f.rot) * 3 * (1 - u), y = f.sy + (f.ty - f.sy) * e - f.arc * Math.sin(Math.PI * Math.min(1, u * 1.15));
+      const al = Math.min(1, u * 6) * (u > 0.82 ? Math.max(0, (1 - u) / 0.18) : 1), a = f.rot + f.vr * f.t, c = Math.cos(a), sn = Math.sin(a), hw = f.w / 2, hh = f.h / 2;
+      g.fillStyle(f.c, 0.9 * al);
+      g.fillPoints([{ x: x - hw * c + hh * sn, y: y - hw * sn - hh * c }, { x: x + hw * c + hh * sn, y: y + hw * sn - hh * c }, { x: x + hw * c - hh * sn, y: y + hw * sn + hh * c }, { x: x - hw * c - hh * sn, y: y - hw * sn + hh * c }] as unknown as Phaser.Math.Vector2[], true);
+      if (u >= 1) { if (f.toDrawer) this.drawerPulse = Math.min(1, this.drawerPulse + 0.18); this.frags.splice(i, 1); }
+    }
+    // the drawers take them in: a flat warm slit of light on the stack
+    const dp = Math.max(this.drawerPulse, this.focusK * 0.25);
+    if (dp > 0.02 && !this.traded()) for (let i = 0; i < 3; i++) { gl.fillStyle(0xffc070, 0.16 * dp * (1 - i * 0.28)); gl.fillRect(DRAWERS.x - 22 - i * 4, DRAWERS.y - 3 - i * 2, 44 + i * 8, 6 + i * 4); }
   }
 
   // ------------------------------------------------------------------ sound
@@ -623,14 +671,17 @@ export class ArchiveRoom {
     if (!done) {
       this.updateGaze(dt); this.placeHead();
       const hold = this.gazeMode === 'hold' || this.gazeMode === 'turn';
-      this.setHum((hold ? 0.3 : 0.2) * Math.max(0.15, this.near(A13_POS.keeper, 1000)), hold ? 1.06 : 1);
+      this.setHum(((hold ? 0.3 : 0.2) + 0.16 * this.focusK) * Math.max(0.15, this.near(A13_POS.keeper, 1000)), (hold ? 1.06 : 1) + 0.34 * this.focusK);
     } else this.updateSleep(dt);
     this.drawBeam(); this.drawKeeperBits();
     // the light on Noor
     const lit = !done && !this.filing && this.graceT <= 0 && s.caretOwned && !s.dying && this.litAt(s.x, s.y);
     if (lit) this.lightT += dt; else this.lightT = Math.max(0, this.lightT - dt * 0.5);
     if (!this.filing) { if (this.lightT > 0.02) { const k = Math.min(1, this.lightT / LIGHT_FILE); const c = Phaser.Display.Color.Interpolate.ColorWithColor(new Phaser.Display.Color(255, 255, 255), new Phaser.Display.Color(255, 206, 140), 100, Math.round(k * 100)); s.noor.setTint(Phaser.Display.Color.GetColor(c.r, c.g, c.b)); } else s.noor.clearTint(); }
+    this.focusK = this.filing ? 1 : Math.min(1, this.lightT / LIGHT_FILE);
+    this.focusK = this.focusK * this.focusK * (3 - 2 * this.focusK);
     if (this.lightT >= LIGHT_FILE && !this.filing) this.file();
+    this.updateFrags(dt);
     // breath gets louder as Noor comes close to Dez
     if (this.breath && !done) { try { (this.breath as Phaser.Sound.WebAudioSound).setVolume(0.5 * getMasterVolume() * this.near(A13_POS.dez, 520)); } catch { /* */ } }
     // the carried word rides on the Caret
@@ -669,7 +720,7 @@ export class ArchiveRoom {
 
   state() {
     return {
-      phase: this.phase, carried: this.carried, sel: this.sel, theta: Math.atan2(ArchiveRoom.gaze(this.psi).y, ArchiveRoom.gaze(this.psi).x), psi: this.psi, gaze: this.gazeMode, noticed: this.noticedN, beamK: this.beamK, lightT: this.lightT, filing: this.filing, filedN: this.filedN, bounces: this.bounces,
+      focus: this.focusK, frags: this.frags.length, drawerPulse: this.drawerPulse, phase: this.phase, carried: this.carried, sel: this.sel, theta: Math.atan2(ArchiveRoom.gaze(this.psi).y, ArchiveRoom.gaze(this.psi).x), psi: this.psi, gaze: this.gazeMode, noticed: this.noticedN, beamK: this.beamK, lightT: this.lightT, filing: this.filing, filedN: this.filedN, bounces: this.bounces,
       ready: this.keeperReady(), nearDez: this.nearDez(), traded: this.traded(), holdBridge: this.holdBridge, frozen: this.frozen, litNoor: this.litAt(this.s.x, this.s.y),
       dezCard: { ...this.dezCard.testState(), bounds: this.dezCard.bounds(0) }, keeperCard: { ...this.keeperCard.testState(), bounds: this.keeperCard.bounds(0) },
       chip: { visible: this.chip.isShown(), key: this.chip.currentKey(), verb: this.chip.currentVerb() }, wordChip: this.wordChip.visible ? this.wordChipText.text : null,
