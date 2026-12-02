@@ -12,7 +12,7 @@ Danishpreet approved the l16 Keeper preview and asked to build it, fix the weak 
 
 **Art/sound.** `keeper17.py`, `bridge17.py`, `keeper17_post.py`, `keeper17_sound.py` (hum, shutter, drip — synthesized, no third-party assets). Dez re-posed in `archive13.py`. Logged in CREDITS.md. Details: `docs/audit/archive.md`, `docs/caret.md` (Room 3).
 
-**Tests.** New section F in `tests/archive_softlock.mjs` (gaze matches beam, sneak vs shore, filing, Fern's hint, hum, sleep clear of the bridge, `dezAwakeGrade`). Bridge waits are 13 s. Run `ONLY_ARCHIVE=1`, `ONLY_SOFTLOCK=1`, and the full `npm run playtest`.
+**Tests.** New section F in `tests/archive_softlock.mjs` (gaze matches beam, sneak vs shore, filing, Fern's hint, hum, sleep clear of the bridge, `dezAwakeGrade`). Bridge waits are 13 s. Corridor softlock A now waits for the Caret to reach the card-edge spot before measuring (a mid-move sample could miss by ~20 px). Results: `ONLY_ARCHIVE=1` 62/62, `ONLY_SOFTLOCK=1` 149/149, full `npm run playtest` 422/423. The one full-suite miss is a pre-existing timing flake in office11 (Noor idle breath samples landed 0.00012 apart, under the 0.001 threshold); `ONLY_V11=1` passed 41/41 on retry, including that check.
 
 **Stills (not in the repo, `/workspace/l17-archive/`):** overview; the Keeper noticing Noor with the beam on her; the beam pointed away while she sneaks; the open-line sign; the asleep Keeper with the lowered gantry; Dez awake standing on the floor; `l17_keeper_gaze_filing.mp4`.
 
