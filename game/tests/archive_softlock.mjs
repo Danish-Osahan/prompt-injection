@@ -152,9 +152,13 @@ export async function archiveSoftlock(browser, { ok, st, pi, waitFor, URL_ }) {
     const t0 = Date.now(); const psi0 = A(s).psi; await sleep(600); s = await st(page);
     const tgt = await page.evaluate(() => { const a = window.__game.scene.getScene('game').archive, sc = window.__game.scene.getScene('game'); return a.psiToward(sc.x, sc.y - 30); });
     ok('archive gaze F: the turn is slow (still turning 0.6 s in)', A(s).gaze === 'turn' && Math.abs(A(s).psi - tgt) > 3 || Math.abs(psi0 - tgt) < 12, `gaze ${A(s).gaze} psi ${Math.round(psi0)} -> ${Math.round(A(s).psi)} target ${Math.round(tgt)}`);
+    await page.evaluate(() => { window.__fz = { focus: 0, frags: 0, pulse: 0, tFile: 0, tFree: 0 }; const a = window.__game.scene.getScene('game').archive, t0 = performance.now(); window.__fzi = setInterval(() => { const q = a.state(), z = window.__fz; z.focus = Math.max(z.focus, q.focus); z.frags = Math.max(z.frags, q.frags); z.pulse = Math.max(z.pulse, q.drawerPulse); if (q.filing && !z.tFile) z.tFile = performance.now(); if (z.tFile && !q.filing && !z.tFree) z.tFree = performance.now(); }, 20); });
     s = await waitFor(page, s => s.archive.filedN > 0, 6000);
     ok('archive gaze F: it holds on her and about a second in the light files her: back at the doorway, no damage', A(s).filedN === 1 && s.hp === hp0 && Date.now() - t0 > 1200, `filed ${A(s).filedN} hp ${s.hp}/${hp0} after ${Date.now() - t0} ms`);
     await sleep(1300); s = await st(page);
+    { const z = await page.evaluate(() => { clearInterval(window.__fzi); return window.__fz; });
+      ok('archive gaze F: GB-9 the light focuses on her (slit narrows, hum climbs) and file-card fragments lift toward the Keeper\u2019s drawers', z.focus > 0.9 && z.frags >= 8 && z.pulse > 0.1, JSON.stringify(z));
+      ok('archive gaze F: GB-9 the filing fade is snappy: control is back within 0.8 s of FILED (was ~0.85 s plus a longer dwell)', z.tFile > 0 && z.tFree > 0 && z.tFree - z.tFile < 800, `${Math.round(z.tFree - z.tFile)} ms`); }
     ok('archive gaze F: filed Noor stands at the doorway', Math.hypot(s.player.x - 100, s.player.y - 420) < 30, `${Math.round(s.player.x)},${Math.round(s.player.y)}`);
     { const d = await waitFor(page, s => /It reads everything\. Don't be read\./.test((s.dialogueProg && s.dialogueProg.full) || ''), 3000); ok('archive gaze F: Fern\u2019s hint after the first filing ("It reads everything. Don\u2019t be read.")', /It reads everything\. Don't be read\./.test((d.dialogueProg && d.dialogueProg.full) || ''), (d.dialogueProg && d.dialogueProg.full) || '-'); }
     s = await waitFor(page, s => s.archive.gaze === 'drift', 6000);
@@ -175,6 +179,9 @@ export async function archiveSoftlock(browser, { ok, st, pi, waitFor, URL_ }) {
     s = await waitFor(page, s => s.bridgeDown, 13000); await sleep(1200); s = await st(page);
     ok('archive gaze F: the asleep Keeper and its card sit below the lowered bridge (clear of its path)', s.bridgeDown && A(s).sleepTop > 470 && A(s).sleepCardTop > 470, `top ${A(s).sleepTop} card ${A(s).sleepCardTop}`);
     ok('archive gaze F: asleep, nothing is lit', !A(s).litNoor && A(s).beamK === 0, `lit ${A(s).litNoor}`);
+    { // GB-9: awake Dez stands left of his own desk, off the lowered bridge and its approach, and his card clear of the deck
+      const d = await page.evaluate(() => { const a = window.__game.scene.getScene('game').archive; return { spot: a.dezSpot(), card: a.state().dezCard.bounds, tex: a.state().dez }; });
+      ok('archive gaze F: GB-9 awake Dez stands left of his desk, well clear of the bridge (x < 260; the deck starts at x 437), card clear too', d.tex === 'a13_dez_awake' && d.spot.x < d.card.x0 && d.spot.x < 260 && d.card.x1 < 437, JSON.stringify(d)); }
   }
   ok('archive gaze F: no page errors', !errs.length, errs.slice(0, 3).join(' | ')); await ctx.close();
 

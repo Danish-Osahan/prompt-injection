@@ -49,6 +49,10 @@ With the Caret inside any card (guard, Dez, Keeper), the selected word is drawn 
 In the office every plain lookable answers R: the explore spots (photo, calendar, whiteboard, phones, mug, printer) with Noor + Fern lines, and the older close-up objects (Dez's desk, the lower mug, Kabir's note, the monitor, the whiteboard's sticky note) with the object's own line, logged as looked / lore. The HUD hint `R look` only shows where R will answer. E never looks or reads. Test: `playtest.mjs` office section (GB-7).
 
 
+## The filing moment (GB-9 note)
+
+Filing is a lamp event, not the Caret's: the beam is the head's sight, and the lamp must first turn toward Noor (>= 1.2 s, telegraphed by the shutter clack and the head moving). While it focuses on her (0.7 s) the slit narrows, the hum climbs and file-card fragments lift toward the Keeper's drawers; she dissolves into the drawer light and is back at the doorway after about 0.6 s with no damage. Carried words and the Caret still snap home as before (`snapAll`).
+
 ## Room 3, the Flooded Archive (GB-5 / GB-6): cards give words too
 
 Two staff records, both on lanyard cards, both hidden: **DEZ IS ASLEEP** (Dez, asleep at his desk) and **KEEPER IS AWAKE** (the Keeper in the black water: a drawer-tower body and an iron lantern for a head). The whole room is one trade. Code: `game/src/archive.ts` (`ArchiveRoom`), cards from `staffCard.ts` (`a_dez`, `a_keeper`, mount `lanyard`). GB-6 rebuilt the Keeper and its light; the trade itself is the same.

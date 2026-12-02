@@ -1,5 +1,30 @@
 # HANDOFF
 
+## 2026-12-02 — GB-9: awake Dez off the bridge; the lamp files faster and the filing moment reads
+
+Danishpreet (pt202u): Dez's design is good, but awake he stood right in front of the lowered bridge; and filing Noor takes too long.
+
+**Dez.** The design is unchanged (Kenney mini character, grey hair, green scarf). `archive13.py` `AWK` moved him from the desk's right end (0.70,-0.26) to its LEFT end (-0.80,-0.04, turned a little toward the winch). The awake sheet is now 400x320 (camera centre shifted left so he is in frame; `desk_front` is recomputed in `archive13art.ts`). `dezSpot()` (dialogue anchor) follows him: desk x - 132. His card still hangs on the desk's front lip, clear of him; the bridge approach (x >= 437) is empty. The earlier procedural concepts A/B (`dez18.py`) are dropped, not wired in.
+
+**Filing timeline** (measured in the real build, 25 ms sampling, Noor walks onto the shore with the head near; before = 2c7df97, after = this commit):
+
+| step | before | after |
+|---|---|---|
+| head starts to turn -> first light that counts | 0 (the light counted from the first frame of the turn) | 0.5 s (new `TELEGRAPH`) |
+| head turn | 1.2 - 2.6 s | 1.2 - 2.0 s (`0.8 + angle/70`, was `0.9 + angle/55`) |
+| lit dwell before FILED | 1.0 s, but it flickered: the head aims at her torso and the lit test used her feet, so the dwell often ran 1.4 - 1.7 s | 0.7 s, and torso OR feet counts as lit, so it no longer flickers |
+| head moves -> FILED (near case) | 1.4 s | 1.2 s (the fairness floor = 0.5 + 0.7) |
+| FILED -> Noor at the door | 0.43 s | 0.34 s |
+| FILED -> control back | 0.83 s (fade 0.38 + 0.38 + settle) | 0.65 s (dissolve 0.30 + reappear 0.30) |
+| total, head moves -> control back | 2.2 s | 1.9 s |
+| far case (head must swing across, my scripted run) | 5.0 s | 4.1 s |
+
+**The lit moment** (`archive.ts`, no circles or rings): as lightT climbs, `focusK` (0..1, smoothstep) narrows the beam (x0.68), brightens it (x2.1), thins and brightens the slit bars and adds a hot core line, and raises the hum (rate +0.34, volume +0.16). Small flat file-card fragments (rotated quads, cream) lift off Noor and drift toward the Keeper's drawers (`DRAWERS` 690,425), where a flat warm slit pulses as they land. On FILED a 16-piece burst flies to the drawers while she dissolves (0.30 s); she reappears at the doorway as seven fragments settle on her (0.30 s). Fairness is unchanged: the head still moves first (>= 1.2 s before any filing), the beam never gets faster, the grace after respawn stays 1.2 s, no damage.
+
+**Tests** (`archive_softlock.mjs`): focus > 0.9 with fragments and drawer pulse while filing; control back < 800 ms after FILED; awake Dez's spot left of his card and well clear of the bridge deck.
+
+Not built: the harder-gaze proposal (`/workspace/l18-preview/GAZE.md`, still the user's call).
+
 ## 2026-12-02 — GB-7: the dead `R LOOK` key in the office
 
 Danishpreet: a `R LOOK` chip showed beside a desk at the bottom left; pressing R did nothing.

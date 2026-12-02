@@ -1,5 +1,11 @@
 # Room 4 audit — The Flooded Archive
 
+## 2026-12-02 — GB-9: awake Dez beside his desk; faster, more readable filing
+
+- Awake Dez was drawn at the desk's right end, which put him on the lowered bridge's left approach. Now the awake render puts him at the desk's LEFT end (same model, same lighting, wider 400x320 sheet). The bridge approach and deck are empty; his card is unchanged on the desk lip.
+- The filing dwell was 1.0 s but flickered (aim point = torso, lit test = feet) and the turn could take 2.6 s. Now: dwell 0.7 s on torso-or-feet, turn 1.2-2.0 s, 0.5 s turn telegraph before the light counts (earliest filing 1.2 s after the head moves), filing fade 0.30 + 0.30 s.
+- Weak spots: the gain is modest in the near case (2.2 s -> 1.9 s); the far-case run is a scripted scenario; fragments are small at 1x; the dissolve is alpha plus fragments, not a custom sprite.
+
 ## 2026-12-02 — GB-6: the Keeper's gaze, a gantry bridge, Dez on the floor
 
 Danishpreet approved the l16 combined preview (drawer-tower body, iron lantern head, gaze-light) and asked to fix the weak spots and to make the bridge read as part of a flooded records archive.

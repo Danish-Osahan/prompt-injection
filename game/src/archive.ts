@@ -35,6 +35,7 @@ const DEZ_REACH = 165;             // F sends the Caret into Dez's card from thi
 const KEEPER_REACH = 320;          // a carried word opens the Keeper's line from this close (to the card)
 const TAKE_HOLD = 0.4;
 const LIGHT_FILE = 0.7;            // GB-9: seconds in the lamp's light before Noor is filed (was 1.0); the slit narrows and the hum climbs as it focuses
+const TELEGRAPH = 0.5;             // GB-9: seconds of head turn before the light on her starts to count
 const DRAWERS = { x: 690, y: 425 };  // GB-9: where lifted file-card fragments drift (the Keeper's drawer stack)
 const HALF = 0.17;                 // the beam's half-width (radians); Noor is lit inside 0.85 of it
 const RANGE = 560;                 // how far the beam reaches (px from the lamp-face)
@@ -675,7 +676,10 @@ export class ArchiveRoom {
     } else this.updateSleep(dt);
     this.drawBeam(); this.drawKeeperBits();
     // the light on Noor
-    const lit = !done && !this.filing && this.graceT <= 0 && s.caretOwned && !s.dying && this.litAt(s.x, s.y);
+    // GB-9 fairness: the head moves first. While it is still swinging round to her the light does not count for the first 0.5 s of the turn,
+    // so the earliest a filing can land is 0.5 + LIGHT_FILE = 1.2 s after the head starts to move (the old floor was 1.0 s)
+    const telegraphed = this.gazeMode !== 'turn' || this.turnT >= TELEGRAPH;
+    const lit = !done && !this.filing && this.graceT <= 0 && s.caretOwned && !s.dying && telegraphed && (this.litAt(s.x, s.y) || this.litAt(s.x, s.y - 30));   // GB-9: the head aims at her torso, so a beam centred on her counts even when her feet fall just outside it (this used to make the light flicker on and off and the dwell drag on)
     if (lit) this.lightT += dt; else this.lightT = Math.max(0, this.lightT - dt * 0.5);
     if (!this.filing) { if (this.lightT > 0.02) { const k = Math.min(1, this.lightT / LIGHT_FILE); const c = Phaser.Display.Color.Interpolate.ColorWithColor(new Phaser.Display.Color(255, 255, 255), new Phaser.Display.Color(255, 206, 140), 100, Math.round(k * 100)); s.noor.setTint(Phaser.Display.Color.GetColor(c.r, c.g, c.b)); } else s.noor.clearTint(); }
     this.focusK = this.filing ? 1 : Math.min(1, this.lightT / LIGHT_FILE);
