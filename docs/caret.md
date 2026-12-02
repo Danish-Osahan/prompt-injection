@@ -45,6 +45,10 @@
 
 With the Caret inside any card (guard, Dez, Keeper), the selected word is drawn as a **reverse-print block** (near-black, word in paper colour) with a **cyan underline and end ticks**, a short cyan flash on each move, and the other words in the open line dimmed. It redraws on every ←/→ press (`StaffCard.setSel` draws immediately; the archive's `select()` also calls `refreshCards()`), including the first press from the landing word. The player never needs the E chip to know which word is selected. No circles, rings or overlay text. In the open-line (ready) state each word gets a cyan underline and the card carries a cyan `OPEN` magstripe (GB-6: a wider dark-edged band with bigger centred print, so it reads at 1x). Tests: `corridor_softlock.mjs` O, `archive_softlock.mjs` E (pixel probe per word, `selMoves` per press). Archive cards (Dez, Keeper) are drawn at 1.35x so they read at 1x; DEZ_REACH is 165px.
 
+## R looks and reads, E takes (GB-7 note)
+In the office every plain lookable answers R: the explore spots (photo, calendar, whiteboard, phones, mug, printer) with Noor + Fern lines, and the older close-up objects (Dez's desk, the lower mug, Kabir's note, the monitor, the whiteboard's sticky note) with the object's own line, logged as looked / lore. The HUD hint `R look` only shows where R will answer. E never looks or reads. Test: `playtest.mjs` office section (GB-7).
+
+
 ## Room 3, the Flooded Archive (GB-5 / GB-6): cards give words too
 
 Two staff records, both on lanyard cards, both hidden: **DEZ IS ASLEEP** (Dez, asleep at his desk) and **KEEPER IS AWAKE** (the Keeper in the black water: a drawer-tower body and an iron lantern for a head). The whole room is one trade. Code: `game/src/archive.ts` (`ArchiveRoom`), cards from `staffCard.ts` (`a_dez`, `a_keeper`, mount `lanyard`). GB-6 rebuilt the Keeper and its light; the trade itself is the same.

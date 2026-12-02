@@ -1,5 +1,17 @@
 # HANDOFF
 
+## 2026-12-02 — GB-7: the dead `R LOOK` key in the office
+
+Danishpreet: a `R LOOK` chip showed beside a desk at the bottom left; pressing R did nothing.
+
+**What LOOK is for.** The office has two generations of lookables. The newer ones (`officeExplore.ts`: photo, calendar, whiteboard, phones, mug, printer) answer R with Noor + Fern lines. The older ones are the clarity close-ups (`clarity.ts`, `INTER`): **Dez's desk** (`DEZ: BACK MONDAY :)`, the set-up for the Archive), the mug, Kabir's note, the monitor, the whiteboard's sticky note, the calendar and the printer. Those open a rendered close-up card on R, and they feed the `lore` log.
+
+**Why R did nothing.** The HUD hint `R look` is driven by `nearHintInteract()` -> `clar.nearLook()`, which is true at every old lookable. But in the dead-lift beat (`impactLab.on`, i.e. all of normal office play) `clar.read()` deliberately returns false (no modal cards while the word UI is off), and the R chain was `stealOn() ? explore.tryTap() : readNear()`. `explore.tryTap()` only knows its own six spots, so at Dez's desk, the lower mug, Kabir's screen and the monitor the hint showed and R fell through to nothing. (The R remap had not broken the explore spots themselves; the photo, calendar and board all answered.)
+
+**Fix (kept: E takes words, R reads and looks).** `GameScene.lookNear()`: when `explore.tryTap()` has no spot, R speaks the object's own line as a boxed Noor line (`clar.loreLine`), plays the ui sound, pulses the plate, logs it as looked / lore and saves. Dez's desk now says "Dez's desk, chair pushed in. Back Monday, it promises." Nothing was removed; the hint is now never a dead key. `state()` gained `lookedNear` and `hudLook` for tests.
+
+**Tests.** `playtest.mjs` (office, real KeyR): at Dez's desk, the mug, the monitor, Kabir's note and the whiteboard note, whenever the HUD hint shows, R must answer (`lookedNear`); at Dez's desk the line is spoken and `o_dez` is in `save.lore`. `ONLY_DESKTOP=1` 147/147.
+
 ## 2026-12-02 — GB-6: the approved Keeper, gaze-light, gantry bridge
 
 Danishpreet approved the l16 Keeper preview and asked to build it, fix the weak spots, and improve the bridge so it belongs in a flooded records archive. Built from `7205202`.
