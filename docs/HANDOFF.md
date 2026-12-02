@@ -10,16 +10,21 @@ Danishpreet (pt202u): Dez's design is good, but awake he stood right in front of
 
 | step | before | after |
 |---|---|---|
-| head starts to turn -> first light that counts | 0 (the light counted from the first frame of the turn) | 0.5 s (new `TELEGRAPH`) |
+| telegraph before the light counts | 0 (light counted from the first frame of the turn) | 0.5 s (`TELEGRAPH`) |
 | head turn | 1.2 - 2.6 s | 1.2 - 2.0 s (`0.8 + angle/70`, was `0.9 + angle/55`) |
-| lit dwell before FILED | 1.0 s, but it flickered: the head aims at her torso and the lit test used her feet, so the dwell often ran 1.4 - 1.7 s | 0.7 s, and torso OR feet counts as lit, so it no longer flickers |
-| head moves -> FILED (near case) | 1.4 s | 1.2 s (the fairness floor = 0.5 + 0.7) |
+| lit dwell before FILED | 1.0 s, but it flickered (aim = torso, lit test = feet, so the dwell often ran long) | 0.7 s, torso OR feet counts as lit, no flicker |
+| **near** (walk into a nearby beam): head turns -> FILED | 1.96 - 2.07 s (mean 2.00) | 1.29 - 1.40 s (mean 1.36) |
+| **far** (head aimed at the far wall, one swing): head turns -> FILED | 2.86 - 3.01 s (mean 2.94) | 2.16 - 2.21 s (mean 2.19) |
 | FILED -> Noor at the door | 0.43 s | 0.34 s |
-| FILED -> control back | 0.83 s (fade 0.38 + 0.38 + settle) | 0.65 s (dissolve 0.30 + reappear 0.30) |
-| total, head moves -> control back | 2.2 s | 1.9 s |
-| far case (head must swing across, my scripted run) | 5.0 s | 4.1 s |
+| FILED -> control back | 0.82 - 0.85 s (fade 0.38 + 0.38) | 0.63 - 0.73 s (dissolve 0.30 + reappear 0.30; official test 625 ms) |
+| **near** total, head moves -> control back | 2.78 - 2.90 s (mean 2.83) | 2.02 - 2.11 s (mean 2.05) |
+| **far** total, head moves -> control back | 3.70 - 3.80 s (mean 3.75) | 2.78 - 2.88 s (mean 2.84) |
 
 **The lit moment** (`archive.ts`, no circles or rings): as lightT climbs, `focusK` (0..1, smoothstep) narrows the beam (x0.68), brightens it (x2.1), thins and brightens the slit bars and adds a hot core line, and raises the hum (rate +0.34, volume +0.16). Small flat file-card fragments (rotated quads, cream) lift off Noor and drift toward the Keeper's drawers (`DRAWERS` 690,425), where a flat warm slit pulses as they land. On FILED a 16-piece burst flies to the drawers while she dissolves (0.30 s); she reappears at the doorway as seven fragments settle on her (0.30 s). Fairness is unchanged: the head still moves first (>= 1.2 s before any filing), the beam never gets faster, the grace after respawn stays 1.2 s, no damage.
+
+**`FILED` floor text.** Pre-existing since GB-5 (`11a88b7`). The wording is unchanged. Its on-screen life is 900 ms (was 1100 ms) to match the shorter fade. Left in place: Danishpreet dislikes overlay text that doesn't sit in the world, but this was not added here.
+
+**1x visibility.** The FILED burst of cream file-card fragments is readable at 1x as they fly toward the drawers. The earlier lift-off during the 0.7 s focus, and the slit narrowing, are subtle at 1x and easy to miss. The hum rise is heard, not seen.
 
 **Tests** (`archive_softlock.mjs`): focus > 0.9 with fragments and drawer pulse while filing; control back < 800 ms after FILED; awake Dez's spot left of his card and well clear of the bridge deck.
 
