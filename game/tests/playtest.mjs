@@ -362,6 +362,17 @@ async function desktop(browser) {
   s = await waitFor(page, s => !!(s.explore && s.explore.printer), 2000);
   ok('office: approaching the printer prints the denial letter', !!(s.explore && s.explore.printer), `explore ${JSON.stringify(s.explore)}`);
 
+  // OFFICE (GB-7): wherever the HUD says `R look`, a real KeyR must answer. These plain lookables have no OfficeExplore spot; R used to do nothing there.
+  for (const [id, x, y, rx] of [['o_dez', 380, 500, /Dez/], ['o_coffee', 180, 580, /mug|Cold|waiting/i], ['o_monitor', 940, 540, /monitor|claim/i], ['o_kabir', 700, 380, /Kabir|miss/i], ['o_sticky', 680, 180, /./]]) {
+    await page.evaluate(() => { const g = window.__game.scene.getScene('game'); try { g.dialogue?.clear(); } catch {} g.busy = false; g.lookedNear = ''; });
+    await pi(page, 'teleport', x, y); await sleep(350); s = await st(page);
+    const hint = !!s.hudLook, before = JSON.stringify(s.explore.looked);
+    await page.keyboard.down('KeyR'); await sleep(90); await page.keyboard.up('KeyR');
+    s = await waitFor(page, s => s.lookedNear === id || JSON.stringify(s.explore.looked) !== before, 1800);
+    const said = await waitFor(page, s => !!(s.dialogueProg && s.dialogueProg.full), 1500);
+    ok(`office GB-7: R at ${id} answers (the 'R look' hint is never a dead key)`, !hint || s.lookedNear === id || JSON.stringify(s.explore.looked) !== before, `hint ${hint} lookedNear ${s.lookedNear} explore ${JSON.stringify(s.explore.looked)}`);
+    if (id === 'o_dez') ok('office GB-7: R at Dez\u2019s desk speaks his line and logs it as lore', s.lookedNear === 'o_dez' && s.save.lore.includes('o_dez') && rx.test((said.dialogueProg && said.dialogueProg.full) || ''), `said "${said.dialogueProg && said.dialogueProg.full}" lore ${JSON.stringify(s.save.lore)}`);
+  }
   // OFFICE: read a lost line with real KeyR (works during the dead-lift beat); E on it does nothing
   // Clear any leftover look/printer line first.
   await page.evaluate(() => { const s = window.__game.scene.getScene('game'); try { s.dialogue?.clear(); } catch {} s.busy = false; });

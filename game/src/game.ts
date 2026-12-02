@@ -2336,6 +2336,21 @@ export class GameScene extends Phaser.Scene {
   nearPrintedLetter() {
     return !!this.explore?.printerFired && !!this.explore?.letter && Math.hypot(this.x - 168, this.y - 255) < 90;
   }
+  /** R at a plain office lookable that has no OfficeExplore spot (Dez's desk, the mug, the monitor...). The close-up cards are off
+   *  during the dead-lift beat (clar.read() refuses while impactLab is on), so the object's own line is spoken instead, and logged as read. */
+  lookNear(): boolean {
+    const c = this.clar; if (!c || !c.nearLook() || this.busy || this.room?.id !== 'office') return false;
+    const p = c.nearest(); if (!p || p.def.kind === 'line') return false;
+    this.noteLooked(p);
+    if (p.def.kind === 'lore' && !this.save.lore.includes(p.def.id)) { this.save.lore.push(p.def.id); recomputeGrowth(this.save); }
+    try { writeSave(this.save); } catch { /* */ }
+    try { sfx('ui'); } catch { /* */ }
+    p.pulse(C.lamp);
+    this.say('noor', c.loreLine(p), 3200, { box: true });
+    this.lookedNear = p.def.id;
+    return true;
+  }
+  lookedNear = '';
   /** A wall note (lore plate with `note`) in a steal room: R reads it on the same paper card as the letter. */
   nearWallNote(): Plate | null {
     if (!this.stealOn() || this.room?.id === 'office') return null;   // the office has its own lookables
@@ -3004,7 +3019,7 @@ export class GameScene extends Phaser.Scene {
       else if (this.nearPrintedLetter()) this.showLetterCard();
       else if (this.tryCollectNearLine()) { /* a floor note wins over lookables */ }
       else if (this.nearWallNote()) this.readWallNote(this.nearWallNote()!);
-      else if (this.stealOn()) readIt = !!this.explore?.tryTap();
+      else if (this.stealOn()) readIt = !!this.explore?.tryTap() || this.lookNear();   // GB-7: the HUD `R look` hint covers every plain lookable, so R must answer at each of them
       else readIt = this.readNear();
       if (readIt && touchRead) f.interact = false;
     }
@@ -3237,7 +3252,7 @@ export class GameScene extends Phaser.Scene {
       dashCd: this.dashCd, dashing: this.dashT > 0, iframes: this.iframes, dying: this.dying, undoShown: this.undoShown, lastRespawnMs: this.lastRespawnMs,
       caption: this.words.segs.map(q => q.full).join(''), heading: this.words.heading.text, chips: this.words.chipPositions(), handChip: { x: this.hud.hand.x, y: this.hud.hand.y },
       codeView: this.words.codeA > 0.5, codeLines: this.words.codeLines.map(l => l.objs.map(t => t.text).join('')), noorLine: this.words.codeA > 0.5 ? this.words.noorLine?.text : null, lens: this.words.lensA > 0.5 && !!this.words.secret, secretText: (this.words.secretText?.alpha ?? 0) > 0.5 ? this.words.secretText!.text : null, secrets: this.words.secretsFound(),
-      hand: this.hand, flags: { ...this.flags }, archive: this.archive ? this.archive.state() : null, bridgeDown: this.bridgeDown, steal: this.stealPlay ? this.stealPlay.state() : null, lureChip: this.stealPlay?.lure?.chipState() ?? null, liftDone: !!this.impactLab?.done, doorOpen: !!this.clar?.doorOpen, lab: this.impactLab ? this.impactLab.state() : null, explore: this.explore ? this.explore.state() : null,
+      hand: this.hand, flags: { ...this.flags }, archive: this.archive ? this.archive.state() : null, bridgeDown: this.bridgeDown, steal: this.stealPlay ? this.stealPlay.state() : null, lureChip: this.stealPlay?.lure?.chipState() ?? null, liftDone: !!this.impactLab?.done, doorOpen: !!this.clar?.doorOpen, lab: this.impactLab ? this.impactLab.state() : null, explore: this.explore ? this.explore.state() : null, lookedNear: this.lookedNear, hudLook: (() => { try { return this.nearHintInteract(); } catch { return false; } })(),
       cam: { x: this.cameras.main.x, y: this.cameras.main.y, w: this.cameras.main.width, h: this.cameras.main.height, zoom: this.cameras.main.zoom, bottom: Math.min(this.cameras.main.y + this.cameras.main.height, this.vm ? 9999 : this.toScreen(640, 720).y), barY: BAR_Y },
       office9: this.office ? this.office.state() : null, clar: this.clar ? this.clar.state() : null, combat: this.combat ? this.combat.state() : null, beamN: this.beamN, beamHits: this.beamHits, attackPending: this.atkPending, sub: this.hud.sub.visible ? this.hud.sub.text : '', captionRows: this.words.rowInfo(),
       amb: this.amb.map(a => ({ name: a.def.name, w: a.def.w, h: a.def.h, state: a.def.state, visible: a.spr.visible, frame: Number(a.spr.frame.name), frames: a.def.frames, dir: a.dir })),
