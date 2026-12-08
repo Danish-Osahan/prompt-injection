@@ -8,7 +8,7 @@
 - **Prompt.** The `J ATTACK` chip fades while toss shadows are on the floor. 0 overlaps with landing spots across 64 placements.
 - **Clearing.** Shadows and dropping pages are cleared on a tell cut short, phase change, split (recreated if the tell continues), defeat and reset.
 - **Pillar.** The Draft is pushed out of the left pillar's footprint (keep-off box), so it no longer draws over the pillar.
-- **Tests.** PLAYTEST_RESULT
+- **Tests.** `tsc --noEmit` clean. `tests/playtest.mjs`: 433/433 passed, including "arena: Crumple Toss throws 3 balls".
 
 ## 2026-12-08 — GB-11: clip-head Draft, wide floor, paper-room sound
 
