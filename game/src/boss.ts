@@ -83,10 +83,9 @@ export class DraftFight {
       let start = t.ly - 70;
       const overX = Math.abs(t.lx - s.x) < 30 + 40 * psc;
       // l27: a page aimed at Noor starts above her head and falls all the way down to its shadow (no hover).
-      const headTop = s.y - 110, headBot = s.y - 56;
+      const headTop = s.y - 110;
       if (overX) start = Math.min(start, headTop - 23 * 1.45 - 10);
       const py = start + (t.ly - start) * qq;
-      const ph = 23 * psc;
       // l28: the falling page is drawn in front of Noor the whole way down (it used to pass behind her head)
       t.page.setAlpha(Math.min(1, q * 3)).setScale(psc).setPosition(t.lx, py).setDepth(Math.max(t.ly + 2, s.y + 1));
     }
