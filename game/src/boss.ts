@@ -20,7 +20,7 @@ interface Ball { x: number; y: number; vx: number; vy: number; g: Phaser.GameObj
   /** l27: the landing spot (its shadow), the shadow image, seconds since landing (-1 = still flying), volley id */
   lx: number; ly: number; sh?: Phaser.GameObjects.Image; ol?: Phaser.GameObjects.Image; landT: number; volley: number }
 /** l28: when Noor stands on a landing spot, a larger page shadow on the floor (under her) shows past her body */
-const WIDE_SCALE = Number(new URLSearchParams(location.search).get('wide') || 2.0);
+const WIDE_SCALE = 2.0;
 
 export class DraftFight {
   real!: Enemy; fake: Enemy | null = null;
@@ -242,9 +242,13 @@ export class DraftFight {
       }
       if (b.landT < 0) {
         let depth = b.y;
-        // never draw a sheet over Noor's head unless it is actually hitting her
-        const hitting = Math.hypot(b.x - s.x, b.y - s.y) < DRAFT.ballR + 14;
-        if (!hitting && Math.abs(b.x - s.x) < 80 && b.y > s.y - 130 && b.y < s.y + 30) depth = Math.min(depth, s.y - 1);
+        // l28: a sheet flying to a spot Noor stands on is drawn in front of her the whole way (it used to vanish behind her head)
+        if (this.noorHidesSpot(b.lx, b.ly)) depth = Math.max(depth, s.y + 1);
+        // other sheets: never draw over Noor's head unless it is actually hitting her
+        else {
+          const hitting = Math.hypot(b.x - s.x, b.y - s.y) < DRAFT.ballR + 14;
+          if (!hitting && Math.abs(b.x - s.x) < 80 && b.y > s.y - 130 && b.y < s.y + 30) depth = Math.min(depth, s.y - 1);
+        }
         b.g.setDepth(depth);
       }
       // damage: unchanged while flying (same spot, same time). l27: a landed sheet stays dangerous for 0.3 s at its spot.
