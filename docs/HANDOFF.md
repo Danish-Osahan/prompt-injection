@@ -1,5 +1,26 @@
 # HANDOFF
 
+## 2026-12-08 — l27: Draft toss tell, the four remaining weak spots
+
+Danishpreet (pt210u) listed four weak spots left in 933828d and said "fix these as well". Timing of the tells and the hit radius (27 px) are unchanged. One gameplay change is listed below.
+
+**1. Middle shadow hidden under Noor.** Each landing spot now also has a crisp page-edge outline (`toss25_outline_0..2`: a warm light core with a dark rim, no circles or rings). It is drawn in front of Noor at 1.45x scale, but only while her body covers that spot (`noorHidesSpot`: within 70 px of her x and between feet − 60 and feet + 40). It is visible from the first tell frame and stays through the flight until the sheet settles.
+
+**2. Middle dropping page.** The hover above her head is gone. A dropping page aimed at Noor starts above her head and falls all the way to its shadow by the release. While it crosses her head it is sorted behind her (her head stays clear); below the chin it is drawn in front, and it lands on the shadow at her feet.
+
+**3. Sheets stop on their shadows.** Each tossed sheet now carries its landing spot and shadow. When it reaches the spot it snaps exactly onto it, flutters for 0.3 s, lies flat and fades out between 0.45 s and 0.75 s after landing. Its shadow (and outline) fades with it. A sheet that hits Noor on the way is no longer destroyed; it keeps flying and settles on its shadow.
+
+**Gameplay change.** Before, a sheet flew on past its shadow for the rest of its 2.4 s life, so it could still hit Noor beyond the marked spot. Now it stops at the shadow and stays dangerous there for 0.3 s after landing. The hit test itself (27 px, checked every frame while the sheet flies) is unchanged, so the hit at the marked spot happens at the same place and time as before.
+
+**4. Phase-2 double toss.** Each tell starts a new volley and clears the previous volley's released shadows and outlines (`clearReleasedShadows`). Sheets from an older volley that are still flying keep their damage, but vanish when they reach their landing spot instead of settling. Checked in a recording: during the second tell, released shadows = 0 and landed sheets = 0.
+
+**Checks.** `tsc --noEmit` clean. Playtest: see the audit doc.
+
+**Weak spots.**
+- The outline is a light-and-dark page edge over Noor's coat. It reads at 1x, but it is a drawn outline on top of her, not a floor shadow.
+- While the middle dropping page crosses her head it is hidden behind her, so it blinks out for a few frames before it reappears on her body.
+- A landed sheet stays on the floor about 0.75 s, longer than the 0.3 s it can hurt.
+
 ## 2026-12-08 — l26: Draft toss tell, page-shadow fixes (after the l25 preview)
 
 Danishpreet saw the l25 toss-tell preview (page-shaped shadows on the floor instead of the three red lines) and said "fix the issues" (pt209u). The page-shadow direction stays. This fixes the six weak spots from that preview. Timing, hit areas, the cover-flare frame and the tell sound are unchanged. No red lines, circles, rings or text.
