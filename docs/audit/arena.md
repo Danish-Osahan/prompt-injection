@@ -1,5 +1,11 @@
 # Room 5 audit — The Draft arena
 
+## 2026-12-08 — l28: toss tell, outline removed, middle page in front of Noor
+
+- **Mark around Noor.** The light page-edge outline drawn over Noor is removed (PNGs deleted). A larger copy of the page shadow (up to 2x, on the floor, under Noor) eases in while her body covers the spot and shows past her sides and feet.
+- **Middle page.** The dropping page (tell) and the tossed middle sheet (flight) are drawn in front of Noor until they land; landed sort unchanged.
+- **Clearing.** Freeze, defeat mid-tell and the double-toss second tell all leave 0 shadow images (browser check).
+
 ## 2026-12-08 — l27: toss tell, four remaining weak spots
 
 - **Middle shadow under Noor.** A crisp page-edge outline (light core, dark rim) is drawn in front of Noor at 1.45x, only while her body covers the spot.

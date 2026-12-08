@@ -1,5 +1,15 @@
 # HANDOFF
 
+## 2026-12-08 — l28: Draft toss, the white outline and the middle page behind Noor's head
+
+Danishpreet (pt211u) said "fix that as well" about the two l27 weak spots: the white page-edge outline around Noor read like a selection box, and the middle page disappeared behind her head for a few frames. Tell timing, the damage window and the 27 px hit test are unchanged.
+
+**1. Mark around Noor.** The outline (`toss25_outline_0..2`, drawn in front of her at 1.45x) is gone, and its three PNGs are deleted from the repo (boot.ts no longer loads them; CREDITS.md never listed them). Each landing spot now has a second, larger copy of the same page shadow (`wide`, depth −901, on the floor under Noor). While her body covers the spot (`noorHidesSpot`), it eases from 1x to 2x and its alpha follows the tell (up to about 0.9). It shows past her coat on the left and right and in front of her feet, so it reads as a bigger shadow on the floor. It stays through the flight and fades with its shadow when the sheet settles. On the other spots it stays invisible.
+
+**2. Middle page in front of Noor.** The dropping page in the tell no longer switches to behind her head: it is drawn in front of her all the way down. The tossed middle sheet in flight also used to be put behind her near her head; a sheet whose landing spot Noor stands on is now drawn in front of her (depth ≥ Noor + 1) until it lands. On landing it keeps the l27 sort (in front of her at her feet).
+
+**Clearing.** The wide shadow lives in the same lists as the old outline, so it is cleared on freeze, phase change, split, defeat and reset, and a new tell (double toss) clears the previous volley's. Checked in the browser: freeze mid-tell → 0 shadows; defeat mid-tell → 0; double toss second tell → released shadows 0.
+
 ## 2026-12-08 — l27: Draft toss tell, the four remaining weak spots
 
 Danishpreet (pt210u) listed four weak spots left in 933828d and said "fix these as well". Timing of the tells and the hit radius (27 px) are unchanged. One gameplay change is listed below.

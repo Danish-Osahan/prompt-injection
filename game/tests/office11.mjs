@@ -99,8 +99,13 @@ export async function office11(browser, { ok, st, pi, waitFor, shot, URL_ }) {
   await page.keyboard.down('j'); await sleep(750); const ch = await st(page); await shot(page, 'v11c-08-beam-charge'); await page.keyboard.up('j'); await sleep(140); await shot(page, 'v11c-09-beam'); await sleep(300); s = await sample();
   ok('office11 dummy: hold shows the charge (no line to drag), release fires the auto-aimed beam into the dummy', ch.attackPending && s.beamN >= 1 && s.clar.beam >= 1, `pending ${ch.attackPending} beamN ${s.beamN} hits ${s.clar.beam}`);
   // idle: plain breathing, no look poses, no idle narrator line
-  await pi(page, 'teleport', 560, 520); await sleep(300); const a1 = await pi(page, 'noorAnim'); await sleep(700); const a2 = await pi(page, 'noorAnim');
-  ok('office11 Noor: idle is one held frame that breathes (no head sway / tilt)', /^noor_idle_/.test(a1.key) && a1.frame.endsWith('_00') && a2.frame.endsWith('_00') && Math.abs(a1.sy - a2.sy) > 0.001, JSON.stringify([a1, a2]));
+  await pi(page, 'teleport', 560, 520); await sleep(300); const a1 = await pi(page, 'noorAnim');
+  // l28: the breath is a ~3 s sine, so two samples 700 ms apart can land on the same value (flaky). Sample every 150 ms for 1.6 s
+  // (more than half a period), which always spans a good part of the swing; every sample must stay on idle frame 00.
+  const bs = [a1]; for (let i = 0; i < 11; i++) { await sleep(150); bs.push(await pi(page, 'noorAnim')); } const a2 = bs[bs.length - 1];
+  const breathSwing = Math.max(...bs.map(b => b.sy)) - Math.min(...bs.map(b => b.sy));
+  const breathIdle = bs.every(b => /^noor_idle_/.test(b.key) && b.frame.endsWith('_00'));
+  ok('office11 Noor: idle is one held frame that breathes (no head sway / tilt)', breathIdle && breathSwing > 0.001, JSON.stringify([a1, a2, +breathSwing.toFixed(4)]));
   await pi(page, 'idle', 6.5); await sleep(1500); s = await sample(); const a3 = await pi(page, 'noorAnim');
   ok('office11 Noor: standing still: no look/tilt reaction, no idle narrator line', /^noor_idle_/.test(a3.key) && s.clar.caption === '', `${a3.key} "${s.clar.caption}"`);
   await shot(page, 'v11c-10-idle');
