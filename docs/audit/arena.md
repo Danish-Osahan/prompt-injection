@@ -1,5 +1,14 @@
 # Room 5 audit — The Draft arena
 
+## 2026-12-08 — l27: toss tell, four remaining weak spots
+
+- **Middle shadow under Noor.** A crisp page-edge outline (light core, dark rim) is drawn in front of Noor at 1.45x, only while her body covers the spot.
+- **Dropping page.** It falls from above her head to its shadow by the release: behind her head, in front below the chin. No hover.
+- **Sheets.** They stop exactly on their shadows, flutter 0.3 s and fade by 0.75 s. A sheet that hits Noor keeps going to its shadow.
+- **Gameplay change.** Sheets no longer fly past their shadows (they used to for the rest of their 2.4 s life). A landed sheet is dangerous for 0.3 s at its spot. Same 27 px hit test.
+- **Double toss.** A new tell clears the previous volley's shadows and outlines. Older-volley sheets vanish on landing.
+- **Tests.** `tsc --noEmit` clean. Full `tests/playtest.mjs`: 432/433 passed. The one failure is "office11 Noor: idle is one held frame that breathes": two idle samples 700 ms apart differed by 7.9e-5 in sy (needs > 0.001). This change does not touch game.ts or Noor's idle (diff vs 933828d: boss.ts, boot.ts, three outline PNGs). Rerunning the office11 section alone passed 41/41 twice, so the check looks timing-dependent/flaky.
+
 ## 2026-12-08 — l26: Draft toss tell, page-shadow fixes
 
 - **Warning.** Three crisp page-shaped shadows, alpha 0.34 → 0.90 over the tell, sharp edges from the first frame (no blur). The red lines are gone.

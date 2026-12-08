@@ -14,7 +14,7 @@ Danishpreet (pt210u) listed four weak spots left in 933828d and said "fix these 
 
 **4. Phase-2 double toss.** Each tell starts a new volley and clears the previous volley's released shadows and outlines (`clearReleasedShadows`). Sheets from an older volley that are still flying keep their damage, but vanish when they reach their landing spot instead of settling. Checked in a recording: during the second tell, released shadows = 0 and landed sheets = 0.
 
-**Checks.** `tsc --noEmit` clean. Playtest: see the audit doc.
+**Checks.** `tsc --noEmit` clean. Full playtest: 432/433 (one flaky office11 idle-breathing check; see the audit doc). Office11 section reruns: 41/41 twice; corridor softlock rerun: 153/153.
 
 **Weak spots.**
 - The outline is a light-and-dark page edge over Noor's coat. It reads at 1x, but it is a drawn outline on top of her, not a floor shadow.
