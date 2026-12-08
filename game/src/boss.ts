@@ -14,9 +14,11 @@ export const DRAFT = {
   gap: [1.0, 0.8, 0.62], move: [90, 110, 130], fakeHits: 3,
 };
 /** l26: the toss tell is three crisp page-shaped landing shadows on the floor (no red lines). */
-interface TossShadow { shadow: Phaser.GameObjects.Image; page: Phaser.GameObjects.Image; lx: number; ly: number; born: number }
+interface TossShadow { shadow: Phaser.GameObjects.Image; page: Phaser.GameObjects.Image; outline: Phaser.GameObjects.Image; lx: number; ly: number; born: number }
 /** l26: a tossed sheet is a page sprite on the floor plane, drawn at its logical (b.x, b.y) so it passes exactly over its shadow. */
-interface Ball { x: number; y: number; vx: number; vy: number; g: Phaser.GameObjects.Image; life: number; spin: number }
+interface Ball { x: number; y: number; vx: number; vy: number; g: Phaser.GameObjects.Image; life: number; spin: number;
+  /** l27: the landing spot (its shadow), the shadow image, seconds since landing (-1 = still flying), volley id */
+  lx: number; ly: number; sh?: Phaser.GameObjects.Image; ol?: Phaser.GameObjects.Image; landT: number; volley: number }
 
 export class DraftFight {
   real!: Enemy; fake: Enemy | null = null;
@@ -42,45 +44,66 @@ export class DraftFight {
   tossTellDur = 0.65;
   /** l26. Each sheet flies straight and reaches Noor's distance in d / v seconds; the shadow sits on that
    *  point of its path, so the shadows mark where the three sheets pass (the hit radius is 27 px). */
+  volley = 0;
   startTossShadows(e: Enemy, d: number, dur: number) {
     const s = this.s;
     this.tossTellDur = Math.max(0.05, dur);
+    // l27: a new tell shows only its own set; shadows and landed sheets of the previous volley go now
+    this.clearReleasedShadows();
+    this.volley++;
     const dist = Phaser.Math.Clamp(d, 150, 520);
     this.tossShadows = [];
     for (const k of [-1, 0, 1]) {
       const a = e.tx + k * DRAFT.ballSpread, lx = e.x + Math.cos(a) * dist, ly = e.y + Math.sin(a) * dist, i = k + 1;
       const mk = (key: string, depth: number) => { const im = s.add.image(lx, ly, key).setDepth(depth).setAlpha(0); s.objs.push(im); return im; };
-      this.tossShadows.push({ shadow: mk(`toss25_shadow_sharp_${i}`, -900), page: mk(`toss25_page_${i}`, ly + 2), lx, ly, born: s.time.now });
+      // l27: a crisp page-edge outline drawn in front of Noor, shown only while her body hides the middle shadow
+      this.tossShadows.push({ shadow: mk(`toss25_shadow_sharp_${i}`, -900), page: mk(`toss25_page_${i}`, ly + 2), outline: mk(`toss25_outline_${i}`, 0), lx, ly, born: s.time.now });
     }
+  }
+  /** l27: true when Noor's body covers most of the landing shadow at (lx, ly) */
+  noorHidesSpot(lx: number, ly: number) {
+    const s = this.s;
+    return Math.abs(lx - s.x) < 70 && ly > s.y - 60 && ly < s.y + 40;
   }
   drawTossShadows(p: number) {
     const s = this.s, ease = p * p * (3 - 2 * p);
     for (const t of this.tossShadows) {
       // l26: crisp page outline from the first frame; only the opacity grows (no blur)
-      t.shadow.setAlpha(0.34 + 0.56 * ease).setScale(1);
+      const a = 0.34 + 0.56 * ease;
+      t.shadow.setAlpha(a).setScale(1);
+      const hidden = this.noorHidesSpot(t.lx, t.ly);
+      t.outline.setDepth(s.y + 1).setScale(1.45).setAlpha(hidden ? Math.min(1, a * 1.1) : 0);
       // last moment: a page drops onto its shadow (starts high, lands at the release)
       const q = Phaser.Math.Clamp((p - 0.55) / 0.45, 0, 1), qq = q * q;
-      let py = t.ly - 70 * (1 - qq);
-      const psc = 1.45 - 0.45 * qq, ph = 23 * psc + 2, headTop = s.y - 110;
+      const psc = 1.45 - 0.45 * qq;
+      let start = t.ly - 70;
       const overX = Math.abs(t.lx - s.x) < 30 + 40 * psc;
-      // l26: a dropping page aimed at Noor stops just above her head and hovers there until the release, so it
-      // never covers her head; the floor shadow under her still marks the middle landing spot.
-      if (overX) py = Math.min(py, headTop - ph - 4);
-      // drawn in front of Noor, so the middle page is never hidden behind her body
-      t.page.setAlpha(Math.min(1, q * 3)).setScale(psc).setPosition(t.lx, py).setDepth(Math.max(t.ly + 2, s.y + 1));
+      // l27: a page aimed at Noor starts above her head and falls all the way down to its shadow (no hover),
+      // passing behind her head and coming out in front of her body below the chin.
+      const headTop = s.y - 110, headBot = s.y - 56;
+      if (overX) start = Math.min(start, headTop - 23 * 1.45 - 10);
+      const py = start + (t.ly - start) * qq;
+      const ph = 23 * psc;
+      const behindHead = overX && py + ph > headTop && py - ph < headBot;
+      t.page.setAlpha(Math.min(1, q * 3)).setScale(psc).setPosition(t.lx, py).setDepth(behindHead ? s.y - 1 : Math.max(t.ly + 2, s.y + 1));
     }
   }
   /** release: the dropped page flies on as the sheet; the shadows stay on the floor while the sheets fly and fade once they have passed */
   releaseTossShadows() {
-    const s = this.s, ph = this.phase();
     for (const t of this.tossShadows) {
       t.page.setVisible(false);
-      const dist = Math.hypot(t.lx - this.real.x, t.ly - this.real.y), T = dist / DRAFT.ballSpeed[ph] * 1000;
       this.releasedShadows.push(t.shadow);
-      s.tweens.add({ targets: t.shadow, alpha: 0, delay: T + 120, duration: 260, onComplete: () => { t.shadow.destroy(); this.releasedShadows = this.releasedShadows.filter(o => o !== t.shadow); } });
-      s.tweens.add({ targets: t.page, alpha: 0, duration: 1, onComplete: () => t.page.destroy() });
+      if (t.outline.alpha > 0) this.releasedShadows.push(t.outline); else t.outline.destroy();
+      // l27: no timed fade; the shadow stays until its sheet lands and settles, then fades with it
+      t.page.destroy();
     }
     this.tossShadows = [];
+  }
+  clearReleasedShadows() {
+    for (const im of this.releasedShadows) { this.s.tweens.killTweensOf(im); im.destroy(); }
+    this.releasedShadows = [];
+    for (const b of this.balls) if (b.landT >= 0) { b.g.destroy(); }
+    this.balls = this.balls.filter(b => b.landT < 0);
   }
   /** l26: the Draft never draws over the left pillar (fg overlay at 379,178, 48x144, sorted at its base y 312).
    *  If the folder's sprite box would overlap the pillar's box, push the Draft out the shortest way: right, left or down
@@ -100,7 +123,7 @@ export class DraftFight {
   }
   /** l26: any interruption (tell cut short, phase change, split, defeat, reset) removes every toss shadow and dropping page */
   clearTossShadows() {
-    for (const t of this.tossShadows) { t.shadow.destroy(); t.page.destroy(); }
+    for (const t of this.tossShadows) { t.shadow.destroy(); t.page.destroy(); t.outline.destroy(); }
     this.tossShadows = [];
     for (const im of this.releasedShadows) { this.s.tweens.killTweensOf(im); im.destroy(); }
     this.releasedShadows = [];
@@ -179,7 +202,7 @@ export class DraftFight {
     // l26: interruptions. A toss tell that ends without a release (freeze, stun, reset) drops its shadows;
     // released shadows go on a phase change (new HP bar) or when the fight is won.
     const ph = this.phase();
-    if (this.lastPhase >= 0 && ph !== this.lastPhase) this.clearTossShadows();
+    if (this.lastPhase >= 0 && ph !== this.lastPhase) { this.clearTossShadows(); for (const b of this.balls) if (b.landT >= 0) b.g.destroy(); this.balls = this.balls.filter(b => b.landT < 0); }
     this.lastPhase = ph;
     if (this.tossShadows.length && (e.state !== 'tossTell' || this.won)) this.clearTossShadows();
     if (this.won && this.releasedShadows.length) this.clearTossShadows();
@@ -189,17 +212,42 @@ export class DraftFight {
     if (g && !e.dead) { g.def.x = e.x; g.def.y = e.y; const sy = Math.max(70, e.y - 196); g.def.sx = e.x; g.def.sy = sy; g.container.setPosition(e.x, sy); }
     // projectiles (scaled by bullet time)
     for (const b of [...this.balls]) {
-      b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
-      // l26: page sprite on the floor plane (no -30 px lift), tumbling: it spins and narrows as it turns edge-on
-      const tumble = Math.cos(s.t * b.spin * 1.6);
-      b.g.setPosition(b.x, b.y).setRotation(0.45 * Math.sin(s.t * b.spin)).setScale(1, 0.78 + 0.22 * Math.abs(tumble));
-      let depth = b.y;
-      // never draw a sheet over Noor's head unless it is actually hitting her
-      const hitting = Math.hypot(b.x - s.x, b.y - s.y) < DRAFT.ballR + 14;
-      if (!hitting && Math.abs(b.x - s.x) < 80 && b.y > s.y - 130 && b.y < s.y + 30) depth = Math.min(depth, s.y - 1);
-      b.g.setDepth(depth);
-      if (Math.hypot(b.x - s.x, b.y - s.y) < DRAFT.ballR + 14) { if (s.hurtNoor('ball')) { b.life = 0; } }
-      if (b.life <= 0) { b.g.destroy(); this.balls.splice(this.balls.indexOf(b), 1); }
+      const drop = () => { b.g.destroy(); this.balls.splice(this.balls.indexOf(b), 1); };
+      if (b.landT < 0) {
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        // l26: page sprite on the floor plane (no -30 px lift), tumbling: it spins and narrows as it turns edge-on
+        const tumble = Math.cos(s.t * b.spin * 1.6);
+        b.g.setPosition(b.x, b.y).setRotation(0.45 * Math.sin(s.t * b.spin)).setScale(1, 0.78 + 0.22 * Math.abs(tumble));
+        // l27: the sheet lands on its shadow: stop exactly there
+        if ((b.lx - b.x) * b.vx + (b.ly - b.y) * b.vy <= 0) {
+          b.x = b.lx; b.y = b.ly; b.landT = 0;
+          // l27: a sheet from an older volley (a newer tell is already showing) vanishes on landing instead of settling
+          if (b.volley !== this.volley) { drop(); continue; }
+          b.g.setPosition(b.x, b.y).setRotation(0).setScale(1);
+          // lying on the floor; in front of Noor when she stands on the spot, so the landed page still reads
+          b.g.setDepth(this.noorHidesSpot(b.x, b.y) ? s.y + 2 : -880);
+          for (const im of [b.sh, b.ol]) if (im && im.active) this.s.tweens.add({ targets: im, alpha: 0, delay: 380, duration: 300, onComplete: () => { im.destroy(); this.releasedShadows = this.releasedShadows.filter(o => o !== im); } });
+        }
+      } else {
+        // landed: a short flutter, then fade into the floor. A sheet from an older volley (a newer tell has started)
+        // does not settle: it fades at once so only the current toss's marks are on the floor.
+        b.landT += b.volley === this.volley ? dt : dt * 4;
+        const fl = Math.max(0, 1 - b.landT / 0.3);
+        b.g.setRotation(0.12 * fl * Math.sin(b.landT * 40)).setScale(1, 1 - 0.08 * fl * Math.abs(Math.sin(b.landT * 40)));
+        if (b.landT > 0.45) b.g.setAlpha(Math.max(0, 1 - (b.landT - 0.45) / 0.3));
+        if (b.landT > 0.75) { drop(); continue; }
+      }
+      if (b.landT < 0) {
+        let depth = b.y;
+        // never draw a sheet over Noor's head unless it is actually hitting her
+        const hitting = Math.hypot(b.x - s.x, b.y - s.y) < DRAFT.ballR + 14;
+        if (!hitting && Math.abs(b.x - s.x) < 80 && b.y > s.y - 130 && b.y < s.y + 30) depth = Math.min(depth, s.y - 1);
+        b.g.setDepth(depth);
+      }
+      // damage: unchanged while flying (same spot, same time). l27: a landed sheet stays dangerous for 0.3 s at its spot.
+      if ((b.landT < 0 || b.landT < 0.3) && Math.hypot(b.x - s.x, b.y - s.y) < DRAFT.ballR + 14) { s.hurtNoor('ball'); }   // l27: a hit sheet keeps flying to its shadow and settles there
+      b.life -= dt;
+      if (b.landT < 0 && b.life <= 0) drop();
     }
     if (this.ring) {
       const r = this.ring; r.r += DRAFT.ringSpeed * dt; r.g.clear();
@@ -256,7 +304,7 @@ export class DraftFight {
       this.drawTossShadows(Phaser.Math.Clamp(1 - e.t / this.tossTellDur, 0, 1));
       if (e.t <= 0) {
         e.g.setRotation(0.1); sfx('draft_crumple');
-        for (const k of [-1, 0, 1]) { const a = e.tx + k * DRAFT.ballSpread, v = DRAFT.ballSpeed[ph]; const g = s.add.image(e.x, e.y, `toss25_page_${k + 1}`).setDepth(e.y); s.objs.push(g); this.balls.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g, life: 2.4, spin: (k === 0 ? 1 : -1) * (2.2 + 0.6 * (k + 1)) }); }
+        for (const k of [-1, 0, 1]) { const a = e.tx + k * DRAFT.ballSpread, v = DRAFT.ballSpeed[ph]; const g = s.add.image(e.x, e.y, `toss25_page_${k + 1}`).setDepth(e.y); s.objs.push(g); const ts = this.tossShadows[k + 1]; this.balls.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g, life: 2.4, spin: (k === 0 ? 1 : -1) * (2.2 + 0.6 * (k + 1)), lx: ts ? ts.lx : e.x, ly: ts ? ts.ly : e.y, sh: ts?.shadow, ol: ts?.outline, landT: -1, volley: this.volley }); }
         this.releaseTossShadows();
         e.state = ph === 2 && e.phase !== 1 ? 'tossAgain' : 'recover'; e.t = 0.4; e.phase = e.state === 'tossAgain' ? 1 : 0;
       }

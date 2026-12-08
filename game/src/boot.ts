@@ -64,7 +64,7 @@ export class BootScene extends Phaser.Scene {
     for (const k of ['tell', 'tear', 'crumple', 'thup', 'snap', 'defeat']) this.load.audio('sfx_draft_' + k, `assets/sfx/sfx_draft_${k}.ogg`);
     for (const k of ['idle', 'open']) this.load.image('draft24_' + k, `assets/draft24/draft_${k}.png`);
     // l26: crisp page-shaped landing shadows + warm page sprites (dropping silhouette and the tossed sheets) for the Draft's toss
-    for (let i = 0; i < 3; i++) for (const k of ['shadow_sharp', 'page']) this.load.image(`toss25_${k}_${i}`, `assets/toss25/${k}_${i}.png`);
+    for (let i = 0; i < 3; i++) for (const k of ['shadow_sharp', 'page', 'outline']) this.load.image(`toss25_${k}_${i}`, `assets/toss25/${k}_${i}.png`);
     const AMB = ['office','hub','hub_wind','corridor','archive','arena','message'];
     for (const f of AMB) this.load.audio('amb_' + f, `assets/ambience/${f === 'archive' ? 'archive13' : f}.ogg`);
     for (const f of ['slam','creak','pipe','lift','murmur','boom','paper','buzz']) this.load.audio('ambspot_' + f, `assets/ambience/spots/${f}.ogg`);
