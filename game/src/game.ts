@@ -1045,7 +1045,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.introPending) this.cameras.main.fadeIn(220, 4, 8, 12);
     else { try { this.cameras.main.setAlpha(1); } catch { /* */ } this.cameras.main.fadeOut(0, 4, 8, 12); }
     if (!this.introPending && !this.intro?.playing && !this.swapMode) showRoomCard(this, id);
-    playMusic(id === 'arena' ? 'tense' : 'none', 1.2);
+    playMusic('none', 1.2);   // GB-11: the arena no longer plays The Final Battle; its paper-room bed carries the tension
     setAmbience(id, 1.25);
   }
 
@@ -1470,16 +1470,21 @@ export class GameScene extends Phaser.Scene {
     for (const x of [-7, 0, 7]) { body.fillTriangle(x - 3, -8, x + 3, -8, x, -1); }
   }
   drawDraft(g: Phaser.GameObjects.Container, body: Phaser.GameObjects.Graphics) {
-    // A fanned stack of unsent claim replies — not a person, not a copy of Noor.
-    body.fillStyle(0xe8e2d4, 0.96).fillRoundedRect(-28, -100, 40, 88, 2);
-    body.fillStyle(0xefe6d2, 0.96).fillRoundedRect(-10, -106, 42, 92, 2);
-    body.fillStyle(0xf7f1e4, 0.98).fillRoundedRect(-6, -102, 40, 90, 2);
-    body.lineStyle(1, 0xc8c0b0, 0.9).strokeRoundedRect(-6, -102, 40, 90, 2);
-    body.lineStyle(1, 0xb8b0a0, 0.55);
-    for (let i = 0; i < 6; i++) body.lineBetween(0, -86 + i * 10, 26, -86 + i * 10);
-    const lab = this.add.text(14, -108, 'RE: CLAIM', { fontFamily: 'IBM Plex Mono', fontSize: '10px', color: '#5a5040' }).setOrigin(0.5, 0);
-    const num = this.add.text(14, -96, '#4471', { fontFamily: 'IBM Plex Mono', fontSize: '11px', fontStyle: 'bold', color: '#3a3428' }).setOrigin(0.5, 0);
-    g.add([lab, num]);
+    // GB-11: the clip-head dossier (l24 Blender render, art/tools/post24_arena.py): a wide kraft folder,
+    // a dark binder clip biting the stack, cover open on the right. No face, no label text; the big plain
+    // front page is kept clear for its staff card.
+    if (!this.textures.exists('draft24_idle')) {   // fallback if the frames failed to load: a plain dark folder block
+      body.fillStyle(0x52402c, 1).fillRect(-80, -150, 150, 140); body.fillStyle(0xd8ccb4, 1).fillRect(-66, -118, 112, 104); body.fillStyle(0x2c2c2e, 1).fillRect(-40, -158, 64, 40);
+      return;
+    }
+    const shadow = this.add.ellipse(6, 2, 150, 26, 0x000000, 0.34);
+    const spr = this.add.sprite(0, 0, 'draft24_idle').setOrigin(0.3175, 0.6833).setScale(0.5);
+    g.add([shadow, spr]); g.setData('shadow', shadow); g.setData('spr', spr);
+  }
+  /** swap the Draft between its resting frame and the cover-flared tell frame (no-op on the fallback block) */
+  draftPose(e: Enemy, open: boolean) {
+    const spr = e.g.getData('spr') as Phaser.GameObjects.Sprite | undefined; if (!spr) return;
+    const k = open ? 'draft24_open' : 'draft24_idle'; if (spr.texture.key !== k) spr.setTexture(k);
   }
   /** Defeated complaints uncrumple and drift away as loose paper. */
   paperDrift(e: Enemy) {

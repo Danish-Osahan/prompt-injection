@@ -1,5 +1,58 @@
 # HANDOFF
 
+## 2026-12-08 — GB-11: the clip-head Draft, the wide arena floor, the paper-room sound
+
+Danishpreet (pt206u, pt207u) picked concept A, the clipped folder. He wanted it back at full presence and built into the game, and said the arena's background and SFX matter a lot. Draft previews are in `/workspace/l24-draft/` (not in the repo).
+
+**The Draft.** This is a new Blender figure: `art/tools/draft24.py` `build_A`, procedural, no third-party models.
+- The body is a wide kraft folder with a 24-page stack and a plain, flat front page. That page is kept clear for a staff card.
+- A big dark binder clip bites the top of the stack. It is low-metal, rough steel, so it doesn't pick up the blue lamp. Its nickel handles are folded down flat on the clip face.
+- The cover is hinged on the RIGHT. The key light is front-left, so the cover's shade falls away from the card face.
+- A small red strike sits low on the right of the front page, off the card spot.
+- Measured on the arena floor at 1x: 166 px tall (1.78x Noor's 93 px) and 161 px wide. The l23 version was 86 px wide.
+- In game it is a sprite: `assets/draft24/draft_idle.png`, plus `draft_open.png` with the cover flared for the swipe and toss tells. Both are 2x renders shown at 0.5.
+- It has a soft contact shadow. The split fake has no shadow.
+- `drawDraft()` no longer draws the cream page stack and its `RE: CLAIM` / `#4471` label text. No text is drawn on the enemy.
+- `think()` tints halfway to white, so the state colours read on the dark folder.
+- The guard plate now floats 196 px above its feet (was 150) so it clears the taller body.
+
+**The arena floor.** `rooms7.py` `P_arena` is now the wide rectangular floor from the l21 preview, `floor_rect(-80,40,1440,820)`.
+- It has 46 scattered sheets and crumples, and no round plate or teal rim. The ambient light is a little brighter.
+- `art/tools/post24_arena.py` writes `arena.jpg`, `arena_bleed.jpg` and `arena_code.jpg` (same grade and code view as the other plates). It also writes the pillar overlay, cut from the graded plate with the pillar's own alpha (same 379,178 box), and the two Draft frames. The render commands are in the script header.
+- Walk area: `R(60,150,1160,540)`, was `R(380,150,520,540)`. The Draft clamp is x 130–1150, y 220–660 (was 420–860, 200–640). The pillar stays on the left, so the middle is open.
+- The rim ambient loop is removed from `roomart.ts`. The `r_rim` linger toy ("a ring of light around the floor") went with it, and the chair caption now says "facing the floor".
+
+**Sound.** The arena no longer plays *The Final Battle* (`playMusic('none')` in every room now), the factory bed, the factory spots or the 36/51 Hz pads. Other rooms are unchanged.
+- The new bed is `ambience/arena_paper.ogg`, a 24 s seamless loop. It has a very quiet room air (110 Hz–1.1 kHz, so no hiss), a low 46/51.5 Hz pulse, and sparse distant pages and clip ticks behind a room tail.
+- The six Draft one-shots are `sfx/sfx_draft_{tell,tear,crumple,thup,snap,defeat}.ogg`, wired as follows:
+
+| boss event | sound |
+|---|---|
+| tell | `draft_tell` |
+| swipe hit | `draft_tear` |
+| toss release | `draft_crumple` |
+| guarded hit | `draft_thup` |
+| guard broken | `draft_snap` |
+| defeat | `draft_defeat` |
+
+- The REPHRASE ring keeps `ring`.
+- The tick and thup are real recordings: a DanJFilms struck-pipe transient pitched up to small spring steel, and a loucardon paper slap pitched down, each with a short procedural room tail.
+- The bed follows the music slider and the one-shots follow the SFX slider (same paths as before).
+- Build script: `/workspace/l24-draft/audio/make_audio_v2.py`.
+- Measured with ffmpeg ebur128, using the game's own gains (bed x0.7225, samples x0.55):
+
+| measure | value |
+|---|---|
+| bed alone | -40.3 LUFS, TP -28.1 dBTP |
+| 20 s fight preview | -23.5 LUFS, TP -6.3 dBTP |
+| hits over the bed (loudest 400 ms RMS vs bed RMS) | tell +12.8, tear +15.5, thup +15.2, crumple +16.2, snap +16.8, defeat +19.1 dB |
+
+The previous arena mix was -23.4 LUFS with the music leading.
+
+**Tests.** The arena run passes end to end: guard, tells, toss, ring, WEAK, split, death restart, win. Linger arena now expects one Blender loop (the flakes), because the rim is gone.
+
+Not built: the rings replacement, the readable split, the defeat changes, the harder-gaze plan, and Fern's G key. The Draft's line still shows on the floating guard plate; it is not yet printed on a staff card on its front page.
+
 ## 2026-12-02 — GB-9: awake Dez off the bridge; the lamp files faster and the filing moment reads
 
 Danishpreet (pt202u): Dez's design is good, but awake he stood right in front of the lowered bridge; and filing Noor takes too long.
@@ -1056,7 +1109,7 @@ Playtest: full 191 after this pass. Stills and a new opening video recaptured to
 Added CC0 music and a few new SFX (zero spend). Separate Music and SFX sliders in Title → Settings, persisted as `pi.settings.v1` (`music`, `sfx`; legacy `volume` still loads).
 
 - Calm loop (*Insistent* by yd, CC0) for the title, intro, and rooms.
-- Tense loop (*The Final Battle* by skrjablin, CC0) in the Draft arena.
+- Tense loop (*The Final Battle* by skrjablin, CC0) in the Draft arena. (GB-11: no longer plays; the arena has its own paper-room bed.)
 - New one-shots: steal (paper), throw (existing Kenney whoosh), door open/close (rubberduck), lift (sinny old elevator door), UI click (switch). All CC0; logged in CREDITS.md with URLs.
 - Existing Kenney Interface Sounds stay in use as fallbacks.
 

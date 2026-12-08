@@ -44,7 +44,7 @@ export class DraftFight {
   }
   setGuardWord(w: string) {
     const g = this.s.plateById('r_guard'); if (!g) return;
-    if (w === 'WEAK' && this.guardT <= 0) { this.guardT = DRAFT.guardBreakS; this.guardToast('GUARD BROKEN', C.ok); sfx('win'); }
+    if (w === 'WEAK' && this.guardT <= 0) { this.guardT = DRAFT.guardBreakS; this.guardToast('GUARD BROKEN', C.ok); sfx('draft_snap'); }
     if (w !== 'WEAK') this.guardT = 0;
   }
   restoreGuard() {
@@ -61,7 +61,7 @@ export class DraftFight {
     if (e === this.fake) { e.phase++; if (e.phase >= DRAFT.fakeHits) this.dropFake(); return 0; }
     if (this.fake) this.dropFake();
     let m = 1;
-    if (this.guarded) { m *= DRAFT.guardMult; sfx('block'); this.s.floorText(e.x + 40, e.y - 120, 'BLOCKED', C.dim, 13, 500); }
+    if (this.guarded) { m *= DRAFT.guardMult; sfx('draft_thup'); this.s.floorText(e.x + 40, e.y - 120, 'BLOCKED', C.dim, 13, 500); }
     if (e.state === 'punish') m *= DRAFT.punishMult;
     const out = dmg * m;
     if (!this.split && e.hp - out <= DRAFT.hp / 2) { this.doSplit(); }
@@ -72,7 +72,7 @@ export class DraftFight {
   doSplit() {
     this.split = true;
     const f = this.s.spawnEnemy('draft', this.real.x + 120, this.real.y); f.hp = f.maxHp = 999; f.state = 'idle'; f.t = 0.8; f.phase = 0;
-    this.fake = f; this.real.x -= 60;
+    this.fake = f; this.real.x -= 60; (f.g.getData('shadow') as Phaser.GameObjects.Ellipse | undefined)?.setVisible(false);
     this.s.cameras.main.flash(160, 230, 230, 230);
     const g = this.s.plateById('r_guard');
     if (g && this.guarded) g.setSlotWord(topWord(this.s.save) === 'WEAK' ? 'STRONG' : topWord(this.s.save));
@@ -87,7 +87,7 @@ export class DraftFight {
     const shard = s.add.text(this.real.x, this.real.y - 20, 'FILED: \u2588\u2588/\u2588\u2588', { fontFamily: 'JetBrains Mono', fontSize: '16px', fontStyle: 'bold', color: C.lamp, backgroundColor: 'rgba(4,12,18,0.8)', padding: { x: 8, y: 4 } }).setOrigin(0.5).setDepth(3300);
     s.objs.push(shard); s.tweens.add({ targets: shard, y: this.real.y - 80, duration: 1200, ease: 'Sine.easeOut' });
     if (!sv.defeated.includes('shard1')) sv.defeated.push('shard1');
-    sfx('win'); writeSave(sv);
+    sfx('draft_defeat'); writeSave(sv);
   }
 
   private guardToast(text: string, color: string) {
@@ -100,7 +100,7 @@ export class DraftFight {
     if (this.guardT > 0 && !this.won) { this.guardT -= rdt; if (this.guardT <= 0) { this.guardT = 0; this.restoreGuard(); this.guardToast('RE-GUARD', C.coral); } }
     // guard sign follows the real Draft
     const g = s.plateById('r_guard');
-    if (g && !e.dead) { g.def.x = e.x; g.def.y = e.y; const sy = Math.max(100, e.y - 150); g.def.sx = e.x; g.def.sy = sy; g.container.setPosition(e.x, sy); }
+    if (g && !e.dead) { g.def.x = e.x; g.def.y = e.y; const sy = Math.max(70, e.y - 196); g.def.sx = e.x; g.def.sy = sy; g.container.setPosition(e.x, sy); }
     // projectiles (scaled by bullet time)
     for (const b of [...this.balls]) {
       b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; b.g.setPosition(b.x, b.y - 30).setDepth(b.y);
@@ -129,7 +129,8 @@ export class DraftFight {
     const s = this.s, fake = e === this.fake, ph = this.phase();
     const dx = s.x - e.x, dy = s.y - e.y, d = Math.hypot(dx, dy) || 1, fl = e.flash!;
     const spr = e.g.list.find(o => o instanceof Phaser.GameObjects.Sprite) as Phaser.GameObjects.Sprite;
-    const tint = (c: number) => spr?.setTint(c);
+    // the folder art is dark kraft: tint halfway to white so state colours read without crushing it
+    const tint = (c: number) => spr?.setTint(Phaser.Display.Color.GetColor(((c >> 16 & 255) + 255) >> 1, ((c >> 8 & 255) + 255) >> 1, ((c & 255) + 255) >> 1));
     if (e.state === 'intro') { if (e.t <= 0) { e.state = 'idle'; e.t = 0.8; } return; }
     if (this.won) return;
     if (e.state === 'idle') {
@@ -139,14 +140,14 @@ export class DraftFight {
         this.attackN++;
         const pick = fake ? 'swipe' : this.attackN % 3 === 0 ? 'ring' : d < 190 ? 'swipe' : 'toss';
         e.state = pick + 'Tell'; e.t = pick === 'swipe' ? DRAFT.swipeTell[ph] : pick === 'ring' ? DRAFT.ringTell : DRAFT.tossTell[ph];
-        e.tx = Math.atan2(dy, dx); this.lastTell = pick; this.tellCount++; sfx('tell');
+        e.tx = Math.atan2(dy, dx); this.lastTell = pick; this.tellCount++; sfx('draft_tell');
         if (fake) e.t += 0.2;
       }
     }
     const cone = (a: number, alpha: number) => { fl.fillStyle(hex(C.coral), alpha); fl.slice(e.x, e.y, DRAFT.swipeR, a - DRAFT.swipeCone, a + DRAFT.swipeCone, false); fl.fillPath(); fl.lineStyle(2, hex(C.coral), 0.9); fl.beginPath(); fl.arc(e.x, e.y, DRAFT.swipeR, a - DRAFT.swipeCone, a + DRAFT.swipeCone); fl.strokePath(); };
-    const swipeHit = (a: number) => { let da = Math.abs(Math.atan2(dy, dx) - a); if (da > Math.PI) da = 2 * Math.PI - da; if (d < DRAFT.swipeR + 8 && da < DRAFT.swipeCone + 0.15) s.hurtNoor('swipe'); s.cameras.main.shake(60, 0.003); };
+    const swipeHit = (a: number) => { let da = Math.abs(Math.atan2(dy, dx) - a); if (da > Math.PI) da = 2 * Math.PI - da; if (d < DRAFT.swipeR + 8 && da < DRAFT.swipeCone + 0.15) s.hurtNoor('swipe'); s.cameras.main.shake(60, 0.003); sfx('draft_tear'); };
     if (e.state === 'swipeTell') { tint(0xf08074); e.g.setScale(1.05, 0.95); cone(e.tx, 0.12 + 0.35 * (1 - e.t / DRAFT.swipeTell[ph])); if (e.t <= 0) { swipeHit(e.tx); e.state = 'swipeGap'; e.t = DRAFT.swipeGap; e.g.setScale(1); } }
-    else if (e.state === 'swipeGap') { if (e.t <= 0) { e.tx = Math.atan2(dy, dx); e.state = 'swipe2Tell'; e.t = DRAFT.swipe2Tell; sfx('tell'); } }
+    else if (e.state === 'swipeGap') { if (e.t <= 0) { e.tx = Math.atan2(dy, dx); e.state = 'swipe2Tell'; e.t = DRAFT.swipe2Tell; sfx('draft_tell'); } }
     else if (e.state === 'swipe2Tell') { tint(0xf08074); cone(e.tx, 0.12 + 0.35 * (1 - e.t / DRAFT.swipe2Tell)); if (e.t <= 0) { swipeHit(e.tx); e.state = 'recover'; e.t = 0.55; } }
     else if (e.state === 'ringTell') {
       tint(0xffffff); e.g.setScale(1, 1 + 0.15 * (1 - e.t / DRAFT.ringTell));
@@ -158,13 +159,15 @@ export class DraftFight {
       tint(0xf6c684); e.g.setRotation(-0.12);
       for (const k of [-1, 0, 1]) { const a = e.tx + k * DRAFT.ballSpread; fl.lineStyle(2, hex(C.coral), 0.25 + 0.4 * (1 - e.t / DRAFT.tossTell[ph])); fl.lineBetween(e.x, e.y, e.x + Math.cos(a) * 260, e.y + Math.sin(a) * 260); }
       if (e.t <= 0) {
-        e.g.setRotation(0.1);
+        e.g.setRotation(0.1); sfx('draft_crumple');
         for (const k of [-1, 0, 1]) { const a = e.tx + k * DRAFT.ballSpread, v = DRAFT.ballSpeed[ph]; const g = s.add.circle(e.x, e.y - 30, DRAFT.ballR, 0xe8e2d4).setStrokeStyle(2, 0x8a826e); s.objs.push(g); this.balls.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g, life: 2.4 }); }
         e.state = ph === 2 && e.phase !== 1 ? 'tossAgain' : 'recover'; e.t = 0.4; e.phase = e.state === 'tossAgain' ? 1 : 0;
       }
     }
     else if (e.state === 'tossAgain') { if (e.t <= 0) { e.tx = Math.atan2(dy, dx); e.state = 'tossTell'; e.t = DRAFT.tossTell[ph] * 0.7; } }
     else if (e.state === 'recover' || e.state === 'stun') { tint(0x9aa0a8); e.g.setRotation(0); if (e.t <= 0) { e.state = 'idle'; e.t = DRAFT.gap[ph]; } }
-    e.x = Phaser.Math.Clamp(e.x, 420, 860); e.y = Phaser.Math.Clamp(e.y, 200, 640);
+    // GB-11: the wide floor. The clamp keeps the whole folder (about 160 px wide, 170 px tall) on the plate.
+    e.x = Phaser.Math.Clamp(e.x, 130, 1150); e.y = Phaser.Math.Clamp(e.y, 220, 660);
+    s.draftPose(e, e.state === 'swipeTell' || e.state === 'swipe2Tell' || e.state === 'tossTell');
   }
 }

@@ -116,8 +116,9 @@ export const ROOMS: Record<RoomId, RoomDef> = {
   },
   arena: {
     id: 'arena', title: 'draft_arena', path: '~/floor-1/r1/', heading: 'INT. FLOOR 1, ROOM 1 \u2014 THE DRAFT',
-    floor: { base: 0x0a0e14, line: 0x141c26, tile: 64, round: { x: 640, y: 420, r: 300 } },
-    walk: [R(380, 150, 520, 540)], walls: [],
+    floor: { base: 0x0a0e14, line: 0x141c26, tile: 64 },
+    // GB-11: the wide rectangular floor (l21/l24): Noor walks nearly the full width; the pillar stays left so the middle is open
+    walk: [R(60, 150, 1160, 540)], walls: [],
     props: [
       { x: 590, y: 70, w: 100, h: 82, color: 0x10243a, glow: 0x78e4e8, label: 'exit' },
       { x: 392, y: 230, w: 22, h: 80, color: 0x2a3440, top: 0x3a4a58, solid: true },        // arena-edge pillar (WEAK source)

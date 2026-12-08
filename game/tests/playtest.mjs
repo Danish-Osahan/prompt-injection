@@ -163,7 +163,8 @@ async function linger(browser) {
     const moved = s2.amb.filter((a, i) => a.frames > 1 && a.frame !== f0[i]).length;
     // Office rain is GlassRain (code), not the old Blender rain sheet. Saver still loops.
     const rainOn = r === 'office' && !!(s.glassRain && s.glassRain.on);
-    const ambOk = r === 'office' ? (rainOn && (vis.length >= 1 && moved >= 1)) : (vis.length >= 2 && moved >= 1);
+    // GB-11: the arena lost its teal rim loop with the round floor; the paper flakes are its one loop now
+    const ambOk = r === 'office' ? (rainOn && (vis.length >= 1 && moved >= 1)) : (vis.length >= (r === 'arena' ? 1 : 2) && moved >= 1);
     ok(`linger ${r}: >=2 Blender ambient loops, frames advancing`, ambOk, vis.map(a => a.name + ':' + a.frames).join(' ') + ` moved ${moved}` + (rainOn ? ' glassRain' : ''));
     const first = s.looks[0];
     await pi(page, 'read', first); await sleep(350); s = await st(page);

@@ -363,6 +363,7 @@ EXTRA_LOG = {}
 exec(open(T5+'rooms6.py').read())
 exec(open(T5+'rooms7.py').read())
 exec(open(T5+'rooms8.py').read())
+if os.environ.get('CONCEPT'): exec(open(T5+'draft24.py').read())   # GB-11: the clip-head Draft (draft24.py build_A)
 if MODE.startswith('R9_') or MODE.startswith('R8C_'): exec(open(T5+'office9.py').read())
 if MODE.startswith('R8C_'): exec(open(T5+'office8c.py').read())
 if MODE.startswith('R7_') or MODE.startswith('R8C_'): CAM_T = (unproj(640, 360, 0.5).x, unproj(640, 360, 0.5).y)
@@ -429,6 +430,8 @@ if os.environ.get('AMBPASS'):                 # art-v8 ambient loops: each frame
             iso_render([o for o in a['objs'] if not o.hide_render], os.path.join(OUT, MODE + '_amb_%s_%02d.png' % (a['name'], k)), max(16, SAMPLES//2))
         for o in a['objs']: o.hide_render = True
         sc.render.use_border = False
+if os.environ.get('DRAFTISO'):               # GB-11: the Draft alone (everything else holdout) for the in-game sprite (post24_arena.py)
+    iso_render([o for o in sc.objects if o.type in ('MESH', 'CURVE') and o.pass_index == 2 and not o.hide_render], os.path.join(OUT, 'draft_iso_' + os.environ['DRAFTISO'] + '.png'), SAMPLES)
 if MODE.startswith('R9_'): passes9()
 if os.environ.get('O11'): exec(open(T5+'office11.py').read())
 if os.environ.get('STEALV3'): exec(open(T5+'steal_v3_office.py').read())

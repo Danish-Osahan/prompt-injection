@@ -167,7 +167,7 @@ def L_arena():
             o.rotation_euler = (u*7*o['sp'], u*5, u*3)
     amb('flakes', flakes, 24, flake_pose, 2000, 10)
     rims = [o for o in sc.objects if o.name.startswith('rim') and o.type == 'MESH']
-    hot = emit_mat('rimhot', (190, 250, 250), 2.4); base = rims[0].data.materials[0] if rims else None
+    hot = emit_mat('rimhot', (190, 250, 250), 2.4); base = rims[0].data.materials[0] if rims else hot
     for i, o in enumerate(rims): o.data = o.data.copy(); o['i'] = i
     def rim_pose(k, N=16):
         for o in rims:

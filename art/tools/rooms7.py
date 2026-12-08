@@ -397,20 +397,21 @@ def P_archive():
 
 # ================= 5. DRAFT ARENA =================
 def P_arena():
-    world(0.5); base_lights(amb=(0.22, 0.30, 0.52), amb_e=22)
+    world(0.5); base_lights(amb=(0.28, 0.36, 0.55), amb_e=55)
     fm = floor_mat('rfloor', tint=(100, 110, 124), rough=0.4)
-    pts = [unproj(640 + math.cos(a)*320, 420 + math.sin(a)*300) for a in [i*6.283/64 for i in range(64)]]
-    me = bpy.data.meshes.new('disc'); bm = bmesh.new(); vs = [bm.verts.new(p) for p in pts]; f = bm.faces.new(vs); uv = bm.loops.layers.uv.new()
-    for l in f.loops: l[uv].uv = (l.vert.co.x/1.2, l.vert.co.y/1.2)
-    bm.normal_update()
-    if f.normal.z < 0: f.normal_flip()
-    bm.to_mesh(me); bm.free(); o = bpy.data.objects.new('disc', me); sc.collection.objects.link(o); o.data.materials.append(fm); o.pass_index = IDX['env']
-    md = o.modifiers.new('s', 'SOLIDIFY'); md.thickness = 0.35; md.offset = -1
-    rim = emit_mat('rim', (120, 228, 232), 0.7)
-    for i in range(64):
-        a = unproj(640 + math.cos(i*6.283/64)*320, 420 + math.sin(i*6.283/64)*300); b = unproj(640 + math.cos((i+1)*6.283/64)*320, 420 + math.sin((i+1)*6.283/64)*300); d = b - a
-        e = box('rim', (d.length, 0.02, 0.02), (a + b)/2, rim); e.rotation_euler = (0, 0, math.atan2(d.y, d.x))
-    paper_bits(640, 430, 300, 260, 70)
+    # GB-11: wide rectangular floor (was the round plate + teal rim)
+    floor_rect(-80, 40, 1440, 820, fm, solid=0.35)
+    rnd = random.Random(3); pm = srgb('paper', (206, 204, 196), rough=0.8)
+    for i in range(46):
+        sx = rnd.uniform(90, 1190); sy = rnd.uniform(180, 680)
+        # keep the middle a little denser but leave sides with a few sheets
+        p = unproj(sx, sy, 0.003)
+        if rnd.random() < 0.22:
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=rnd.uniform(0.04, 0.07), location=(p.x, p.y, 0.04)); o = bpy.context.object
+            o.data.materials.append(pm); o.rotation_euler = (rnd.random()*3, rnd.random()*3, rnd.random()*3)
+        else:
+            o = plane('sheet', rnd.uniform(0.12, 0.2), rnd.uniform(0.16, 0.26), pm, (p.x, p.y, 0.003 + i*0.0004), rot=(R(rnd.uniform(-4, 4)), 0, rnd.random()*6.283))
+        o.pass_index = IDX['env']
     # exit door (north) and the WEAK pillar at the edge; a bin of crumpled drafts outside the ring
     dm = srgb('rdoor', (16, 24, 40), metal=0.5)
     door = [post_at(592, 152, 92, dm, 0.08), post_at(688, 152, 92, dm, 0.08), bar_between(592, 688, 152, zpx(92), dm, 0.08)]
@@ -422,7 +423,9 @@ def P_arena():
     bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.15, depth=0.04, location=(pp.x, pp.y, zpx(115))); cap = bpy.context.object; cap.data.materials.append(srgb('pcap', (60, 72, 90)))
     kp('trashcan', 335, 205, s=1.3, val=0.45); paper_bits(335, 200, 30, 12, 6, seed=8, z=0.35)
     # the single lamp
-    L_at('SPOT', 640, 420, 3.6, 1100, (1.0, 0.74, 0.50), 0.5, spot=58, blend=0.7)
+    L_at('SPOT', 640, 360, 5.5, 700, (1.0, 0.78, 0.55), 2.2, spot=150, blend=1.0)
+    L_at('AREA', 180, 420, 3.2, 180, (0.75, 0.84, 0.95), 3.5, aim_to=tuple(unproj(220, 460)))
+    L_at('AREA', 1100, 420, 3.2, 180, (0.75, 0.84, 0.95), 3.5, aim_to=tuple(unproj(1060, 460)))
     fg([pil, cap], 312, 'pillar')
 
 # ================= 6. MESSAGE ROOM =================

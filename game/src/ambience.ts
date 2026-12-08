@@ -14,7 +14,7 @@ const BED_SRC: Record<Exclude<AmbId, 'none'>, string> = {
   hub: 'assets/ambience/hub.ogg',
   corridor: 'assets/ambience/corridor.ogg',
   archive: 'assets/ambience/archive13.ogg',   // GB-5: the cellar recording + a submerged hum + backwards page turns
-  arena: 'assets/ambience/arena.ogg',
+  arena: 'assets/ambience/arena_paper.ogg',   // GB-11: still paper-room bed (quiet air, low pulse, distant pages, clip ticks)
   message: 'assets/ambience/message.ogg',
 };
 const WIND_SRC = 'assets/ambience/hub_wind.ogg';
@@ -34,7 +34,7 @@ const ROOM_SPOTS: Record<Exclude<AmbId, 'none'>, SpotId[]> = {
   hub: ['slam', 'creak', 'paper', 'murmur'],
   corridor: ['pipe', 'creak', 'murmur', 'slam'],
   archive: ['paper', 'pipe', 'creak'],
-  arena: ['boom', 'pipe', 'creak', 'murmur'],
+  arena: [],   // GB-11: no factory spots in the arena; the bed carries its own sparse pages and clip ticks
   message: ['murmur', 'buzz', 'paper', 'creak'],
 };
 
@@ -44,7 +44,7 @@ const PADS: Record<Exclude<AmbId, 'none'>, [number, number]> = {
   hub: [46, 65],
   corridor: [41, 58],
   archive: [49, 52],
-  arena: [36, 51],
+  arena: [0, 0],   // GB-11: no pads; the bed has its own low pulse
   message: [50, 70.7],
 };
 
@@ -140,6 +140,7 @@ function loopBuf(a: AudioContext, dest: AudioNode, buf: AudioBuffer, amp = 1, ra
 function startPads(a: AudioContext, dest: AudioNode, room: Exclude<AmbId, 'none'>): Voice[] {
   const [f0, f1] = PADS[room];
   const out: Voice[] = [];
+  if (!f0) return out;
   for (const freq of [f0, f1]) {
     const o = a.createOscillator(); o.type = 'sine'; o.frequency.value = freq;
     const lfo = a.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 0.03 + freq * 0.00007;
@@ -284,6 +285,7 @@ export function updateAmbience(st: { room?: string; x: number; y: number; moving
 function fireSpot(kind?: SpotId, x = Math.random()) {
   if (id === 'none') return;
   const list = ROOM_SPOTS[id];
+  if (!kind && !list.length) return;
   const k = kind ?? list[(Math.random() * list.length) | 0];
   const a = getAudioContext(); if (!a) return;
   const buf = bufs[k];

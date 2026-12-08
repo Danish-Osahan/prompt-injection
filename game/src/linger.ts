@@ -113,17 +113,16 @@ export const LINGER: Record<RoomId, Linger> = {
     plates: [
       look('r_bin', 335, 195, 400, 232, 'A bin of crumpled drafts. Nine of them, all yours.', 'drafts.binned', '9',
         { cap2: 'The bin of drafts. Ten now. You don\u2019t remember the tenth.', val2: '10' }),
-      look('r_chair', 868, 610, 840, 590, 'One chair, facing the ring. Somebody always watches you rehearse.', 'audience.size', '1'),
+      look('r_chair', 868, 610, 840, 590, 'One chair, facing the floor. Somebody always watches you rehearse.', 'audience.size', '1'),
       look('r_scrap', 520, 600, 520, 624, 'A draft that got as far as one word. Honestly,', 'draft.opening', '"Honestly,"'),
       toy('r_lamp', ['LIGHT', 'RUNS', 'WARM'], 640, 420, 640, 470, 'The one lamp, holding the room together. It runs {}.', 'light.temp'),
-      toy('r_rim', ['RIM', 'RUNS', 'COLD'], 900, 420, 884, 420, 'A ring of light around the floor. It runs {}.', 'rim.temp'),
       line('r_line', 640, 262, 640, 282, L('r_line'), { after: 'draft', hidden: true }),
       line('r_line2', 430, 180, 440, 200, L('r_line2')),
       line('r_line3', 880, 200, 870, 220, L('r_line3')),
     ],
     idle: ['The arena is quiet the way a page is quiet before you ruin it.', 'The bin has one more draft in it than last time.'],
     all: { say: 'Nine drafts. You only ever sent the first one.', code: 'draft.version', val: '9', sx: 640, sy: 120 },
-    toy: 'The room changes its mind about the weather.', toyBack: 'The lamp is warm again. The rim pretends it never wasn\u2019t.',
+    toy: 'The room changes its mind about the weather.', toyBack: 'The lamp is warm again. The room pretends it never wasn\u2019t.',
   },
   message: {
     plates: [

@@ -32,7 +32,9 @@ export function meterRms() {
 type SynthKind = 'key' | 'hit' | 'block' | 'dash' | 'swap' | 'hurt' | 'ring' | 'tell' | 'paste' | 'root' | 'win' | 'crackle' | 'paper';
 type ImpactKind = 'impact_whoosh' | 'impact_clank' | 'impact_snap' | 'impact_bounce' | 'impact_padlock' | 'impact_hum' | 'impact_heavy' | 'impact_big';
 type ActKind = 'steal' | 'throw' | 'door_open' | 'door_close' | 'lift' | 'ui';
-export type SfxKind = SynthKind | ImpactKind | ActKind;
+/** GB-11 Draft arena one-shots (CC0 paper/metal recordings, see CREDITS.md) */
+type DraftKind = 'draft_tell' | 'draft_tear' | 'draft_crumple' | 'draft_thup' | 'draft_snap' | 'draft_defeat';
+export type SfxKind = SynthKind | ImpactKind | ActKind | DraftKind;
 
 const SAMPLE: Partial<Record<string, string>> = {
   impact_whoosh: 'sfx_whoosh',
@@ -51,6 +53,8 @@ const SAMPLE: Partial<Record<string, string>> = {
   door_close: 'sfx_door_close',
   lift: 'sfx_lift',
   ui: 'sfx_click',
+  draft_tell: 'sfx_draft_tell', draft_tear: 'sfx_draft_tear', draft_crumple: 'sfx_draft_crumple',
+  draft_thup: 'sfx_draft_thup', draft_snap: 'sfx_draft_snap', draft_defeat: 'sfx_draft_defeat',
 };
 
 /** Optional: scene caches Phaser sound instances after boot. */
@@ -75,6 +79,7 @@ const SAMPLE_VOL: Partial<Record<SfxKind, number>> = {
   throw: 0.7,
   dash: 0.8,
   steal: 0.65,
+  draft_tell: 0.55, draft_tear: 0.55, draft_crumple: 0.55, draft_thup: 0.55, draft_snap: 0.55, draft_defeat: 0.55,
 };
 
 export function sfx(kind: SfxKind, volMul = 1) {
@@ -84,7 +89,7 @@ export function sfx(kind: SfxKind, volMul = 1) {
     try { sceneRef.sound.play(sample, { volume: v }); return; } catch { /* fall through */ }
   }
   if (kind === 'crackle') { playCrackle(volMul); return; }
-  if (kind === 'paper') { playPaper(volMul); return; }
+  if (kind === 'paper' || kind === 'draft_tear' || kind === 'draft_crumple') { playPaper(volMul); return; }
   const a = ac(); if (!a) return;
   const t = a.currentTime, o = a.createOscillator(), g = a.createGain();
   const P: Record<string, [OscillatorType, number, number, number, number]> = {
@@ -92,6 +97,7 @@ export function sfx(kind: SfxKind, volMul = 1) {
     dash: ['sawtooth', 600, 200, 0.16, 0.16], swap: ['sine', 220, 140, 0.07, 0.05], hurt: ['sawtooth', 220, 60, 0.25, 0.1],
     ring: ['sine', 90, 160, 0.6, 0.1], tell: ['sine', 180, 140, 0.07, 0.04], paste: ['triangle', 200, 90, 0.16, 0.1],
     root: ['sine', 160, 90, 0.4, 0.12], win: ['sine', 180, 240, 0.55, 0.08],
+    draft_tell: ['sine', 180, 140, 0.07, 0.04], draft_thup: ['square', 140, 110, 0.08, 0.06], draft_snap: ['sine', 180, 240, 0.3, 0.06], draft_defeat: ['sine', 180, 240, 0.55, 0.08],
     impact_whoosh: ['sawtooth', 900, 180, 0.22, 0.07],
     impact_clank: ['triangle', 280, 90, 0.14, 0.14],
     impact_snap: ['square', 700, 120, 0.1, 0.12],

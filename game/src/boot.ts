@@ -60,6 +60,9 @@ export class BootScene extends Phaser.Scene {
     for (const f of LL) this.load.image('lift_' + f, `assets/fx/lift_layers/${f}.png`);
     const SFX = ['sfx_whoosh', 'sfx_clank', 'sfx_snap', 'sfx_bounce', 'sfx_padlock', 'sfx_hum', 'sfx_hit_heavy', 'sfx_metal', 'sfx_steal', 'sfx_door_open', 'sfx_door_close', 'sfx_lift', 'sfx_ui', 'sfx_click', 'sfx_rain', 'sfx_keeper_clunk', 'sfx_dez_breath', 'sfx_dez_wake', 'sfx_filed', 'sfx_keeper_hum', 'sfx_keeper_shutter', 'sfx_drip'];
     for (const f of SFX) this.load.audio(f, `assets/sfx/${f}.ogg`);
+    // GB-11 Draft arena one-shots + the clip-head Draft frames (Blender, art/tools/post24_arena.py)
+    for (const k of ['tell', 'tear', 'crumple', 'thup', 'snap', 'defeat']) this.load.audio('sfx_draft_' + k, `assets/sfx/sfx_draft_${k}.ogg`);
+    for (const k of ['idle', 'open']) this.load.image('draft24_' + k, `assets/draft24/draft_${k}.png`);
     const AMB = ['office','hub','hub_wind','corridor','archive','arena','message'];
     for (const f of AMB) this.load.audio('amb_' + f, `assets/ambience/${f === 'archive' ? 'archive13' : f}.ogg`);
     for (const f of ['slam','creak','pipe','lift','murmur','boom','paper','buzz']) this.load.audio('ambspot_' + f, `assets/ambience/spots/${f}.ogg`);

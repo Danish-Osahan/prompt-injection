@@ -287,3 +287,23 @@ Sound (all made by `art/tools/keeper17_sound.py`, numpy + ffmpeg; no third-party
 
 The GB-5 archive bed, clunk, Dez breath / wake and filed stamp are unchanged (see above).
 
+
+
+## GB-11 Draft arena sound (2026-12-08)
+
+All CC0 1.0 (public domain). Zero spend. No AI audio. The four new Freesound sources are the site's HQ MP3 previews: downloading the original WAVs needs a Freesound login (checked: `/download/` redirects to `/home/login/`). Everything was treated offline: slices, pitch, filters and a short procedural room tail (`/workspace/l24-draft/audio/make_audio_v2.py`).
+
+| Asset | Author | License | Source | Used for |
+|---|---|---|---|---|
+| *Paper rustling 1* | HenKonen | CC0 1.0 | https://freesound.org/people/HenKonen/sounds/757230/ | `sfx_draft_tell` flutter, clip-tick flick, distant pages in `ambience/arena_paper.ogg` |
+| *Paper Rustling 2* | HenKonen | CC0 1.0 | https://freesound.org/people/HenKonen/sounds/757220/ | `sfx_draft_tell` flutter, `sfx_draft_snap`, distant pages in the bed |
+| *papierzerreiss* | opriema | CC0 1.0 | https://freesound.org/people/opriema/sounds/749744/ | `sfx_draft_tear` |
+| *paper tear and crumpling* | loucardon | CC0 1.0 | https://freesound.org/people/loucardon/sounds/764824/ | `sfx_draft_tear` layer, `sfx_draft_crumple`, the paper slap in `sfx_draft_thup`, `sfx_draft_defeat` |
+| *Multiple Pipe Banging Metal Hit Sound Effects* (already credited) | DanJFilms | CC0 1.0 | https://freesound.org/people/DanJFilms/sounds/687242/ | the binder-clip tick (one transient pitched up x2.1) in `sfx_draft_tell`, `_snap`, `_defeat` and the bed |
+| *Paper Rustle* (already credited) | BenjaminNelan | CC0 1.0 | https://freesound.org/people/BenjaminNelan/sounds/353125/ | grain under `sfx_draft_thup`, `sfx_draft_defeat`, distant pages in the bed |
+
+Original procedural parts, with no third-party content: the room air (filtered noise), the 46/51.5 Hz pulse, the 95 Hz thud body under the thup, and the room-tail impulse.
+
+The arena no longer uses *The Final Battle* (skrjablin), `ambience/arena.ogg` (JWS24 / CHallSmith) or the boom/pipe/creak/murmur spots. The files stay in the repo, still credited above.
+
+The Draft art (`art/tools/draft24.py`) and the wide arena floor are original Blender primitives, with no third-party models or textures.

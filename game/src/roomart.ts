@@ -458,20 +458,6 @@ export const ROOMART: Record<string, RoomArt> = {
     "key": "amb_arena_base_flakes"
    },
    {
-    "name": "rim",
-    "state": "base",
-    "file": "rooms/amb/arena_rim.png",
-    "x": 317,
-    "y": 121,
-    "w": 646,
-    "h": 599,
-    "frames": 16,
-    "fps": 8,
-    "baseY": -1,
-    "mode": "loop",
-    "key": "amb_arena_base_rim"
-   },
-   {
     "name": "line",
     "state": "base",
     "file": "rooms/amb/arena_line.png",
