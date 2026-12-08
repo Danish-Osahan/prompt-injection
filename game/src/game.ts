@@ -166,6 +166,7 @@ export class GameScene extends Phaser.Scene {
   save!: Save;
   ctl!: Controls;
   room!: RoomDef;
+  hintTossFade = 0;   // l26: 0..1 fade of the hint chip while the Draft's toss shadows are on the floor
   objs: Phaser.GameObjects.GameObject[] = [];
   plates: Plate[] = [];
   enemies: Enemy[] = [];
@@ -1214,7 +1215,12 @@ export class GameScene extends Phaser.Scene {
       } else {
         const show = p.when() && !this.busy && !this.dialogue?.busy && !shown;
         if (show) shown = true;
-        const a = show ? 0.9 * (1 - this.words.codeA) : 0;
+        let a = show ? 0.9 * (1 - this.words.codeA) : 0;
+        // l26: while the Draft's toss landing shadows are on the floor, fade the hint chip out (it can sit on Noor's head
+        // when she is low on the floor, and must never cover a landing spot)
+        const tossOn = (this.fight?.landingSpots().length ?? 0) > 0;
+        this.hintTossFade = Phaser.Math.Linear(this.hintTossFade ?? 0, tossOn ? 1 : 0, tossOn ? 0.35 : 0.12);
+        a *= 1 - this.hintTossFade;
         const spot = this.hintSpot(splitHint(p.text.text));
         p.text.setPosition(spot.x, spot.y - 10).setAlpha(a);
         if (p.chip) { if (a > 0.05) { const h = splitHint(p.text.text); p.chip.show(spot.x, spot.y, h.verb, 0, h.key); p.chip.root.setAlpha(a); } else p.chip.hide(); }
@@ -1228,6 +1234,8 @@ export class GameScene extends Phaser.Scene {
     const card = e ? this.guardCard() : undefined;
     if (card) { const b = card.bounds(6); out.push({ ...b, x1: b.x1 + 26 }); }   // + the Caret's standing room past the right edge
     if (this.archive) out.push(...this.archive.cardBounds());
+    // l26: the Draft's toss landing shadows (page-shaped, about 68 x 38 px) — the hint chip moves aside instead of covering one
+    for (const l of this.fight?.landingSpots() ?? []) out.push({ x0: l.x - 40, y0: l.y - 26, x1: l.x + 40, y1: l.y + 26 });
     return out;
   }
   /** Where the one HUD hint chip goes: under Noor, unless that covers a keep-out box; then beside or above her. */

@@ -1,5 +1,30 @@
 # HANDOFF
 
+## 2026-12-08 — l26: Draft toss tell, page-shadow fixes (after the l25 preview)
+
+Danishpreet saw the l25 toss-tell preview (page-shaped shadows on the floor instead of the three red lines) and said "fix the issues" (pt209u). The page-shadow direction stays. This fixes the six weak spots from that preview. Timing, hit areas, the cover-flare frame and the tell sound are unchanged. No red lines, circles, rings or text.
+
+**1. Early warning.** There is one crisp shadow texture per spot (`toss25_shadow_sharp_0..2`). The soft/blurred set is gone. From the first tell frame the shadow has sharp page edges at alpha 0.34, and it darkens to 0.90 by the release. Only the opacity changes; there is no blur and no scale change.
+
+**2. Dropping pages.** The page sprites (`toss25_page_0..2`) are warm off-white, about (233, 225, 205), matching the floor paper, and opaque. In the last 45% of the tell they drop from 70 px above their shadow. They are drawn in front of Noor. A dropping page aimed at Noor (within about 30 + 40·scale px of her x) stops just above her head (head top ≈ feet − 110) and hovers there until the release, so it never covers her head. The floor shadow under her still marks the middle spot.
+
+**3. Tossed sheets.** The cream outlined circles are replaced by the same page sprites, tumbling (rotation ±0.45 rad, vertical squash 0.78–1.0). They are drawn at their logical (b.x, b.y); the old −30 px lift is gone. In paused captures the sheet is 2–10 px past its shadow on the first frame after reaching it, which is about one frame of travel. A sheet that is not hitting Noor is sorted behind her while it is within 80 px of her x and between feet − 130 and feet + 30, so it passes behind her head. The middle sheet, aimed at her, is the hit and may draw over her.
+
+**4. Prompt.** The `J ATTACK` hint chip fades out while any toss landing shadow is on the floor (tell or released) and fades back in after. The landing-spot keep-out boxes in `hintKeepOut()` (±40 × ±26 px) are still there. A sweep of 64 Draft/Noor placements found 0 overlaps between the chip and a landing spot. When Noor is low on the floor the chip is placed above her, on her head; the fade also covers that during the toss.
+
+**5. Stuck shadows.** `clearTossShadows()` removes tell shadows, dropping pages and released shadows (and kills their fade tweens). It runs when a tell ends without a release (state leaves `tossTell`, e.g. freeze), on a phase change, in `doSplit()`, `onDefeat()` and `reset()`. Checked in the browser: freeze mid-tell → 0 shadow images; phase change after release → 0; defeat → 0. The split does not cancel an in-progress toss tell, so the tell's shadows are recreated on the next frame and the toss still happens.
+
+**6. Draft over the left pillar.** `keepOffPillar()` runs after the arena clamp. If the folder's sprite box (feet −61..+134 x, −114..+52 y) overlaps the pillar overlay box (379,178–425,322, +4 px margin), the Draft is pushed to the nearest free side: right, left or down. Tested placements (470,302), (470,340) and (440,380) were moved to x 490; (520,300) was unchanged. In the crops there is a visible gap between the folder and the pillar.
+
+**Checks.** `tsc --noEmit` clean. Playtest: see the audit doc.
+
+**Weak spots.**
+- The middle landing shadow sits under Noor when the toss is aimed at her, so it is mostly hidden by her body.
+- The middle dropping page hovers above her head instead of landing on its shadow.
+- The sheets keep flying past their shadows (life 2.4 s, unchanged), so the shadows mark where the sheets pass, not where they stop.
+- The pillar fix moves the Draft rather than splitting depth, so it can jump a few px when it reaches the pillar.
+- Two tosses close together (phase 2 `tossAgain`) can leave two sets of released shadows on the floor for a moment.
+
 ## 2026-12-08 — GB-11: the clip-head Draft, the wide arena floor, the paper-room sound
 
 Danishpreet (pt206u, pt207u) picked concept A, the clipped folder. He wanted it back at full presence and built into the game, and said the arena's background and SFX matter a lot. Draft previews are in `/workspace/l24-draft/` (not in the repo).

@@ -13,14 +13,20 @@ export const DRAFT = {
   tossTell: [0.65, 0.55, 0.5], ballSpeed: [320, 350, 380], ballSpread: 0.38, ballR: 13,
   gap: [1.0, 0.8, 0.62], move: [90, 110, 130], fakeHits: 3,
 };
-interface Ball { x: number; y: number; vx: number; vy: number; g: Phaser.GameObjects.Arc; life: number }
+/** l26: the toss tell is three crisp page-shaped landing shadows on the floor (no red lines). */
+interface TossShadow { shadow: Phaser.GameObjects.Image; page: Phaser.GameObjects.Image; lx: number; ly: number; born: number }
+/** l26: a tossed sheet is a page sprite on the floor plane, drawn at its logical (b.x, b.y) so it passes exactly over its shadow. */
+interface Ball { x: number; y: number; vx: number; vy: number; g: Phaser.GameObjects.Image; life: number; spin: number }
 
 export class DraftFight {
   real!: Enemy; fake: Enemy | null = null;
   split = false; guardT = 0; ring: { x: number; y: number; r: number; g: Phaser.GameObjects.Graphics; hit: boolean } | null = null;
   balls: Ball[] = []; attackN = 0; won = false; punishCount = 0; lastTell = ''; tellCount = 0;
   bar!: Phaser.GameObjects.Graphics; barLabel!: Phaser.GameObjects.Text; status!: Phaser.GameObjects.Text;
-
+  tossShadows: TossShadow[] = [];
+  /** shadows released with the sheets: they stay while the sheets fly, then fade; kept so an interruption can clear them */
+  releasedShadows: Phaser.GameObjects.Image[] = [];
+  lastPhase = -1;
   constructor(private s: GameScene) {
     this.bar = s.add.graphics().setScrollFactor(0).setDepth(4050); s.objs.push(this.bar);
     this.barLabel = s.add.text(640, 22, 'the_draft', { fontFamily: 'JetBrains Mono', fontSize: '13px', fontStyle: 'bold', color: C.coral }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(4050); s.objs.push(this.barLabel);
@@ -33,9 +39,82 @@ export class DraftFight {
     this.real = this.s.spawnEnemy('draft', 640, 340); this.real.hp = this.real.maxHp = DRAFT.hp; this.real.state = 'intro'; this.real.t = 1.4;
     this.real.g.setAlpha(0); this.s.tweens.add({ targets: this.real.g, alpha: 1, duration: 1200 });
   }
+  tossTellDur = 0.65;
+  /** l26. Each sheet flies straight and reaches Noor's distance in d / v seconds; the shadow sits on that
+   *  point of its path, so the shadows mark where the three sheets pass (the hit radius is 27 px). */
+  startTossShadows(e: Enemy, d: number, dur: number) {
+    const s = this.s;
+    this.tossTellDur = Math.max(0.05, dur);
+    const dist = Phaser.Math.Clamp(d, 150, 520);
+    this.tossShadows = [];
+    for (const k of [-1, 0, 1]) {
+      const a = e.tx + k * DRAFT.ballSpread, lx = e.x + Math.cos(a) * dist, ly = e.y + Math.sin(a) * dist, i = k + 1;
+      const mk = (key: string, depth: number) => { const im = s.add.image(lx, ly, key).setDepth(depth).setAlpha(0); s.objs.push(im); return im; };
+      this.tossShadows.push({ shadow: mk(`toss25_shadow_sharp_${i}`, -900), page: mk(`toss25_page_${i}`, ly + 2), lx, ly, born: s.time.now });
+    }
+  }
+  drawTossShadows(p: number) {
+    const s = this.s, ease = p * p * (3 - 2 * p);
+    for (const t of this.tossShadows) {
+      // l26: crisp page outline from the first frame; only the opacity grows (no blur)
+      t.shadow.setAlpha(0.34 + 0.56 * ease).setScale(1);
+      // last moment: a page drops onto its shadow (starts high, lands at the release)
+      const q = Phaser.Math.Clamp((p - 0.55) / 0.45, 0, 1), qq = q * q;
+      let py = t.ly - 70 * (1 - qq);
+      const psc = 1.45 - 0.45 * qq, ph = 23 * psc + 2, headTop = s.y - 110;
+      const overX = Math.abs(t.lx - s.x) < 30 + 40 * psc;
+      // l26: a dropping page aimed at Noor stops just above her head and hovers there until the release, so it
+      // never covers her head; the floor shadow under her still marks the middle landing spot.
+      if (overX) py = Math.min(py, headTop - ph - 4);
+      // drawn in front of Noor, so the middle page is never hidden behind her body
+      t.page.setAlpha(Math.min(1, q * 3)).setScale(psc).setPosition(t.lx, py).setDepth(Math.max(t.ly + 2, s.y + 1));
+    }
+  }
+  /** release: the dropped page flies on as the sheet; the shadows stay on the floor while the sheets fly and fade once they have passed */
+  releaseTossShadows() {
+    const s = this.s, ph = this.phase();
+    for (const t of this.tossShadows) {
+      t.page.setVisible(false);
+      const dist = Math.hypot(t.lx - this.real.x, t.ly - this.real.y), T = dist / DRAFT.ballSpeed[ph] * 1000;
+      this.releasedShadows.push(t.shadow);
+      s.tweens.add({ targets: t.shadow, alpha: 0, delay: T + 120, duration: 260, onComplete: () => { t.shadow.destroy(); this.releasedShadows = this.releasedShadows.filter(o => o !== t.shadow); } });
+      s.tweens.add({ targets: t.page, alpha: 0, duration: 1, onComplete: () => t.page.destroy() });
+    }
+    this.tossShadows = [];
+  }
+  /** l26: the Draft never draws over the left pillar (fg overlay at 379,178, 48x144, sorted at its base y 312).
+   *  If the folder's sprite box would overlap the pillar's box, push the Draft out the shortest way: right, left or down
+   *  (in front). Only active while the two boxes overlap, so open-floor movement is unchanged. */
+  keepOffPillar(e: Enemy) {
+    if (this.s.room?.id !== 'arena') return;
+    const P = { x0: 380, y0: 178, x1: 425, y1: 322 }, m = 4;
+    const D = { l: -61, r: 134, t: -114, b: 52 };   // open-cover frame extents around the feet (measured from the sprite alpha)
+    const overlap = () => e.x + D.l < P.x1 + m && e.x + D.r > P.x0 - m && e.y + D.t < P.y1 + m && e.y + D.b > P.y0 - m;
+    if (!overlap()) return;
+    const cands: [number, number][] = [[P.x1 + m - D.l, e.y], [P.x0 - m - D.r, e.y], [e.x, P.y1 + m - D.t]];
+    cands.sort((a, b) => Math.hypot(a[0] - e.x, a[1] - e.y) - Math.hypot(b[0] - e.x, b[1] - e.y));
+    for (const [x, y] of cands) {
+      if (x < 130 || x > 1150 || y < 220 || y > 660) continue;
+      e.x = x; e.y = y; return;
+    }
+  }
+  /** l26: any interruption (tell cut short, phase change, split, defeat, reset) removes every toss shadow and dropping page */
+  clearTossShadows() {
+    for (const t of this.tossShadows) { t.shadow.destroy(); t.page.destroy(); }
+    this.tossShadows = [];
+    for (const im of this.releasedShadows) { this.s.tweens.killTweensOf(im); im.destroy(); }
+    this.releasedShadows = [];
+  }
+  /** landing spots still on the floor (tell + released), for the HUD hint keep-out */
+  landingSpots(): { x: number; y: number }[] {
+    const out = this.tossShadows.map(t => ({ x: t.lx, y: t.ly }));
+    for (const im of this.releasedShadows) if (im.active && im.alpha > 0.05) out.push({ x: im.x, y: im.y });
+    return out;
+  }
+
   /** fight restart at the arena door (boss death rule). Puzzle progress elsewhere is kept. */
   reset() {
-    for (const b of this.balls) b.g.destroy(); this.balls = []; this.ring?.g.destroy(); this.ring = null;
+    for (const b of this.balls) b.g.destroy(); this.balls = []; this.ring?.g.destroy(); this.ring = null; this.clearTossShadows();
     if (this.fake) { this.fake.dead = true; this.fake.g.destroy(); this.fake.flash?.clear(); this.fake = null; }
     this.real.dead = true; this.real.g.destroy(); this.real.flash?.clear();
     this.s.enemies = this.s.enemies.filter(e => e.kind !== 'draft');
@@ -70,7 +149,7 @@ export class DraftFight {
   }
   dropFake() { const f = this.fake; if (!f) return; this.fake = null; f.dead = true; f.flash?.clear(); this.s.tweens.add({ targets: f.g, alpha: 0, scaleX: 1.4, duration: 300, onComplete: () => f.g.destroy() }); }
   doSplit() {
-    this.split = true;
+    this.split = true; this.clearTossShadows();   // l26: the split interrupts a toss tell
     const f = this.s.spawnEnemy('draft', this.real.x + 120, this.real.y); f.hp = f.maxHp = 999; f.state = 'idle'; f.t = 0.8; f.phase = 0;
     this.fake = f; this.real.x -= 60; (f.g.getData('shadow') as Phaser.GameObjects.Ellipse | undefined)?.setVisible(false);
     this.s.cameras.main.flash(160, 230, 230, 230);
@@ -82,7 +161,7 @@ export class DraftFight {
     if (this.won) return; this.won = true; const s = this.s, sv = s.save;
     if (!sv.draftLastBarDeath && !sv.defeated.includes('draft_clean')) sv.defeated.push('draft_clean');
     recomputeGrowth(sv);
-    this.dropFake(); for (const b of this.balls) b.g.destroy(); this.balls = []; this.ring?.g.destroy(); this.ring = null;
+    this.dropFake(); for (const b of this.balls) b.g.destroy(); this.balls = []; this.ring?.g.destroy(); this.ring = null; this.clearTossShadows();
     s.plateById('r_guard')?.setVisibleState(false); s.plateById('r_weak')?.setVisibleState(false); s.hand = null;
     const shard = s.add.text(this.real.x, this.real.y - 20, 'FILED: \u2588\u2588/\u2588\u2588', { fontFamily: 'JetBrains Mono', fontSize: '16px', fontStyle: 'bold', color: C.lamp, backgroundColor: 'rgba(4,12,18,0.8)', padding: { x: 8, y: 4 } }).setOrigin(0.5).setDepth(3300);
     s.objs.push(shard); s.tweens.add({ targets: shard, y: this.real.y - 80, duration: 1200, ease: 'Sine.easeOut' });
@@ -97,13 +176,28 @@ export class DraftFight {
   }
   update(rdt: number, dt: number) {
     const s = this.s, e = this.real;
+    // l26: interruptions. A toss tell that ends without a release (freeze, stun, reset) drops its shadows;
+    // released shadows go on a phase change (new HP bar) or when the fight is won.
+    const ph = this.phase();
+    if (this.lastPhase >= 0 && ph !== this.lastPhase) this.clearTossShadows();
+    this.lastPhase = ph;
+    if (this.tossShadows.length && (e.state !== 'tossTell' || this.won)) this.clearTossShadows();
+    if (this.won && this.releasedShadows.length) this.clearTossShadows();
     if (this.guardT > 0 && !this.won) { this.guardT -= rdt; if (this.guardT <= 0) { this.guardT = 0; this.restoreGuard(); this.guardToast('RE-GUARD', C.coral); } }
     // guard sign follows the real Draft
     const g = s.plateById('r_guard');
     if (g && !e.dead) { g.def.x = e.x; g.def.y = e.y; const sy = Math.max(70, e.y - 196); g.def.sx = e.x; g.def.sy = sy; g.container.setPosition(e.x, sy); }
     // projectiles (scaled by bullet time)
     for (const b of [...this.balls]) {
-      b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; b.g.setPosition(b.x, b.y - 30).setDepth(b.y);
+      b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+      // l26: page sprite on the floor plane (no -30 px lift), tumbling: it spins and narrows as it turns edge-on
+      const tumble = Math.cos(s.t * b.spin * 1.6);
+      b.g.setPosition(b.x, b.y).setRotation(0.45 * Math.sin(s.t * b.spin)).setScale(1, 0.78 + 0.22 * Math.abs(tumble));
+      let depth = b.y;
+      // never draw a sheet over Noor's head unless it is actually hitting her
+      const hitting = Math.hypot(b.x - s.x, b.y - s.y) < DRAFT.ballR + 14;
+      if (!hitting && Math.abs(b.x - s.x) < 80 && b.y > s.y - 130 && b.y < s.y + 30) depth = Math.min(depth, s.y - 1);
+      b.g.setDepth(depth);
       if (Math.hypot(b.x - s.x, b.y - s.y) < DRAFT.ballR + 14) { if (s.hurtNoor('ball')) { b.life = 0; } }
       if (b.life <= 0) { b.g.destroy(); this.balls.splice(this.balls.indexOf(b), 1); }
     }
@@ -157,10 +251,13 @@ export class DraftFight {
     else if (e.state === 'punish') { tint(0x6a9ab0); e.g.setRotation(Math.sin(s.t * 3) * 0.05); fl.lineStyle(1, hex(C.cyan), 0.6).strokeCircle(e.x, e.y - 60, 40); if (e.t <= 0) { e.g.setRotation(0); e.state = 'idle'; e.t = DRAFT.gap[ph]; } }
     else if (e.state === 'tossTell') {
       tint(0xf6c684); e.g.setRotation(-0.12);
-      for (const k of [-1, 0, 1]) { const a = e.tx + k * DRAFT.ballSpread; fl.lineStyle(2, hex(C.coral), 0.25 + 0.4 * (1 - e.t / DRAFT.tossTell[ph])); fl.lineBetween(e.x, e.y, e.x + Math.cos(a) * 260, e.y + Math.sin(a) * 260); }
+      // l25/l26: three crisp page-shaped shadows on the floor where each sheet will pass (locked at the tell's start), only opacity grows
+      if (!this.tossShadows.length) this.startTossShadows(e, d, e.t);
+      this.drawTossShadows(Phaser.Math.Clamp(1 - e.t / this.tossTellDur, 0, 1));
       if (e.t <= 0) {
         e.g.setRotation(0.1); sfx('draft_crumple');
-        for (const k of [-1, 0, 1]) { const a = e.tx + k * DRAFT.ballSpread, v = DRAFT.ballSpeed[ph]; const g = s.add.circle(e.x, e.y - 30, DRAFT.ballR, 0xe8e2d4).setStrokeStyle(2, 0x8a826e); s.objs.push(g); this.balls.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g, life: 2.4 }); }
+        for (const k of [-1, 0, 1]) { const a = e.tx + k * DRAFT.ballSpread, v = DRAFT.ballSpeed[ph]; const g = s.add.image(e.x, e.y, `toss25_page_${k + 1}`).setDepth(e.y); s.objs.push(g); this.balls.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g, life: 2.4, spin: (k === 0 ? 1 : -1) * (2.2 + 0.6 * (k + 1)) }); }
+        this.releaseTossShadows();
         e.state = ph === 2 && e.phase !== 1 ? 'tossAgain' : 'recover'; e.t = 0.4; e.phase = e.state === 'tossAgain' ? 1 : 0;
       }
     }
@@ -168,6 +265,7 @@ export class DraftFight {
     else if (e.state === 'recover' || e.state === 'stun') { tint(0x9aa0a8); e.g.setRotation(0); if (e.t <= 0) { e.state = 'idle'; e.t = DRAFT.gap[ph]; } }
     // GB-11: the wide floor. The clamp keeps the whole folder (about 160 px wide, 170 px tall) on the plate.
     e.x = Phaser.Math.Clamp(e.x, 130, 1150); e.y = Phaser.Math.Clamp(e.y, 220, 660);
+    this.keepOffPillar(e);
     s.draftPose(e, e.state === 'swipeTell' || e.state === 'swipe2Tell' || e.state === 'tossTell');
   }
 }

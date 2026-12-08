@@ -1,5 +1,15 @@
 # Room 5 audit — The Draft arena
 
+## 2026-12-08 — l26: Draft toss tell, page-shadow fixes
+
+- **Warning.** Three crisp page-shaped shadows, alpha 0.34 → 0.90 over the tell, sharp edges from the first frame (no blur). The red lines are gone.
+- **Dropping pages.** Warm off-white opaque page sprites in the last 45% of the tell, drawn in front of Noor. The one aimed at her hovers just above her head until the release.
+- **Sheets.** Page sprites instead of cream circles, drawn on the floor plane (no −30 px lift). They reach their shadows within about one frame (2–10 px in paused captures). A non-hitting sheet is sorted behind Noor near her head.
+- **Prompt.** The `J ATTACK` chip fades while toss shadows are on the floor. 0 overlaps with landing spots across 64 placements.
+- **Clearing.** Shadows and dropping pages are cleared on a tell cut short, phase change, split (recreated if the tell continues), defeat and reset.
+- **Pillar.** The Draft is pushed out of the left pillar's footprint (keep-off box), so it no longer draws over the pillar.
+- **Tests.** PLAYTEST_RESULT
+
 ## 2026-12-08 — GB-11: clip-head Draft, wide floor, paper-room sound
 
 - **Presence.** The Draft is a 166 x 161 px clipped kraft folder at 1x, 1.78x Noor's height, with a dark binder-clip head. It replaces the 40 px cream page stack, which read as floor paper.
