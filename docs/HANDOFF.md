@@ -10,6 +10,8 @@ Danishpreet played l28 (7630684) and asked to fix the remaining weak spots. Tell
 
 **3. Split.** Checked in the browser: on split mid-tell the tell's shadows (including the wide mark) were cleared but recreated on the next frame, because the Draft stayed in `tossTell` (the known l26 note). Fixed: `doSplit()` now cancels a toss tell in progress (the Draft goes to recover, no sheets are thrown) and bumps the volley id, so sheets already in flight vanish when they reach their landing spot instead of settling with a shadow. After the fix: split mid-tell → 0 shadow images from the split on; split mid-flight → released shadows 4 → 0 at the split.
 
+**Tests.** `tsc` and build clean. Full `npm run playtest` (single run): 433/433 passed, including the office11 idle-breathing check.
+
 ## 2026-12-08 — l28: Draft toss, the white outline and the middle page behind Noor's head
 
 Danishpreet (pt211u) said "fix that as well" about the two l27 weak spots: the white page-edge outline around Noor read like a selection box, and the middle page disappeared behind her head for a few frames. Tell timing, the damage window and the 27 px hit test are unchanged.

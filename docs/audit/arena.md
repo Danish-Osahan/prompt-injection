@@ -5,6 +5,7 @@
 - **Floor mark.** Wide page shadow under Noor: 2x → 1.35x. Still only while her body covers the spot; about the scale of the side shadows.
 - **Middle page.** Falling page and flying middle sheet drop to alpha 0.45 while crossing her head / upper body, back to full near the landing spot.
 - **Split.** Split mid-tell used to recreate the tell's shadows next frame. Now the split cancels the toss tell and retires in-flight sheets. Browser: 0 shadow images after split, both mid-tell and mid-flight.
+- **Tests.** `tsc` and build clean. Full playtest (single run): 433/433.
 
 ## 2026-12-08 — l28: toss tell, outline removed, middle page in front of Noor
 
