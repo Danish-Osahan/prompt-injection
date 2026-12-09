@@ -20,7 +20,9 @@ interface Ball { x: number; y: number; vx: number; vy: number; g: Phaser.GameObj
   /** l27: the landing spot (its shadow), the shadow image, seconds since landing (-1 = still flying), volley id */
   lx: number; ly: number; sh?: Phaser.GameObjects.Image; ol?: Phaser.GameObjects.Image; landT: number; volley: number }
 /** l28: when Noor stands on a landing spot, a larger page shadow on the floor (under her) shows past her body */
-const WIDE_SCALE = 2.0;
+const WIDE_SCALE = 1.35;
+/** l29: a falling page / flying sheet that crosses Noor's head or upper body turns see-through (down to this alpha) so her face and glasses stay readable */
+const SEE_THROUGH = 0.45;
 
 export class DraftFight {
   real!: Enemy; fake: Enemy | null = null;
@@ -67,6 +69,19 @@ export class DraftFight {
     const s = this.s;
     return Math.abs(lx - s.x) < 70 && ly > s.y - 60 && ly < s.y + 40;
   }
+  /** l29: alpha multiplier for a page centred at (px, py) with half-height ph that is heading for a landing spot at ly.
+   *  Full alpha away from Noor; down to SEE_THROUGH while its box overlaps her head and upper body (feet − 112 .. feet − 30);
+   *  back to full as it nears its landing spot (the last 40 px before ly). */
+  seeThrough(px: number, py: number, ph: number, ly: number) {
+    const s = this.s;
+    if (Math.abs(px - s.x) > 60) return 1;
+    const top = s.y - 112, bot = s.y - 30;
+    const ov = Math.min(py + ph, bot) - Math.max(py - ph, top);
+    if (ov <= 0) return 1;
+    const cover = Phaser.Math.Clamp(ov / Math.max(1, 2 * ph), 0, 1);
+    const nearFeet = Phaser.Math.Clamp((ly - py) / 40, 0, 1);   // 1 while far above the spot, 0 at the spot
+    return 1 - (1 - SEE_THROUGH) * cover * nearFeet;
+  }
   drawTossShadows(p: number) {
     const s = this.s, ease = p * p * (3 - 2 * p);
     for (const t of this.tossShadows) {
@@ -87,7 +102,9 @@ export class DraftFight {
       if (overX) start = Math.min(start, headTop - 23 * 1.45 - 10);
       const py = start + (t.ly - start) * qq;
       // l28: the falling page is drawn in front of Noor the whole way down (it used to pass behind her head)
-      t.page.setAlpha(Math.min(1, q * 3)).setScale(psc).setPosition(t.lx, py).setDepth(Math.max(t.ly + 2, s.y + 1));
+      // l29: but it turns see-through while it crosses her head / upper body
+      const fa = Math.min(1, q * 3) * this.seeThrough(t.lx, py, 23 * psc, t.ly);
+      t.page.setAlpha(fa).setScale(psc).setPosition(t.lx, py).setDepth(Math.max(t.ly + 2, s.y + 1));
     }
   }
   /** release: the dropped page flies on as the sheet; the shadows stay on the floor while the sheets fly and fade once they have passed */
@@ -220,6 +237,8 @@ export class DraftFight {
         // l26: page sprite on the floor plane (no -30 px lift), tumbling: it spins and narrows as it turns edge-on
         const tumble = Math.cos(s.t * b.spin * 1.6);
         b.g.setPosition(b.x, b.y).setRotation(0.45 * Math.sin(s.t * b.spin)).setScale(1, 0.78 + 0.22 * Math.abs(tumble));
+        // l29: a sheet flying to a spot Noor stands on turns see-through while it crosses her head / upper body
+        b.g.setAlpha(this.noorHidesSpot(b.lx, b.ly) ? this.seeThrough(b.x, b.y, 23, b.ly) : 1);
         // l27: the sheet lands on its shadow: stop exactly there
         if ((b.lx - b.x) * b.vx + (b.ly - b.y) * b.vy <= 0) {
           b.x = b.lx; b.y = b.ly; b.landT = 0;
