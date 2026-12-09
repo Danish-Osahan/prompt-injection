@@ -16,7 +16,7 @@ Danishpreet picked concept C (Cabinet Walls) from the l30 previews. Built into t
 
 **Gameplay changes.** The take source moves (drawer rows 1–4 on one bank) instead of the fixed pillar; the arena narrows to 492 px by phase 3; the toss fan can be narrower near the walls. The old pillar is gone.
 
-**Tests.** New checks: banks at phase 1 with one open drawer; real E hold takes WEAK; the drawer closes; another opens in a different row; phase 2 and phase 3 slides (floor bounds, Draft clamp); Noor cannot walk into a bank; retry resets to phase 1. Full playtest result: RESULT31.
+**Tests.** New checks: banks at phase 1 with one open drawer; real E hold takes WEAK; the drawer closes; another opens in a different row; phase 2 and phase 3 slides (floor bounds, Draft clamp); Noor cannot walk into a bank; retry resets to phase 1. Full playtest result: 439/439 passed (full `npm run playtest`, single run, port 4175); `tsc` and build clean.
 
 **Stills.** `/workspace/l31-cabinets/final/` (box only): `a_phase1_open_drawer.jpg`, `b_take_card.jpg`, `c_phase3_corridor.jpg`.
 

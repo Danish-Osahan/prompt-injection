@@ -6,7 +6,7 @@
 - **Walls.** Six archive cabinets per side, depth-sorted, solid (`dyn` colliders), void beyond. Phase slides: floor 164..1116 → 284..996 → 394..886, 1.15 s, camera nudge, low slide + thud. Retry snaps to phase 1.
 - **Word source.** One open drawer with a staff ID card printed WEAK (small warm glow). Hold E to take, F to throw (StealPlay unchanged; `r_weak` follows the drawer). Drawer shuts on take; another opens 1.1 s after the word is back, different row. Phase 1/3 left, phase 2 right.
 - **Fairness.** Draft clamp follows the banks; toss landing marks stay on the floor (shorter throw, then a narrower fan).
-- **Tests.** RESULT31.
+- **Tests.** 439/439 passed (full `npm run playtest`, single run, port 4175); `tsc` and build clean.
 
 ## 2026-12-09 — l30: nothing to read, boss music back
 
