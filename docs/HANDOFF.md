@@ -8,7 +8,7 @@ Danishpreet (pt213u) said: no read articles in the boss battle, boss music is mi
 
 **2. Boss music.** *The Final Battle* (skrjablin, CC0, already credited) plays for the live Draft fight on the music slider: `playMusic('tense', 1.2, true)` on arena entry while the Draft is not defeated (`restart` so each attempt starts from its quiet intro, over the 2.2 s opening cutscene), and `fadeOutMusic(2.6)` when the Draft falls. Level `0.22` (was 0.36): the track measures -13.8 LUFS, LRA 11.1; at 0.22 x the 0.85 default slider it sits about -27 LUFS, with boss tells (-21 LUFS) clearly on top. The 24 s paper bed (-37.7 LUFS) stays under it, 10 dB lower, not muddy. Loop: the track ends on a final hit with a 1.8 s decay and restarts on a quiet intro, so the Phaser loop is gapless with no click. `__pi.state().music` exposes `{cue,playing,vol}`.
 
-**Tests.** `tsc` and build clean. Full `npm run playtest` (single run): RESULT. New checks: arena has nothing to read; music plays at the fight start; music is gone after the Draft falls.
+**Tests.** `tsc` and build clean. Full `npm run playtest` (single run): 431/431 passed. New checks: arena has nothing to read; music plays at the fight start; music is gone after the Draft falls.
 
 ## 2026-12-09 — l29: Draft toss, smaller floor mark, see-through middle page, split clearing
 
