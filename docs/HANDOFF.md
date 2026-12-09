@@ -1,5 +1,15 @@
 # HANDOFF
 
+## 2026-12-09 — l29: Draft toss, smaller floor mark, see-through middle page, split clearing
+
+Danishpreet played l28 (7630684) and asked to fix the remaining weak spots. Tell timing, the damage window and the 27 px hit test are unchanged.
+
+**1. Floor mark under Noor.** The wide copy of the page shadow went from 2x to 1.35x (`WIDE_SCALE`). It still eases in only while her body covers the spot, and it peeks past her coat on the left and right and in front of her feet. It now reads at about the same scale as the two side shadows. No rings, outlines or labels.
+
+**2. Middle page over her face.** I picked the see-through option. A falling page (tell) or a flying sheet heading for a spot Noor stands on drops to alpha 0.45 while its box overlaps her head and upper body (feet − 112 to feet − 30), and comes back to full in the last 40 px before its landing spot (`seeThrough()`). Her face and glasses stay readable, and the page is still visible as a faint sheet. It is still drawn in front of her (l28 depth).
+
+**3. Split.** Checked in the browser: on split mid-tell the tell's shadows (including the wide mark) were cleared but recreated on the next frame, because the Draft stayed in `tossTell` (the known l26 note). Fixed: `doSplit()` now cancels a toss tell in progress (the Draft goes to recover, no sheets are thrown) and bumps the volley id, so sheets already in flight vanish when they reach their landing spot instead of settling with a shadow. After the fix: split mid-tell → 0 shadow images from the split on; split mid-flight → released shadows 4 → 0 at the split.
+
 ## 2026-12-08 — l28: Draft toss, the white outline and the middle page behind Noor's head
 
 Danishpreet (pt211u) said "fix that as well" about the two l27 weak spots: the white page-edge outline around Noor read like a selection box, and the middle page disappeared behind her head for a few frames. Tell timing, the damage window and the 27 px hit test are unchanged.
