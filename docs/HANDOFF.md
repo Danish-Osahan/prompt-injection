@@ -1,10 +1,24 @@
 # HANDOFF
 
-## 2026-12-09 — l31: Cabinet Walls (in progress)
+## 2026-12-09 — l31: Cabinet Walls in the Draft arena
 
-Danishpreet picked concept C from l30. Progress (committed as it goes):
-- Step 1 (done): calmer arena plate (`art/tools/post31_arena.py`: most papers, pillar, bin and chair painted out; room dimmed, spotlight kept), archive cabinet cut-out, `src/arenaWalls.ts` (cabinet banks, one open drawer with the ID card = the WEAK source, phase slides, void, collision, Draft clamp, toss fan kept on the floor), two CC0-derived sounds. tsc + build clean; browser check: drawer take works, banks slide 164/1116 → 284/996 → 394/886.
-- Next: playtest checks (drawer take, slide per phase, reset), full playtest, docs, stills.
+Danishpreet picked concept C (Cabinet Walls) from the l30 previews. Built into the real fight.
+
+**Room.** `art/tools/post31_arena.py` repaints the l24 plate (kept as `art/src/arena24_plate.jpg`): the scattered papers and balls are gone except four papers and one ball, the pillar (old WEAK source), the paper bin and the chair are painted out, and the room is dimmed to about 0.6 with the spotlight under the door kept. The pillar fg overlay, its collider and `keepOffPillar` are removed. The paper-flake loop around the Draft runs at alpha 0.45.
+
+**Cabinet banks** (`game/src/arenaWalls.ts`). Both side walls are columns of six archive cabinets (`rooms/fg/arena_cabinet.png`, cut from the archive_H render, tinted down with the room), sorted by base y (+24, Noor's rule). Everything outside the open floor is a `dyn` collider (`cabL`, `cabR`, plus `cabDrawer` for an open tray), the floor beyond the banks is a dark void with a soft edge, and a thin contact shade runs along each bank.
+
+**Word source.** Exactly one drawer is open at a time. It slides out sideways (0.32 s, `sfx_drawer`) with a staff ID card on its tray; the card is drawn in code (photo, two rule lines, `WEAK` in IBM Plex Mono) and has a small breathing warm glow under it: the brightest warm thing in the room. The source plate `r_weak` (now `CARD SAYS WEAK`) follows the drawer's end, so the existing StealPlay flow is unchanged: hold E there (same E chip), F throws at the Draft. When the word leaves the card (take), the drawer closes; once the word is back on the source (miss, undo, or the RE-GUARD restore) another drawer opens after 1.1 s, never the same row twice in a row. Phase 1 and 3 drawers open on the left bank, phase 2 on the right.
+
+**Phases.** On a phase change (HP 24 / 12) both banks slide in over 1.15 s (Cubic in-out, camera nudge, `sfx_wall_slide`, a second small nudge on arrival): open floor 164..1116 → 284..996 → 394..886. Noor and both Drafts are pushed onto the floor every frame of the slide; the Draft's clamp follows `draftX()` (its folder reaches 61 px left / 134 px right of its feet). Toss: the three landing marks are kept on the open floor (the throw is shortened first, down to 150 px, then the fan narrows from 0.38 rad, per volley, `this.spread`). Swipe and ring unchanged. Death / retry (`DraftFight.reset`) snaps the banks back to phase 1 and shuts the drawer. After the win the drawer shuts and the banks stay.
+
+**Sounds.** `sfx_drawer.ogg` and `sfx_wall_slide.ogg` are cut from sinny's CC0 *old elevator door* (already credited; CREDITS.md updated). Loudness: drawer -21.1 LUFS (x0.7 in game), slide -22.2 LUFS (x1.0), the Draft's tells are -21.5.
+
+**Gameplay changes.** The take source moves (drawer rows 1–4 on one bank) instead of the fixed pillar; the arena narrows to 492 px by phase 3; the toss fan can be narrower near the walls. The old pillar is gone.
+
+**Tests.** New checks: banks at phase 1 with one open drawer; real E hold takes WEAK; the drawer closes; another opens in a different row; phase 2 and phase 3 slides (floor bounds, Draft clamp); Noor cannot walk into a bank; retry resets to phase 1. Full playtest result: RESULT31.
+
+**Stills.** `/workspace/l31-cabinets/final/` (box only): `a_phase1_open_drawer.jpg`, `b_take_card.jpg`, `c_phase3_corridor.jpg`.
 
 ## 2026-12-09 — l30 Part A: nothing to read in the Draft arena, boss music back
 
