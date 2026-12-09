@@ -192,6 +192,9 @@ export class DraftFight {
   dropFake() { const f = this.fake; if (!f) return; this.fake = null; f.dead = true; f.flash?.clear(); this.s.tweens.add({ targets: f.g, alpha: 0, scaleX: 1.4, duration: 300, onComplete: () => f.g.destroy() }); }
   doSplit() {
     this.split = true; this.clearTossShadows();   // l26: the split interrupts a toss tell
+    // l29: a toss tell in progress is cancelled (no sheets), so its shadows are not recreated on the next frame
+    if (this.real.state === 'tossTell' || this.real.state === 'tossAgain') { this.real.state = 'recover'; this.real.t = 0.6; this.real.phase = 0; }
+    this.volley++;   // sheets already in flight belong to the old volley: they vanish on landing instead of settling with a shadow
     const f = this.s.spawnEnemy('draft', this.real.x + 120, this.real.y); f.hp = f.maxHp = 999; f.state = 'idle'; f.t = 0.8; f.phase = 0;
     this.fake = f; this.real.x -= 60; (f.g.getData('shadow') as Phaser.GameObjects.Ellipse | undefined)?.setVisible(false);
     this.s.cameras.main.flash(160, 230, 230, 230);
