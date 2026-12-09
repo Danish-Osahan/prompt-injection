@@ -1,5 +1,11 @@
 # HANDOFF
 
+## 2026-12-09 — l31: Cabinet Walls (in progress)
+
+Danishpreet picked concept C from l30. Progress (committed as it goes):
+- Step 1 (done): calmer arena plate (`art/tools/post31_arena.py`: most papers, pillar, bin and chair painted out; room dimmed, spotlight kept), archive cabinet cut-out, `src/arenaWalls.ts` (cabinet banks, one open drawer with the ID card = the WEAK source, phase slides, void, collision, Draft clamp, toss fan kept on the floor), two CC0-derived sounds. tsc + build clean; browser check: drawer take works, banks slide 164/1116 → 284/996 → 394/886.
+- Next: playtest checks (drawer take, slide per phase, reset), full playtest, docs, stills.
+
 ## 2026-12-09 — l30 Part A: nothing to read in the Draft arena, boss music back
 
 Danishpreet (pt213u) said: no read articles in the boss battle, boss music is missing, the take option is hard to find among the papers, and the map should change while fighting. This entry is the first two (and the count that follows). The third and fourth are design previews only (below), nothing built.

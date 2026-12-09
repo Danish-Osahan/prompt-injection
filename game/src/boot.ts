@@ -62,6 +62,9 @@ export class BootScene extends Phaser.Scene {
     for (const f of SFX) this.load.audio(f, `assets/sfx/${f}.ogg`);
     // GB-11 Draft arena one-shots + the clip-head Draft frames (Blender, art/tools/post24_arena.py)
     for (const k of ['tell', 'tear', 'crumple', 'thup', 'snap', 'defeat']) this.load.audio('sfx_draft_' + k, `assets/sfx/sfx_draft_${k}.ogg`);
+    // l31 Cabinet Walls: the drawer slide and the bank slide (cut from the CC0 lift recording) + the archive cabinet cut-out
+    this.load.audio('sfx_drawer', 'assets/sfx/sfx_drawer.ogg'); this.load.audio('sfx_wall_slide', 'assets/sfx/sfx_wall_slide.ogg');
+    this.load.image('fg_arena_cabinet', 'assets/rooms/fg/arena_cabinet.png');
     for (const k of ['idle', 'open']) this.load.image('draft24_' + k, `assets/draft24/draft_${k}.png`);
     // l26: crisp page-shaped landing shadows + warm page sprites (dropping silhouette and the tossed sheets) for the Draft's toss
     for (let i = 0; i < 3; i++) for (const k of ['shadow_sharp', 'page']) this.load.image(`toss25_${k}_${i}`, `assets/toss25/${k}_${i}.png`);

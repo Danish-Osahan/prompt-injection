@@ -121,12 +121,11 @@ export const ROOMS: Record<RoomId, RoomDef> = {
     walk: [R(60, 150, 1160, 540)], walls: [],
     props: [
       { x: 590, y: 70, w: 100, h: 82, color: 0x10243a, glow: 0x78e4e8, label: 'exit' },
-      { x: 392, y: 230, w: 22, h: 80, color: 0x2a3440, top: 0x3a4a58, solid: true },        // arena-edge pillar (WEAK source)
-      { x: 300, y: 170, w: 70, h: 40, color: 0x1a2028, top: 0xd8d0bc },                      // crumpled-paper bin
+      // l31: the pillar (old WEAK source) and the paper bin are gone; the side walls are cabinet banks (arenaWalls.ts)
     ],
     plates: [
       { id: 'r_guard', words: ['THE', 'DRAFT', 'IS', 'STRONG'], slot: 3, x: 640, y: 340, sx: 640, sy: 200, kind: 'rule', cap: 'The Draft circles, sure of itself. It is {}.', code: 'draft.guard' },
-      { id: 'r_weak', words: ['PAPER', 'IS', 'WEAK'], slot: 2, x: 450, y: 330, sx: 403, sy: 222, kind: 'rule', cap: 'A paper pillar, patched with tape. Paper is {}.', code: 'paper.state' },
+      { id: 'r_weak', words: ['CARD', 'SAYS', 'WEAK'], slot: 2, x: 230, y: 420, sx: 230, sy: 420, kind: 'rule', cap: 'A staff ID card in an open drawer. It says {}.', code: 'card.word' },
     ],
     spawn: { x: 640, y: 660 },
     exit: { rect: R(590, 150, 100, 14), to: 'message' },

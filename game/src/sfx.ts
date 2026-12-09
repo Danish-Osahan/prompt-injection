@@ -33,7 +33,7 @@ type SynthKind = 'key' | 'hit' | 'block' | 'dash' | 'swap' | 'hurt' | 'ring' | '
 type ImpactKind = 'impact_whoosh' | 'impact_clank' | 'impact_snap' | 'impact_bounce' | 'impact_padlock' | 'impact_hum' | 'impact_heavy' | 'impact_big';
 type ActKind = 'steal' | 'throw' | 'door_open' | 'door_close' | 'lift' | 'ui';
 /** GB-11 Draft arena one-shots (CC0 paper/metal recordings, see CREDITS.md) */
-type DraftKind = 'draft_tell' | 'draft_tear' | 'draft_crumple' | 'draft_thup' | 'draft_snap' | 'draft_defeat';
+type DraftKind = 'draft_tell' | 'draft_tear' | 'draft_crumple' | 'draft_thup' | 'draft_snap' | 'draft_defeat' | 'drawer' | 'wall_slide';
 export type SfxKind = SynthKind | ImpactKind | ActKind | DraftKind;
 
 const SAMPLE: Partial<Record<string, string>> = {
@@ -55,6 +55,7 @@ const SAMPLE: Partial<Record<string, string>> = {
   ui: 'sfx_click',
   draft_tell: 'sfx_draft_tell', draft_tear: 'sfx_draft_tear', draft_crumple: 'sfx_draft_crumple',
   draft_thup: 'sfx_draft_thup', draft_snap: 'sfx_draft_snap', draft_defeat: 'sfx_draft_defeat',
+  drawer: 'sfx_drawer', wall_slide: 'sfx_wall_slide',   // l31: cut from sinny's CC0 *old elevator door* (CREDITS.md)
 };
 
 /** Optional: scene caches Phaser sound instances after boot. */
@@ -80,6 +81,7 @@ const SAMPLE_VOL: Partial<Record<SfxKind, number>> = {
   dash: 0.8,
   steal: 0.65,
   draft_tell: 0.55, draft_tear: 0.55, draft_crumple: 0.55, draft_thup: 0.55, draft_snap: 0.55, draft_defeat: 0.55,
+  drawer: 0.7, wall_slide: 1.0,
 };
 
 export function sfx(kind: SfxKind, volMul = 1) {

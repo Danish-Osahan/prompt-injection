@@ -26,6 +26,7 @@ import { GlassRain } from './rain';
 import { showRoomCard, showEndScreen, backToTitle, flushPlay } from './flow';
 import { loadSettings } from './settings';
 import { StealPlay, STEAL_ROOMS } from './impact/StealPlay';
+import { ArenaWalls } from './arenaWalls';
 import { ArchiveRoom } from './archive';
 import { InteractChip, placeChip, splitHint } from './ui/InteractChip';
 import { RIFT, LANE, LAMP, RiftWord, RiftSpan, HubLamp, drawRiftDetail, startRiftDebris } from './hubRift';
@@ -221,7 +222,7 @@ export class GameScene extends Phaser.Scene {
   art = false; bg: Record<string, Phaser.GameObjects.Image> = {};
   subQueue: { who: string; line: string; ms: number }[] = []; subBusy = false;
   moved = 0; t = 0; transitioning = false;
-  fight: DraftFight | null = null; timeScale = 1; rewriteT = 0; rewriteN = 0; stored: string | null = null; rootUsed = false;
+  fight: DraftFight | null = null; arenaWalls: ArenaWalls | null = null; timeScale = 1; rewriteT = 0; rewriteN = 0; stored: string | null = null; rootUsed = false;
   birth: { playing: boolean; t: number; g: Phaser.GameObjects.Container } | null = null;
   holdT = 0; selecting = false; selectLen = 0; selectCd = 0; selectG: Phaser.GameObjects.Graphics | null = null; selectN = 0; selectHits = 0;
   dashStartAt = -9; perfectN = 0; pasteN = 0; rootN = 0; skipHold = 0; cutscene: { id: string; skip: () => void } | null = null; slowVeil: Phaser.GameObjects.Rectangle | null = null;
@@ -962,7 +963,7 @@ export class GameScene extends Phaser.Scene {
     this.glassRain?.destroy(); this.glassRain = null;
     this.archive?.destroy(); this.archive = null; this.bridgeDown = false;
     this.amb = []; this.toyFx = {}; this.refl = null; this.hubCopyBounds = null; this.clockWord = undefined; this.dummyDodges = 0; this.hist = []; this.motes = []; this.motesG = null; this.moteRect = null; this.idleT = 0; this.idleSaid = false; this.copyWarm = 0; this.copySeen = 0; this.copyGlintT = 0; this.copyWasVis = false; this.hubFern = undefined; this.hubFernGlow = undefined; this.copyGlint = undefined;
-    this.impactLab?.stop(); this.impactLab = null; this.explore?.destroy(); this.explore = null; this.stealPlay?.stop(); this.stealPlay = null; this.office = null; this.clar = null; this.vm = null; this.vsaved.length = 0; this.atkPending = false; this.chargeG = null; this.aimG = null;
+    this.impactLab?.stop(); this.impactLab = null; this.explore?.destroy(); this.explore = null; this.stealPlay?.stop(); this.stealPlay = null; this.arenaWalls = null; this.office = null; this.clar = null; this.vm = null; this.vsaved.length = 0; this.atkPending = false; this.chargeG = null; this.aimG = null;
     { if (this.labMode) this.setupStaticCamera(); else this.setupStaticCamera(); }
     this.darkness = null; this.litImg = null; this.bridgeImg = null; this.bridgeTw = null; this.fgImgs = {}; this.hintObj = null; this.hintOn = false; this.stuck = 0; this.hintUsed = false; this.subQueue = []; this.subBusy = false;
     this.caretBox = undefined; this.caretMode = 'hidden'; this.riftWord = undefined; this.riftSpan = undefined; this.hubLamp = undefined; this.caretChip = undefined; this.caretHoldT = 0;
@@ -1153,13 +1154,14 @@ export class GameScene extends Phaser.Scene {
     if (id === 'arena') {
       if (!this.art) { const lamp = this.add.image(640, 420, 'pool').setScale(3.2, 2.2).setTint(0xf6c684).setAlpha(0.35).setBlendMode(Phaser.BlendModes.ADD).setDepth(-800); this.objs.push(lamp); }
       this.dyn.arenaDoor = s.defeated.includes('draft') ? null : { x: 590, y: 150, w: 100, h: 20 };
+      this.arenaWalls = new ArenaWalls(this, !s.defeated.includes('draft'));   // l31: cabinet-bank walls, the drawer with the ID card
       this.slowVeil = this.add.rectangle(640, 360, 1280, 720, hex(C.cyan), 0.07).setScrollFactor(0).setDepth(3900).setVisible(false); this.objs.push(this.slowVeil);
       if (!s.defeated.includes('draft')) {
         this.save.checkpoint = { room: 'arena', x: this.room.spawn.x, y: this.room.spawn.y, plate: null };
         this.fight = new DraftFight(this);
         this.startCutscene('sc4', 2200, () => { this.say('fern', 'Every claim reply you rewrote and never sent.', 2800); }, () => { if (this.fight) { this.fight.real.g.setAlpha(1); this.fight.real.t = 0; } });
         if (this.swapMode) {
-          this.addPrompt('rewrite', 0, 0, 'HOLD E AT THE PILLAR, F AT THE DRAFT', 'HOLD E AT THE PILLAR, F AT THE DRAFT', () => this.rewriteN > 0, () => Math.hypot(this.x - 450, this.y - 330) < 200);
+          this.addPrompt('rewrite', 0, 0, 'HOLD E AT THE OPEN DRAWER, F AT THE DRAFT', 'HOLD E AT THE OPEN DRAWER, F AT THE DRAFT', () => this.rewriteN > 0, () => { const w = this.plateById('r_weak'); return !!w && w.visible && Math.hypot(this.x - w.def.sx, this.y - w.def.sy) < 200; });
           this.addPrompt('select', 0, 0, 'HOLD J, RELEASE: TYPED BEAM', 'HOLD TYPE, RELEASE: BEAM', () => this.selectN > 0, () => !!this.fight && this.fight.real.state !== 'intro');
           this.addPrompt('root', 0, 0, 'G: FERN ROOT (ONCE PER FIGHT)', 'ROOT: PIN IT (ONCE PER FIGHT)', () => this.rootN > 0, () => !!this.fight && this.fight.split);
         }
@@ -3056,6 +3058,7 @@ export class GameScene extends Phaser.Scene {
     this.updateEnemies(edt);
 
     this.fight?.update(dt, edt);
+    this.arenaWalls?.update(dt);
     if (this.room.exit && control && inR(this.room.exit.rect, this.x, this.y)) this.goRoom(this.room.exit.to);
     this.updateHint(dt);
     this.updatePrompts();
@@ -3272,7 +3275,7 @@ export class GameScene extends Phaser.Scene {
       amb: this.amb.map(a => ({ name: a.def.name, w: a.def.w, h: a.def.h, state: a.def.state, visible: a.spr.visible, frame: Number(a.spr.frame.name), frames: a.def.frames, dir: a.dir })),
       glassRain: this.glassRain ? { on: true, drops: this.glassRain.drops.length, paused: this.glassRain.paused, flash: this.glassRain.flash } : null,
 
-      music: musicState(),
+      music: musicState(), walls: this.arenaWalls?.state() ?? null,
       looks: this.plates.filter(p => p.def.kind === 'look' || p.def.toy).map(p => p.def.id), lineIds: this.plates.filter(p => p.def.kind === 'line').map(p => ({ id: p.def.id, visible: p.visible })), linesHud: this.hud?.linesHud?.visible ? this.hud.linesHud.text : '',
       ghostTex: this.words.ghost?.texture.key ?? null, idleT: this.idleT, copyWarm: this.copyWarm, copySeen: this.copySeen, idleSaid: this.idleSaid, fernCount: this.worldFernCount(), dialogueBox: this.dialogue?.boxBounds?.() ?? null, refl: this.refl ? (() => {
         const b = this.hubCopyBounds, g = HUB_GLASS, slop = 1.5;

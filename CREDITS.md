@@ -307,3 +307,14 @@ Original procedural parts, with no third-party content: the room air (filtered n
 The arena no longer uses `ambience/arena.ogg` (JWS24 / CHallSmith) or the boom/pipe/creak/murmur spots. The files stay in the repo, still credited above. *The Final Battle* (skrjablin, CC0 1.0, https://opengameart.org/content/the-final-battle, `game/public/assets/music/tense.ogg`) is back as the Draft fight music from l30: it starts with the fight, restarts on every attempt, and fades out when the Draft falls. The paper-room bed still plays under it. No new third-party audio was added in l30.
 
 The Draft art (`art/tools/draft24.py`) and the wide arena floor are original Blender primitives, with no third-party models or textures.
+
+## l31 — Cabinet Walls (Draft arena), 2026-12-09
+
+No new third-party files. Two one-shots are cut from a file already credited above:
+
+| Asset | Author | License | Source | Shipped as |
+|---|---|---|---|---|
+| *old elevator door* (already credited) | sinny | CC0 1.0 | https://opengameart.org/content/old-elevator-door | `game/public/assets/sfx/sfx_drawer.ogg` (1.35–2.17 s, pitched up x1.55, high-passed: the drawer slide and its stop) and `sfx_wall_slide.ogg` (0.95–2.30 s, pitched down x0.78, low-passed: the cabinet banks' heavy slide ending on the door's thud) |
+
+The arena cabinets (`game/public/assets/rooms/fg/arena_cabinet.png`) are cut from the project's own archive render (`rooms/archive_H.jpg`). The calmer arena plate (`rooms/arena*.jpg`) is the l24 render with most papers, the pillar, the bin and the chair painted out by `art/tools/post31_arena.py`. The staff ID card is drawn in code (IBM Plex Mono, OFL, already shipped).
+

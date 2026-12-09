@@ -46,6 +46,8 @@ export class DraftFight {
     this.real.g.setAlpha(0); this.s.tweens.add({ targets: this.real.g, alpha: 1, duration: 1200 });
   }
   tossTellDur = 0.65;
+  /** l31: this volley's fan (narrowed when the cabinet banks are in) */
+  spread = DRAFT.ballSpread;
   /** l26. Each sheet flies straight and reaches Noor's distance in d / v seconds; the shadow sits on that
    *  point of its path, so the shadows mark where the three sheets pass (the hit radius is 27 px). */
   volley = 0;
@@ -55,10 +57,16 @@ export class DraftFight {
     // l27: a new tell shows only its own set; shadows and landed sheets of the previous volley go now
     this.clearReleasedShadows();
     this.volley++;
-    const dist = Phaser.Math.Clamp(d, 150, 520);
+    // l31: the landing marks stay on the open floor between the cabinet banks: shorten the throw, then narrow the fan
+    const fx = s.arenaWalls?.floorX() ?? { l: 70, r: 1210 };
+    let dist = Phaser.Math.Clamp(d, 150, 520), spread = DRAFT.ballSpread;
+    const fits = () => [-1, 0, 1].every(k => { const x = e.x + Math.cos(e.tx + k * spread) * dist; return x >= fx.l && x <= fx.r; });
+    while (!fits() && dist > 150) dist -= 10;
+    while (!fits() && spread > 0.12) spread -= 0.02;
+    this.spread = spread;
     this.tossShadows = [];
     for (const k of [-1, 0, 1]) {
-      const a = e.tx + k * DRAFT.ballSpread, lx = e.x + Math.cos(a) * dist, ly = e.y + Math.sin(a) * dist, i = k + 1;
+      const a = e.tx + k * spread, lx = e.x + Math.cos(a) * dist, ly = e.y + Math.sin(a) * dist, i = k + 1;
       const mk = (key: string, depth: number) => { const im = s.add.image(lx, ly, key).setDepth(depth).setAlpha(0); s.objs.push(im); return im; };
       // l28: a larger copy of the same page shadow, on the floor under Noor (depth -901: below her and below the shadows)
       this.tossShadows.push({ shadow: mk(`toss25_shadow_sharp_${i}`, -900), page: mk(`toss25_page_${i}`, ly + 2), wide: mk(`toss25_shadow_sharp_${i}`, -901), wideMix: 0, lx, ly, born: s.time.now });
@@ -124,22 +132,6 @@ export class DraftFight {
     for (const b of this.balls) if (b.landT >= 0) { b.g.destroy(); }
     this.balls = this.balls.filter(b => b.landT < 0);
   }
-  /** l26: the Draft never draws over the left pillar (fg overlay at 379,178, 48x144, sorted at its base y 312).
-   *  If the folder's sprite box would overlap the pillar's box, push the Draft out the shortest way: right, left or down
-   *  (in front). Only active while the two boxes overlap, so open-floor movement is unchanged. */
-  keepOffPillar(e: Enemy) {
-    if (this.s.room?.id !== 'arena') return;
-    const P = { x0: 380, y0: 178, x1: 425, y1: 322 }, m = 4;
-    const D = { l: -61, r: 134, t: -114, b: 52 };   // open-cover frame extents around the feet (measured from the sprite alpha)
-    const overlap = () => e.x + D.l < P.x1 + m && e.x + D.r > P.x0 - m && e.y + D.t < P.y1 + m && e.y + D.b > P.y0 - m;
-    if (!overlap()) return;
-    const cands: [number, number][] = [[P.x1 + m - D.l, e.y], [P.x0 - m - D.r, e.y], [e.x, P.y1 + m - D.t]];
-    cands.sort((a, b) => Math.hypot(a[0] - e.x, a[1] - e.y) - Math.hypot(b[0] - e.x, b[1] - e.y));
-    for (const [x, y] of cands) {
-      if (x < 130 || x > 1150 || y < 220 || y > 660) continue;
-      e.x = x; e.y = y; return;
-    }
-  }
   /** l26: any interruption (tell cut short, phase change, split, defeat, reset) removes every toss shadow and dropping page */
   clearTossShadows() {
     for (const t of this.tossShadows) { t.shadow.destroy(); t.page.destroy(); t.wide.destroy(); }
@@ -161,6 +153,7 @@ export class DraftFight {
     this.real.dead = true; this.real.g.destroy(); this.real.flash?.clear();
     this.s.enemies = this.s.enemies.filter(e => e.kind !== 'draft');
     this.split = false; this.guardT = 0; this.attackN = 0; this.restoreGuard();
+    this.s.arenaWalls?.reset();   // l31: retry starts with the walls back at phase 1
     this.spawn(); this.real.t = 1.0;
   }
   setGuardWord(w: string) {
@@ -332,7 +325,7 @@ export class DraftFight {
       this.drawTossShadows(Phaser.Math.Clamp(1 - e.t / this.tossTellDur, 0, 1));
       if (e.t <= 0) {
         e.g.setRotation(0.1); sfx('draft_crumple');
-        for (const k of [-1, 0, 1]) { const a = e.tx + k * DRAFT.ballSpread, v = DRAFT.ballSpeed[ph]; const g = s.add.image(e.x, e.y, `toss25_page_${k + 1}`).setDepth(e.y); s.objs.push(g); const ts = this.tossShadows[k + 1]; this.balls.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g, life: 2.4, spin: (k === 0 ? 1 : -1) * (2.2 + 0.6 * (k + 1)), lx: ts ? ts.lx : e.x, ly: ts ? ts.ly : e.y, sh: ts?.shadow, ol: ts?.wide, landT: -1, volley: this.volley }); }
+        for (const k of [-1, 0, 1]) { const a = e.tx + k * this.spread, v = DRAFT.ballSpeed[ph]; const g = s.add.image(e.x, e.y, `toss25_page_${k + 1}`).setDepth(e.y); s.objs.push(g); const ts = this.tossShadows[k + 1]; this.balls.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g, life: 2.4, spin: (k === 0 ? 1 : -1) * (2.2 + 0.6 * (k + 1)), lx: ts ? ts.lx : e.x, ly: ts ? ts.ly : e.y, sh: ts?.shadow, ol: ts?.wide, landT: -1, volley: this.volley }); }
         this.releaseTossShadows();
         e.state = ph === 2 && e.phase !== 1 ? 'tossAgain' : 'recover'; e.t = 0.4; e.phase = e.state === 'tossAgain' ? 1 : 0;
       }
@@ -340,8 +333,9 @@ export class DraftFight {
     else if (e.state === 'tossAgain') { if (e.t <= 0) { e.tx = Math.atan2(dy, dx); e.state = 'tossTell'; e.t = DRAFT.tossTell[ph] * 0.7; } }
     else if (e.state === 'recover' || e.state === 'stun') { tint(0x9aa0a8); e.g.setRotation(0); if (e.t <= 0) { e.state = 'idle'; e.t = DRAFT.gap[ph]; } }
     // GB-11: the wide floor. The clamp keeps the whole folder (about 160 px wide, 170 px tall) on the plate.
-    e.x = Phaser.Math.Clamp(e.x, 130, 1150); e.y = Phaser.Math.Clamp(e.y, 220, 660);
-    this.keepOffPillar(e);
+    // l31: the cabinet banks set the floor's width (they slide in per phase); the old pillar is gone
+    const wx = s.arenaWalls?.draftX() ?? { l: 130, r: 1150 };
+    e.x = Phaser.Math.Clamp(e.x, wx.l, wx.r); e.y = Phaser.Math.Clamp(e.y, 220, 660);
     s.draftPose(e, e.state === 'swipeTell' || e.state === 'swipe2Tell' || e.state === 'tossTell');
   }
 }

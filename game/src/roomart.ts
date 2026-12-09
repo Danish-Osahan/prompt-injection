@@ -432,16 +432,7 @@ export const ROOMART: Record<string, RoomArt> = {
   "code": {
    "base": "rooms/arena_code.jpg"
   },
-  "fg": [
-   {
-    "key": "fg_arena_pillar",
-    "name": "pillar",
-    "file": "rooms/fg/arena_pillar.png",
-    "x": 379,
-    "y": 178,
-    "baseY": 312
-   }
-  ],
+  "fg": [],
   "amb": [
    {
     "name": "flakes",
