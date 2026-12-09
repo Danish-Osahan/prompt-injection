@@ -785,7 +785,7 @@ async function desktop(browser) {
   await pi(page, 'teleport', 1180, 420); await input.move(1, 0); s = await waitFor(page, s => s.room === 'arena', 4000); await input.stop();
   ok('archive: east exit -> Draft arena', s.room === 'arena');
 
-  // ARENA: peel WEAK from the pillar, throw it at the Draft
+  // ARENA: take WEAK from the ID card in the open drawer (l31 Cabinet Walls), throw it at the Draft
   s = await waitFor(page, s => s.boss && s.boss.state !== 'intro' && s.state === 'play', 5000);
   ok('arena: Draft fight starts (36 HP, guarded)', s.boss?.hp === 36 && s.boss.guarded, JSON.stringify(s.boss));
   ok('arena (l30): the boss-fight music plays (The Final Battle, on the music slider)', s.music?.cue === 'tense' && s.music.playing && s.music.vol > 0, JSON.stringify(s.music));
@@ -803,10 +803,21 @@ async function desktop(browser) {
   const hpP = s.boss.hp; await near(); await page.keyboard.press('j'); await sleep(120); s = await st(page);
   ok('arena: punish window doubles damage', Math.abs(hpP - s.boss.hp - 0.5) < 0.01, `took ${(hpP - s.boss.hp).toFixed(2)} (guarded 0.25 x2)`);
   await pi(page, 'bossFreeze', true);
-  await pi(page, 'teleport', 403, 222); await sleep(150);
+  // l31: the cabinet banks are at phase 1 and exactly one drawer is open with the card (WEAK) on it
+  s = await waitFor(page, s => s.walls?.drawer?.open, 4000);
+  ok('arena (l31): cabinet banks at phase 1 and one drawer open with the card', s.walls && s.walls.phase === 0 && s.walls.inner.l === 164 && s.walls.inner.r === 1116 && s.walls.drawer?.open, JSON.stringify(s.walls));
+  const dr1 = s.walls.drawer;
+  await pi(page, 'teleport', dr1.x + (dr1.side === 'L' ? 34 : -34), dr1.y + 12); await sleep(200);
+  await page.keyboard.down('e'); await sleep(700); await page.keyboard.up('e'); await sleep(200); s = await st(page);
+  ok('arena (l31): holding E at the open drawer takes WEAK off the card', s.steal?.held?.word === 'WEAK' && s.steal.held.from === 'r_weak', JSON.stringify(s.steal));
+  s = await waitFor(page, s => !s.walls.drawer, 2000);
+  ok('arena (l31): the drawer closes after the take', !s.walls.drawer && s.walls.takes >= 1, JSON.stringify(s.walls));
+  await pi(page, 'steal', 'undo'); s = await waitFor(page, s => s.walls?.drawer?.open, 4000);
+  ok('arena (l31): with the word back, another drawer opens elsewhere after a beat', !!s.walls.drawer?.open && s.walls.drawer.row !== dr1.row, `${JSON.stringify(dr1)} -> ${JSON.stringify(s.walls.drawer)}`);
+  const dr2 = s.walls.drawer; await pi(page, 'teleport', dr2.x + (dr2.side === 'L' ? 34 : -34), dr2.y + 12); await sleep(150);
   await steal(page, 'r_weak', 'r_guard');
   s = await waitFor(page, s => s.boss && !s.boss.guarded, 4000);
-  ok('arena: take WEAK from the pillar, throw it at the Draft', !s.boss.guarded && /WEAK/.test(s.boss.sign || ''), `${s.boss.sign} guardT ${s.boss.guardT}`);
+  ok('arena: take WEAK from the drawer card, throw it at the Draft', !s.boss.guarded && /WEAK/.test(s.boss.sign || ''), `${s.boss.sign} guardT ${s.boss.guardT}`);
   await still1(page, 'arena-guard-broken');
   await stillL1(page, 'arena');
   await near(); await shot(page, 'desktop-15-guard-broken');
@@ -821,6 +832,8 @@ async function desktop(browser) {
   ok('move: next press PASTEs it back (3 dmg)', s.pasteN >= 1 && s.stored === null && hpC - s.boss.hp >= 2.9, `took ${(hpC - s.boss.hp).toFixed(2)}`);
   await pi(page, 'bossHp', 18.6); await near(); await page.keyboard.press('j'); await sleep(250); s = await st(page);
   ok('arena: half health splits into two shadowless Drafts', s.boss.split && s.boss.fake, JSON.stringify(s.boss));
+  s = await waitFor(page, s => s.walls && s.walls.phase === 1 && !s.walls.sliding, 3000);
+  ok('arena (l31): phase 2 slides both cabinet banks in (floor 284..996), Drafts kept on the floor', s.walls.inner.l === 284 && s.walls.inner.r === 996 && s.walls.slideN === 1 && s.boss.x >= s.walls.draftX.l - 0.5 && s.boss.x <= s.walls.draftX.r + 0.5, JSON.stringify(s.walls) + ' boss ' + s.boss.x);
   await pi(page, 'reguard'); await sleep(200); s = await st(page);
   const top = s.save.wordLog[0]?.word ?? 'STRONG';
   ok('arena: split sign uses the most-placed word (tease)', s.boss.sign === `THE DRAFT IS ${top === 'WEAK' ? 'STRONG' : top}` && s.boss.guarded, `${s.boss.sign} (top ${top})`);
@@ -831,7 +844,12 @@ async function desktop(browser) {
   ok('move: FERN ROOT (G) pins the Draft', s.rootN === 1 && s.rootUsed && s.boss.pinT > 1.0, `pin ${s.boss.pinT.toFixed(2)} growth ${s.save.fernGrowth}`);
   await page.keyboard.press('g'); await sleep(100); s = await st(page);
   ok('move: FERN ROOT is once per fight', s.rootN === 1);
+  await pi(page, 'bossHp', 10); s = await waitFor(page, s => s.walls && s.walls.phase === 2 && !s.walls.sliding, 3500);
+  ok('arena (l31): phase 3 slides the banks to the corridor (floor 394..886)', s.walls.inner.l === 394 && s.walls.inner.r === 886 && s.walls.slideN === 2, JSON.stringify(s.walls));
+  await pi(page, 'teleport', 640, 560); await input.move(-1, 0); await sleep(1400); await input.stop(); s = await st(page);
+  ok('arena (l31): Noor cannot walk into the left cabinet bank', s.player.x >= s.walls.walkX.l - 1 && s.player.x < s.walls.walkX.l + 20, `x ${s.player.x.toFixed(1)} walk ${JSON.stringify(s.walls.walkX)}`);
   await pi(page, 'kill'); s = await waitFor(page, s => !s.dying && s.lastRespawnMs > 0 && s.boss && s.boss.hp === 36, 3000);
+  ok('arena (l31): retry puts the cabinet banks back at phase 1 at once', s.walls && s.walls.phase === 0 && s.walls.inner.l === 164 && s.walls.inner.r === 1116 && !s.walls.sliding, JSON.stringify(s.walls));
   ok('arena: death restarts the fight at the arena door', s.boss.hp === 36 && !s.boss.split && Math.abs(s.player.y - 660) < 5 && s.boss.guarded, `hp ${s.boss.hp} y ${Math.round(s.player.y)}`);
   s = await waitFor(page, s => s.boss.state !== 'intro', 3000);
   await pi(page, 'bossFreeze', true); await pi(page, 'invuln', 60); await pi(page, 'bossHp', 0.2); await near(); await page.keyboard.press('j'); await sleep(400); s = await st(page);
