@@ -1,5 +1,15 @@
 # HANDOFF
 
+## 2026-12-09 — l30 Part A: nothing to read in the Draft arena, boss music back
+
+Danishpreet (pt213u) said: no read articles in the boss battle, boss music is missing, the take option is hard to find among the papers, and the map should change while fighting. This entry is the first two (and the count that follows). The third and fourth are design previews only (below), nothing built.
+
+**1. Nothing to read in the arena.** `LINGER.arena` now has no plates: the three lost-line notes (`r_line`, `r_line2`, `r_line3`), the four story objects (`r_bin`, `r_chair`, `r_scrap`) and the lamp toy (`r_lamp`) are gone, so no R prompt or highlight appears in the Draft room. Other rooms unchanged. The after-defeat reveal of `r_line` is removed from `game.ts`. **Lost lines are now 15 in total (was 18)**: `LINES` drives every counter (HUD, end screen), tests updated to /15. An old save that already holds `r_line*` ids would count them in `save.lines` (harmless, only the HUD number).
+
+**2. Boss music.** *The Final Battle* (skrjablin, CC0, already credited) plays for the live Draft fight on the music slider: `playMusic('tense', 1.2, true)` on arena entry while the Draft is not defeated (`restart` so each attempt starts from its quiet intro, over the 2.2 s opening cutscene), and `fadeOutMusic(2.6)` when the Draft falls. Level `0.22` (was 0.36): the track measures -13.8 LUFS, LRA 11.1; at 0.22 x the 0.85 default slider it sits about -27 LUFS, with boss tells (-21 LUFS) clearly on top. The 24 s paper bed (-37.7 LUFS) stays under it, 10 dB lower, not muddy. Loop: the track ends on a final hit with a 1.8 s decay and restarts on a quiet intro, so the Phaser loop is gapless with no click. `__pi.state().music` exposes `{cue,playing,vol}`.
+
+**Tests.** `tsc` and build clean. Full `npm run playtest` (single run): RESULT. New checks: arena has nothing to read; music plays at the fight start; music is gone after the Draft falls.
+
 ## 2026-12-09 — l29: Draft toss, smaller floor mark, see-through middle page, split clearing
 
 Danishpreet played l28 (7630684) and asked to fix the remaining weak spots. Tell timing, the damage window and the 27 px hit test are unchanged.

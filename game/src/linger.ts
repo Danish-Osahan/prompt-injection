@@ -34,9 +34,6 @@ export const LINES: { id: string; room: RoomId; text: string }[] = [
   { id: 'a_line', room: 'archive', text: 'I filed everything except the part where I miss you.' },
   { id: 'a_line2', room: 'archive', text: "Some of these files have my initials in the margin. I don't remember writing them." },
   { id: 'a_line3', room: 'archive', text: 'The water keeps the dates honest. August is still August.' },
-  { id: 'r_line', room: 'arena', text: 'I wrote this nine times. This is the honest one.' },
-  { id: 'r_line2', room: 'arena', text: 'Dear claims desk — no. Too stiff. Dear anyone who still reads these.' },
-  { id: 'r_line3', room: 'arena', text: 'I almost sent this one. I watched the cursor blink instead.' },
   { id: 'm_line', room: 'message', text: "Come home for Diwali. I'll make the bad chai." },
   { id: 'm_line2', room: 'message', text: 'I started a message to Papa three times. All of them begin with sorry.' },
   { id: 'm_line3', room: 'message', text: "Kabir, when you get this, don't tell me it's fine." },
@@ -109,20 +106,11 @@ export const LINGER: Record<RoomId, Linger> = {
     all: { say: 'Nothing in here was ever thrown away. That was the problem.', code: 'archive.deleted', val: '0', sx: 640, sy: 200 },
     toy: '', toyBack: '',
   },
-  arena: {
-    plates: [
-      look('r_bin', 335, 195, 400, 232, 'A bin of crumpled drafts. Nine of them, all yours.', 'drafts.binned', '9',
-        { cap2: 'The bin of drafts. Ten now. You don\u2019t remember the tenth.', val2: '10' }),
-      look('r_chair', 868, 610, 840, 590, 'One chair, facing the floor. Somebody always watches you rehearse.', 'audience.size', '1'),
-      look('r_scrap', 520, 600, 520, 624, 'A draft that got as far as one word. Honestly,', 'draft.opening', '"Honestly,"'),
-      toy('r_lamp', ['LIGHT', 'RUNS', 'WARM'], 640, 420, 640, 470, 'The one lamp, holding the room together. It runs {}.', 'light.temp'),
-      line('r_line', 640, 262, 640, 282, L('r_line'), { after: 'draft', hidden: true }),
-      line('r_line2', 430, 180, 440, 200, L('r_line2')),
-      line('r_line3', 880, 200, 870, 220, L('r_line3')),
-    ],
+  arena: {   // l30: the Draft arena has nothing to read: no notes, no story objects, no lost lines (the fight is the room)
+    plates: [],
     idle: ['The arena is quiet the way a page is quiet before you ruin it.', 'The bin has one more draft in it than last time.'],
-    all: { say: 'Nine drafts. You only ever sent the first one.', code: 'draft.version', val: '9', sx: 640, sy: 120 },
-    toy: 'The room changes its mind about the weather.', toyBack: 'The lamp is warm again. The room pretends it never wasn\u2019t.',
+    all: { say: '', code: 'draft.version', val: '9', sx: 640, sy: 120 },
+    toy: '', toyBack: '',
   },
   message: {
     plates: [

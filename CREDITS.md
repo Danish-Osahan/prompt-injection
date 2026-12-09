@@ -190,7 +190,7 @@ All tracks and new one-shots below are CC0 (public domain). Zero spend. Credit i
 | *old elevator door* | sinny | CC0 1.0 | https://opengameart.org/content/old-elevator-door | `game/public/assets/sfx/sfx_lift.ogg` (transcoded to ogg) |
 | Interface Sounds (whoosh / clank / snap / bounce / padlock / hum, already shipped) | Kenney | CC0 1.0 | already logged above | throw falls back to `sfx_whoosh` |
 
-Office / intro / rooms play the calm *Insistent* loop. The Draft arena plays *The Final Battle*. Music and SFX volumes are separate sliders in Settings (`pi.settings.v1`).
+Office / intro / rooms play the calm *Insistent* loop. The Draft arena plays *The Final Battle* (restored in l30, see below). Music and SFX volumes are separate sliders in Settings (`pi.settings.v1`).
 
 
 
@@ -304,6 +304,6 @@ All CC0 1.0 (public domain). Zero spend. No AI audio. The four new Freesound sou
 
 Original procedural parts, with no third-party content: the room air (filtered noise), the 46/51.5 Hz pulse, the 95 Hz thud body under the thup, and the room-tail impulse.
 
-The arena no longer uses *The Final Battle* (skrjablin), `ambience/arena.ogg` (JWS24 / CHallSmith) or the boom/pipe/creak/murmur spots. The files stay in the repo, still credited above.
+The arena no longer uses `ambience/arena.ogg` (JWS24 / CHallSmith) or the boom/pipe/creak/murmur spots. The files stay in the repo, still credited above. *The Final Battle* (skrjablin, CC0 1.0, https://opengameart.org/content/the-final-battle, `game/public/assets/music/tense.ogg`) is back as the Draft fight music from l30: it starts with the fight, restarts on every attempt, and fades out when the Draft falls. The paper-room bed still plays under it. No new third-party audio was added in l30.
 
 The Draft art (`art/tools/draft24.py`) and the wide arena floor are original Blender primitives, with no third-party models or textures.

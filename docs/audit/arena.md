@@ -1,5 +1,12 @@
 # Room 5 audit — The Draft arena
 
+## 2026-12-09 — l30: nothing to read, boss music back
+
+- **No readables.** The arena has no story objects, no lost-line notes and no lamp toy (R does nothing here). Lost lines 18 → 15 in total. Other rooms unchanged.
+- **Music.** *The Final Battle* (CC0, skrjablin) on the music slider for the live fight: starts on entry, restarts each attempt, fades out 2.6 s after the Draft falls. Level 0.22 (about -27 LUFS at the default slider; track -13.8 LUFS, LRA 11.1). The paper bed stays under it (-37.7 LUFS).
+- **Open (design only, nothing built).** The take-the-word source is still hard to spot among the floor papers; three concepts with mock stills are in `/workspace/l30-concepts/` for Danishpreet to choose from.
+- **Tests.** `tsc` and build clean. Full playtest (single run): RESULT.
+
 ## 2026-12-09 — l29: smaller floor mark, see-through middle page, split clearing
 
 - **Floor mark.** Wide page shadow under Noor: 2x → 1.35x. Still only while her body covers the spot; about the scale of the side shadows.
