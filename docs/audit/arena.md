@@ -1,5 +1,12 @@
 # Room 5 audit — The Draft arena
 
+## 2026-12-14 — l32: boss music is Paranoid Truth
+
+- **Music.** *Paranoid Truth* (Tsorthan Grove, CC0) replaces *The Final Battle*, which Danishpreet found cartoonish. It is a 114.6 s seamless loop (`music/tense.ogg`): source 37.80–152.40 s, with a 3.0 s equal-power crossfade at the seam in the quiet tails. No click, gap or level jump at the seam.
+- **Level.** 0.88 (was 0.22), about -26.9 LUFS at the default slider, peak about -10.7 dBFS. Start on entry, restart each attempt, `fadeOutMusic(2.6)` on defeat: all unchanged.
+- **Bed.** While the boss music plays, the paper bed is dipped 6 dB at 51.8 Hz (peaking, Q 8) so the bed's 51.8 Hz partial does not beat against the track's 51.8 Hz low tone. The dip lifts over the defeat fade. The bed is otherwise unchanged (-40.6 LUFS in game).
+- **Weak spots.** The loop starts in a quiet tail, so each attempt opens softly and the first low impact comes about 0.6 s in. The track is slow and sparse (low impacts about every 9.5 s), more dread than drive. Nobody has listened to the in-game mix on the box; the checks are measurements only.
+
 ## 2026-12-09 — l31: Cabinet Walls
 
 - **Room.** Plate repainted (`post31_arena.py`): four papers and one ball kept, pillar / bin / chair removed, room at ~0.6 with the spotlight kept. Flake loop at half strength.

@@ -4,7 +4,7 @@
 // See CREDITS.md for author, URL and license of every file.
 
 import { getAudioContext, outNode, getSfxVolume, getMasterVolume } from './sfx';
-import { getMusicVolume } from './music';
+import { getMusicVolume, tenseLevel } from './music';
 
 export type AmbId = 'office' | 'hub' | 'corridor' | 'archive' | 'arena' | 'message' | 'none';
 type SpotId = 'slam' | 'creak' | 'pipe' | 'lift' | 'murmur' | 'boom' | 'paper' | 'buzz';
@@ -154,6 +154,14 @@ function startPads(a: AudioContext, dest: AudioNode, room: Exclude<AmbId, 'none'
   return out;
 }
 
+// l32: 51.8 Hz clash fix. Paranoid Truth's main low tone sits on 51.8 Hz, and the paper bed has a 51.8 Hz partial
+// (6 dB under its 45.8 Hz pulse). In the quiet tails of the music the bed's 51.8 Hz comes within ~10 dB of it, which
+// beats and muddies. While the boss cue sounds, the bed (not the music) is dipped 6 dB at 51.8 Hz, Q 8 (about +/-3 Hz; the bed's 40-50 Hz drops only ~1.4 dB),
+// so the bed's own 45.8 Hz pulse stays. The dip follows the music level and lifts again over the defeat fade.
+const ARENA_NOTCH_HZ = 51.8, ARENA_NOTCH_Q = 8, ARENA_NOTCH_DB = -6;
+let arenaNotch: BiquadFilterNode | null = null;
+export function arenaNotchDb() { return arenaNotch ? arenaNotch.gain.value : 0; }
+
 function beginRoom(next: Exclude<AmbId, 'none'>, fade: number) {
   const a = getAudioContext();
   if (!a) { note('no-audiocontext'); return; }
@@ -168,7 +176,17 @@ function beginRoom(next: Exclude<AmbId, 'none'>, fade: number) {
     b.bed.gain.exponentialRampToValueAtTime(lvl, t + fade);
   } catch { b.bed.gain.value = lvl; }
   if (ducked) b.duck.gain.value = 0.28;
-  voices.push(loopBuf(a, b.bed, bed, 1, 1));
+  // l32: the arena paper bed gets a peaking dip at 51.8 Hz while the boss music (Paranoid Truth, whose low tone is 51.8 Hz) plays
+  arenaNotch = null;
+  let bedDest: AudioNode = b.bed;
+  if (next === 'arena') {
+    try {
+      const eq = a.createBiquadFilter(); eq.type = 'peaking'; eq.frequency.value = ARENA_NOTCH_HZ; eq.Q.value = ARENA_NOTCH_Q;
+      eq.gain.value = ARENA_NOTCH_DB * tenseLevel();
+      eq.connect(b.bed); bedDest = eq; arenaNotch = eq;
+    } catch { bedDest = b.bed; }
+  }
+  voices.push(loopBuf(a, bedDest, bed, 1, 1));
   if (next === 'hub' && bufs.hub_wind) {
     voices.push(loopBuf(a, b.wind, bufs.hub_wind, 1, 1));
     try { b.wind.gain.setValueAtTime(0.28, t); } catch { b.wind.gain.value = 0.28; }
@@ -258,6 +276,7 @@ export function updateAmbience(st: { room?: string; x: number; y: number; moving
   if (id === 'none') return;
   const a = getAudioContext(); if (!a) return;
   const t = a.currentTime;
+  if (arenaNotch && id === 'arena') { try { arenaNotch.gain.setTargetAtTime(ARENA_NOTCH_DB * tenseLevel(), t, 0.25); } catch { /* */ } }
   if (id === 'hub' && windGain) {
     const dy = Math.abs(st.y - 326) / 220;
     const dx = Math.abs(st.x - 640) / 700;

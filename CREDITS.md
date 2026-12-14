@@ -185,12 +185,12 @@ All tracks and new one-shots below are CC0 (public domain). Zero spend. Credit i
 | Asset | Author | License | Source | Shipped as |
 |---|---|---|---|---|
 | *Insistent* (background loop) | yd | CC0 1.0 | https://opengameart.org/content/insistent-background-loop | `game/public/assets/music/office.ogg` |
-| *The Final Battle* | skrjablin | CC0 1.0 | https://opengameart.org/content/the-final-battle | `game/public/assets/music/tense.ogg` |
+| *The Final Battle* | skrjablin | CC0 1.0 | https://opengameart.org/content/the-final-battle | not used since l32 (was `game/public/assets/music/tense.ogg`; replaced by *Paranoid Truth*, see l32 below) |
 | `door_open.ogg`, `door_close_01.ogg`, `paper_01.ogg`, `switch_01.ogg` from *100 CC0 SFX* | rubberduck | CC0 1.0 | https://opengameart.org/content/100-cc0-sfx | `game/public/assets/sfx/sfx_door_open.ogg`, `sfx_door_close.ogg`, `sfx_steal.ogg`, `sfx_ui.ogg` |
 | *old elevator door* | sinny | CC0 1.0 | https://opengameart.org/content/old-elevator-door | `game/public/assets/sfx/sfx_lift.ogg` (transcoded to ogg) |
 | Interface Sounds (whoosh / clank / snap / bounce / padlock / hum, already shipped) | Kenney | CC0 1.0 | already logged above | throw falls back to `sfx_whoosh` |
 
-Office / intro / rooms play the calm *Insistent* loop. The Draft arena plays *The Final Battle* (restored in l30, see below). Music and SFX volumes are separate sliders in Settings (`pi.settings.v1`).
+Office / intro / rooms play the calm *Insistent* loop. The Draft arena plays *Paranoid Truth* (since l32, see below; l30–l31 it played *The Final Battle*). Music and SFX volumes are separate sliders in Settings (`pi.settings.v1`).
 
 
 
@@ -318,3 +318,14 @@ No new third-party files. Two one-shots are cut from a file already credited abo
 
 The arena cabinets (`game/public/assets/rooms/fg/arena_cabinet.png`) are cut from the project's own archive render (`rooms/archive_H.jpg`). The calmer arena plate (`rooms/arena*.jpg`) is the l24 render with most papers, the pillar, the bin and the chair painted out by `art/tools/post31_arena.py`. The staff ID card is drawn in code (IBM Plex Mono, OFL, already shipped).
 
+## l32 — Boss music: Paranoid Truth (Draft arena), 2026-12-14
+
+Danishpreet found *The Final Battle* cartoonish and picked option B from the l32 previews.
+
+| Asset | Author | License | Source | Shipped as |
+|---|---|---|---|---|
+| *Paranoid Truth* | Tsorthan Grove | CC0 1.0 | https://opengameart.org/content/paranoid-truth | `game/public/assets/music/tense.ogg` (loop made from the 48 kHz FLAC download, resampled to 44.1 kHz) |
+
+The shipped loop is 114.6 s, cut from 37.80 s to 152.40 s of the source (inside the track, past the ~18 s fade-in and before the fade-out from ~157 s). Both points sit in quiet tails between the low impacts. The last 3.0 s crossfade (equal-power) into 34.80–37.80 s, the audio just before the loop start. No other processing except resampling. The file keeps the name `tense.ogg`, so the `music_tense` key and the `playMusic('tense', ...)` path are unchanged.
+
+*The Final Battle* (skrjablin, CC0) is no longer used anywhere in the game. Its file was replaced, and it is kept in the table above only as history.

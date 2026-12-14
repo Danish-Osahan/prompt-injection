@@ -1,5 +1,18 @@
 # HANDOFF
 
+## 2026-12-14 — l32: Paranoid Truth replaces The Final Battle as the boss music
+
+Danishpreet (pt220u) said the boss music sounded cartoonish. He listened to three previews and picked **B, *Paranoid Truth*** (Tsorthan Grove, CC0, https://opengameart.org/content/paranoid-truth) (pt223u).
+
+**Loop.** `game/public/assets/music/tense.ogg` is now a 114.6 s seamless loop of *Paranoid Truth*. It is cut from the 48 kHz FLAC source, from 37.80 s to 152.40 s. That is inside the track: the fade-in ends around 18 s and the fade-out starts around 157 s. Both points are in quiet tails between the low impacts (about -36 dB). The last 3.0 s (149.40–152.40 s) crossfade with an equal-power curve into 34.80–37.80 s, the audio just before the loop start. So the loop end flows into the loop start exactly as the source does. Checked on the decoded OGG (sample count exact, no encoder padding): the step at the seam is 0.0025 (median step 0.0013, max 0.028), and the 50 ms level stays between -36 and -38 dB across the seam, with no gap and no jump. The next impact follows about 0.6 s later, as in the source. Resampled to 44.1 kHz, Vorbis 160k. The file name stays `tense.ogg`, so `music_tense` and `playMusic('tense', 1.2, true)` are unchanged, as are restart on each attempt, `fadeOutMusic(2.6)` on defeat and the retry behaviour.
+
+**Level.** The loop measures -24.4 LUFS (peak -8.2 dBFS). `LEVEL.tense` goes from 0.22 to **0.88** (+12 dB). At the default music slider 0.85 that is about **-26.9 LUFS** in game (peak about -10.7 dBFS, no clipping). The old track's main section sat at about -28 LUFS and the fight-start section at about -34.
+
+**51.8 Hz clash.** The track's main low tone is 51.8 Hz, and the paper bed has a 51.8 Hz partial 6 dB under its 45.8 Hz pulse. Without a fix, in the quiet tails of the music the bed's 48–56 Hz band comes within 10 dB of the music about 12% of the time. Fix in `ambience.ts`: while the arena bed plays, it goes through a peaking EQ at 51.8 Hz, Q 8, depth -6 dB × `tenseLevel()`. `tenseLevel()` (new in `music.ts`) is 1 while the boss cue plays and falls to 0 over the 2.6 s defeat fade. The dip follows it with a 0.25 s smoothing. With the notch, the bed's 51.8 Hz drops about 6 dB, its 40–50 Hz only about 1.4 dB, and the bed overall about 0.6 dB. The bed comes within 10 dB of the music about 8% of the time. The bed file is unchanged, and after the fight the bed is back to normal. `__pi.state().bedNotchDb` shows the current dip.
+
+**Credits.** CREDITS.md has an l32 section. The skrjablin row is marked "not used since l32" because the track is no longer used anywhere. The title screen credits now say "Tsorthan Grove" instead of "skrjablin".
+
+
 ## 2026-12-09 — l31: Cabinet Walls in the Draft arena
 
 Danishpreet picked concept C (Cabinet Walls) from the l30 previews. Built into the real fight.

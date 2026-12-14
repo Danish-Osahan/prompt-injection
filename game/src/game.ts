@@ -9,7 +9,7 @@ import { WordUI, BAR_Y } from './words';
 import { ROOMS, type Rect, type RoomDef } from './rooms';
 import { DraftFight, DRAFT } from './boss';
 import { sfx, bindSfxScene, setSfxVolume, getMasterVolume, getAudioContext, meterRms } from './sfx';
-import { installAudioUnlock, setAmbience, setAmbienceDuck, updateAmbience, getAmbienceId, getAmbienceDucked, getAmbienceErrors, unlockAudio } from './ambience';
+import { installAudioUnlock, setAmbience, setAmbienceDuck, updateAmbience, getAmbienceId, getAmbienceDucked, getAmbienceErrors, unlockAudio, arenaNotchDb } from './ambience';
 import { voiceBlip, freezeBedActive } from './voice';
 import { bindMusicScene, playMusic, fadeOutMusic, musicState, setMusicVolume } from './music';
 import { ROOMART, type AmbLayer } from './roomart';
@@ -1047,7 +1047,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.introPending) this.cameras.main.fadeIn(220, 4, 8, 12);
     else { try { this.cameras.main.setAlpha(1); } catch { /* */ } this.cameras.main.fadeOut(0, 4, 8, 12); }
     if (!this.introPending && !this.intro?.playing && !this.swapMode) showRoomCard(this, id);
-    // l30: The Final Battle is back for the live Draft fight (restarts with every attempt; the cutscene is its quiet intro); the paper bed stays under it
+    // l30/l32: boss music for the live Draft fight (l32: Paranoid Truth loop, was The Final Battle); restarts with every attempt; the paper bed stays under it
     if (id === 'arena' && !this.save.defeated.includes('draft')) playMusic('tense', 1.2, true); else playMusic('none', 1.2);
     setAmbience(id, 1.25);
   }
@@ -3275,7 +3275,7 @@ export class GameScene extends Phaser.Scene {
       amb: this.amb.map(a => ({ name: a.def.name, w: a.def.w, h: a.def.h, state: a.def.state, visible: a.spr.visible, frame: Number(a.spr.frame.name), frames: a.def.frames, dir: a.dir })),
       glassRain: this.glassRain ? { on: true, drops: this.glassRain.drops.length, paused: this.glassRain.paused, flash: this.glassRain.flash } : null,
 
-      music: musicState(), walls: this.arenaWalls?.state() ?? null,
+      music: musicState(), bedNotchDb: arenaNotchDb(), walls: this.arenaWalls?.state() ?? null,
       looks: this.plates.filter(p => p.def.kind === 'look' || p.def.toy).map(p => p.def.id), lineIds: this.plates.filter(p => p.def.kind === 'line').map(p => ({ id: p.def.id, visible: p.visible })), linesHud: this.hud?.linesHud?.visible ? this.hud.linesHud.text : '',
       ghostTex: this.words.ghost?.texture.key ?? null, idleT: this.idleT, copyWarm: this.copyWarm, copySeen: this.copySeen, idleSaid: this.idleSaid, fernCount: this.worldFernCount(), dialogueBox: this.dialogue?.boxBounds?.() ?? null, refl: this.refl ? (() => {
         const b = this.hubCopyBounds, g = HUB_GLASS, slop = 1.5;

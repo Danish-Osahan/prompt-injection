@@ -136,7 +136,7 @@ export class TitleScene extends Phaser.Scene {
     const h = this.add.text(640, 140, 'CREDITS', { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: C.inkBright, letterSpacing: 4 } as Phaser.Types.GameObjects.Text.TextStyle).setOrigin(0.5).setDepth(10);
     const body = [
       'Kenney  —  furniture, Mini Characters, Interface Sounds  (CC0)',
-      'yd, skrjablin, rubberduck, sinny  —  music and SFX  (CC0, OpenGameArt)',
+      'yd, Tsorthan Grove, rubberduck, sinny  —  music and SFX  (CC0, OpenGameArt)',
       'Quaternius  —  character bases  (CC0)',
       'IBM Plex Mono, JetBrains Mono  (SIL OFL)',
       'Office plates, lift and desk lamp  —  original Blender / paint',

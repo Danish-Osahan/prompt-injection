@@ -788,7 +788,10 @@ async function desktop(browser) {
   // ARENA: take WEAK from the ID card in the open drawer (l31 Cabinet Walls), throw it at the Draft
   s = await waitFor(page, s => s.boss && s.boss.state !== 'intro' && s.state === 'play', 5000);
   ok('arena: Draft fight starts (36 HP, guarded)', s.boss?.hp === 36 && s.boss.guarded, JSON.stringify(s.boss));
-  ok('arena (l30): the boss-fight music plays (The Final Battle, on the music slider)', s.music?.cue === 'tense' && s.music.playing && s.music.vol > 0, JSON.stringify(s.music));
+  ok('arena (l30/l32): the boss-fight music plays (Paranoid Truth, on the music slider)', s.music?.cue === 'tense' && s.music.playing && s.music.vol > 0, JSON.stringify(s.music));
+  await sleep(1500); s = await st(page);
+  ok('arena (l32): boss music level 0.88 x slider (about -27 LUFS)', Math.abs(s.music.vol - 0.88 * 0.85) < 0.01, JSON.stringify(s.music));
+  ok('arena (l32): paper bed dipped 6 dB at 51.8 Hz while the boss music plays', s.bedNotchDb < -5, `notch ${s.bedNotchDb}`);
   const near = async () => { const b = (await st(page)).boss; await pi(page, 'teleport', b.x, b.y + 60); await input.move(0, -1); await sleep(30); await input.stop(); };
   await pi(page, 'bossFreeze', true); await pi(page, 'invuln', 60); await near(); await page.keyboard.press('j'); await sleep(150); s = await st(page);
   ok('arena: STRONG guard blocks most damage (x0.25)', Math.abs(s.boss.hp - 35.75) < 0.01, `hp ${s.boss.hp}`);
@@ -851,10 +854,12 @@ async function desktop(browser) {
   await pi(page, 'kill'); s = await waitFor(page, s => !s.dying && s.lastRespawnMs > 0 && s.boss && s.boss.hp === 36, 3000);
   ok('arena (l31): retry puts the cabinet banks back at phase 1 at once', s.walls && s.walls.phase === 0 && s.walls.inner.l === 164 && s.walls.inner.r === 1116 && !s.walls.sliding, JSON.stringify(s.walls));
   ok('arena: death restarts the fight at the arena door', s.boss.hp === 36 && !s.boss.split && Math.abs(s.player.y - 660) < 5 && s.boss.guarded, `hp ${s.boss.hp} y ${Math.round(s.player.y)}`);
+  s = await st(page); ok('arena (l32): retry keeps the boss music playing', s.music?.cue === 'tense' && s.music.playing, JSON.stringify(s.music));
   s = await waitFor(page, s => s.boss.state !== 'intro', 3000);
   await pi(page, 'bossFreeze', true); await pi(page, 'invuln', 60); await pi(page, 'bossHp', 0.2); await near(); await page.keyboard.press('j'); await sleep(400); s = await st(page);
   ok('arena: win drops the claim shard', s.boss.won && s.save.defeated.includes('shard1') && s.save.defeated.includes('draft'));
   await sleep(3200); s = await st(page); ok('arena (l30): the fight music fades out once the Draft falls', s.music?.cue === 'none' && !s.music.playing, JSON.stringify(s.music));
+  await sleep(800); s = await st(page); ok('arena (l32): paper bed 51.8 Hz dip lifts after the music is gone', Math.abs(s.bedNotchDb) < 0.5, `notch ${s.bedNotchDb}`);
   await sleep(500); await shot(page, 'desktop-17-draft-defeated');
   await pi(page, 'teleport', 640, 175); await input.move(0, -1); s = await waitFor(page, s => s.room === 'message', 4000); await input.stop();
   ok('arena: north door -> Message Room', s.room === 'message');
