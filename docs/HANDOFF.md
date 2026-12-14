@@ -12,6 +12,8 @@ Danishpreet (pt220u) said the boss music sounded cartoonish. He listened to thre
 
 **Credits.** CREDITS.md has an l32 section. The skrjablin row is marked "not used since l32" because the track is no longer used anywhere. The title screen credits now say "Tsorthan Grove" instead of "skrjablin".
 
+**Tests.** Typecheck and build are clean. Four new checks cover the level, the bed dip during the fight, the music after a retry, and the dip lifting after defeat. The full playtest is **443/443**. Two earlier runs failed "Noor cannot walk into the left cabinet bank" (x 464). The cause was the test, not the game: the walk started at y 560, and when the random reopened left drawer landed on row 4, its collider (reaching x 464) correctly stopped Noor first. The check now walks at y 512, between drawer rows 3 and 4, and waits until she stops (up to 4 s).
+
 
 ## 2026-12-09 — l31: Cabinet Walls in the Draft arena
 

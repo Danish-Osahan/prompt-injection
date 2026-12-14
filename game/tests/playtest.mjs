@@ -849,7 +849,12 @@ async function desktop(browser) {
   ok('move: FERN ROOT is once per fight', s.rootN === 1);
   await pi(page, 'bossHp', 10); s = await waitFor(page, s => s.walls && s.walls.phase === 2 && !s.walls.sliding, 3500);
   ok('arena (l31): phase 3 slides the banks to the corridor (floor 394..886)', s.walls.inner.l === 394 && s.walls.inner.r === 886 && s.walls.slideN === 2, JSON.stringify(s.walls));
-  await pi(page, 'teleport', 640, 560); await input.move(-1, 0); await sleep(1400); await input.stop(); s = await st(page);
+  // l32: the walk starts at y 512, in the gap between drawer rows 3 and 4. After the reguard, WEAK is back on the card and a
+  // left drawer reopens at a random row; at y 560 an open row-4 drawer (its collider reaches x 464) stopped Noor before the bank.
+  await pi(page, 'teleport', 640, 512); await input.move(-1, 0);
+  { let prev = null, still = 0; const t0 = Date.now();   // walk until she has stopped against the bank (or 4 s)
+    while (Date.now() - t0 < 4000) { await sleep(100); s = await st(page); still = prev !== null && Math.abs(s.player.x - prev) < 0.2 ? still + 1 : 0; prev = s.player.x; if (still >= 3 && Date.now() - t0 > 1200) break; } }
+  await input.stop(); s = await st(page);
   ok('arena (l31): Noor cannot walk into the left cabinet bank', s.player.x >= s.walls.walkX.l - 1 && s.player.x < s.walls.walkX.l + 20, `x ${s.player.x.toFixed(1)} walk ${JSON.stringify(s.walls.walkX)}`);
   await pi(page, 'kill'); s = await waitFor(page, s => !s.dying && s.lastRespawnMs > 0 && s.boss && s.boss.hp === 36, 3000);
   ok('arena (l31): retry puts the cabinet banks back at phase 1 at once', s.walls && s.walls.phase === 0 && s.walls.inner.l === 164 && s.walls.inner.r === 1116 && !s.walls.sliding, JSON.stringify(s.walls));
