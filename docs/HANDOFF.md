@@ -1,5 +1,37 @@
 # HANDOFF
 
+## 2026-12-15 — l33: Noor's badge, and every enemy is a record on an ID card
+
+Danishpreet picked **option A** from the l33 preview (pt225u). The story: Noor's badge was never revoked, because the AI runs as her, so it still has write access. Every enemy is a record printed on an ID card, and Noor can revoke a record. The preview diff was ported cleanly (no preview-only flags left).
+
+**Revoke (hold J).** The old beam is now Revoke: a thin, short, square-cornered circuit trace that runs out of the enemy's own card and into its body (`src/enemyCards.ts` `revokeFx`). No jagged lightning, no circle or ring objects (a test counts Arc shapes before and during the trace). Damage is unchanged (`1 + charge + 0.5 * (hits - 1)`, released 70 ms into the throw). A lethal Revoke delays the paper drift 320 ms so the trace is seen. On a miss with nothing in range, a short idle trace (`revokeIdle`).
+
+**QUICK guards.** Revoke is dodged exactly like a combo hit: the card's trace fizzles and the guard slides out of it. Nothing lands, so the difficulty is the same as before. Revoke damages the STILL guard like the old beam did.
+
+**Cards on everything.** `src/enemyCards.ts` (`attachCard`, `cardOf`, `cardMark`, `cardDown`) parents a small canvas-textured `StaffCard` to each enemy rig: corridor guard, the Draft (on its front page), scribble, note, redline, stapler (records `e_scribble`, `e_note`, `e_draft`, `e_redline`, `e_stapler` in `staffCard.ts`). The prints are the card face; no floating or overlay text. The greybox (`combat/greybox.ts`) attaches cards in `spawnGB` and uses Revoke too.
+
+**Card marks (item 3).**
+- Combo hits scratch the print off the card (2 + 2 + 3 strokes, 12 at most, the third hit is the heavy one).
+- Fern's root is a yellow sticky note slapped over the card; it comes off when the root runs out.
+- Backspace (J during a dash) wipes the print with an eraser band; paste lays the edge of a second sheet over the card. Both are short pulses.
+- The **dash** itself has no story tie: too costly for this pass. Left open.
+- The guard's old hit-flash rectangle is turned down (alpha 0.55 to 0.16, 120 ms) because it read as a box.
+
+**Hub beat.**
+- The badge (`h_badge` card, "NOOR IS ACTIVE") hangs on the coat stand at the east end of the upper walkway (hook 1164,123; ground 1164,214) so it reads clean at 1x with nothing over it.
+- Hold E (0.4 s) takes it. Fern then says "Your card still works. Nobody else's does." in the normal speaker box (name and portrait); E advances it.
+- The north door is a shutter with a wall reader (`src/badge.ts`; reader at 551,71, door 587,49 106x102). Hold E at the reader (0.5 s): red light, beep, green light, beep, the shutter rises. Without the badge the reader gives a deny beep.
+- All of it is above the depth-200 north-wall occluder (shutter 200.2, reader 200.6). Fern's hologram behaviour is unchanged and the desk plant is not forced visible.
+
+**Sounds (CC0, Kenney Interface Sounds, see CREDITS.md l33).** `sfx_reader_beep`, `sfx_reader_deny`, `sfx_card_crackle`, `sfx_card_scratch` (.ogg in `public/assets/sfx`). One-shot peaks -3 to -8 dBFS, matched to the existing sfx mix. No generated assets.
+
+**Tests.** `tsc` clean, build clean, full playtest **474/474 (443 before, 31 new checks)**. New checks: `tests/l33_cards.mjs` (cards on every type, no text on rigs, Revoke, QUICK dodge, scratches, backspace, root sticky, no Arc shapes, greybox Revoke) and the hub badge, reader door and Fern line checks in `playtest.mjs` (replacing the old exit test, since the door now needs the badge). The archive "Dez lowers the bridge" wait went from 13 s to 25 s: it timed out once in a full run under load and passed 2/2 alone.
+
+**Stills and clip** (box only): `/workspace/l33-badge/build/final/` (hub badge at 1x, Fern line, reader door sequence, combo scratches, Revoke trace, Draft card, after Revoke, `revoke_clip.mp4` 6.2 s).
+
+**Weak spots.** Scratches are subtle on the light cards at 1x. The scribble, note and stapler cards are tiny at game scale. The dash has no tie. A pale panel is still visible behind the guard while it fades after a lethal Revoke. The beep and crackle are processed Kenney clips that Danishpreet has not heard yet. The Revoke look is only checked by counts and by eye, not pixel tests.
+
+
 ## 2026-12-14 — l32: Paranoid Truth replaces The Final Battle as the boss music
 
 Danishpreet (pt220u) said the boss music sounded cartoonish. He listened to three previews and picked **B, *Paranoid Truth*** (Tsorthan Grove, CC0, https://opengameart.org/content/paranoid-truth) (pt223u).

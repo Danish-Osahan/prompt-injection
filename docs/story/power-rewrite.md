@@ -33,6 +33,9 @@ Because she is made of the same ink — an echo of the real Noor’s prompts —
 
 She only holds what the room has already been said to have. She cannot invent “laser” or “god.” She can only move descriptions that already stick.
 
+### Revoke and the badge (l33)
+Noor's badge was never revoked. The AI runs as her, so the badge keeps write access, and every enemy is a record printed on an ID card. Hold-J **Revoke** writes to that record: a thin circuit runs from the enemy's own card into its body. In the hub she takes her badge off the coat stand (hold E) and Fern says "Your card still works. Nobody else's does." The badge opens the reader on the north door (hold E: red, beep, green, door). QUICK guards are not in the record yet, so Revoke slides off them like any other hit.
+
 ### What can be taken (Phase 1 palette)
 Physical, readable states — the ones players already meet as plates:
 

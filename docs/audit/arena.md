@@ -1,5 +1,11 @@
 # Room 5 audit — The Draft arena
 
+## 2026-12-15 — l33: the Draft wears an ID card
+
+- The Draft has a small `DRAFT` ID card on its front page (record `e_draft`). Revoke runs out of that card; combo hits scratch it. Damage is unchanged (the Draft's guard still modifies it).
+
+Still weak: the card is small against the folder at game scale.
+
 ## 2026-12-14 — l32: boss music is Paranoid Truth
 
 - **Music.** *Paranoid Truth* (Tsorthan Grove, CC0) replaces *The Final Battle*, which Danishpreet found cartoonish. It is a 114.6 s seamless loop (`music/tense.ogg`): source 37.80–152.40 s, with a 3.0 s equal-power crossfade at the seam in the quiet tails. No click, gap or level jump at the seam.

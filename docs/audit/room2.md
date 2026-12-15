@@ -1,5 +1,13 @@
 # Room 2 audit — The Mirror Office (hub)
 
+## 2026-12-15 — l33: badge on the coat stand, reader on the north door
+
+- **Badge.** The `NOOR IS ACTIVE` ID card hangs on the coat stand at the east end of the upper walkway (hook 1164,123). Hold E (0.4 s) takes it, then Fern says "Your card still works. Nobody else's does." in the speaker box; E advances.
+- **Door.** The north exit is a shutter with a wall reader (551,71). Hold E at the reader (0.5 s): red light, beep, green light, beep, shutter up. Without the badge: red and a deny beep. Both are above the depth-200 north-wall occluder.
+- Fern's hologram and the desk plant are untouched.
+
+Still weak: the reader is a small prop and the badge text is small at 1x (readable, but not at a glance). The beep and crackle sounds have not been heard by Danishpreet yet.
+
 ## 2026-11-27 — E takes, R reads; Caret-first order; card lighting
 
 - **Keys (all rooms).** E only takes (hold) and advances dialogue. R reads: floor notes (`R READ` chip), letters, wall notes, lookables, close-ups; R closes their cards. Fern's root moved to G. No E-to-read prompt is left.

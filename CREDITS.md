@@ -329,3 +329,16 @@ Danishpreet found *The Final Battle* cartoonish and picked option B from the l32
 The shipped loop is 114.6 s, cut from 37.80 s to 152.40 s of the source (inside the track, past the ~18 s fade-in and before the fade-out from ~157 s). Both points sit in quiet tails between the low impacts. The last 3.0 s crossfade (equal-power) into 34.80–37.80 s, the audio just before the loop start. No other processing except resampling. The file keeps the name `tense.ogg`, so the `music_tense` key and the `playMusic('tense', ...)` path are unchanged.
 
 *The Final Battle* (skrjablin, CC0) is no longer used anywhere in the game. Its file was replaced, and it is kept in the table above only as history.
+
+## l33 — Noor's badge: card reader and card sounds, 2026-12-15
+
+No new third-party files. Four one-shots are cut and mixed from Kenney's *Interface Sounds* (CC0 1.0, already credited above; source files on the art box in `_downloads/interface-sounds/Audio/`):
+
+| Asset | Author | License | Source | Shipped as |
+|---|---|---|---|---|
+| `select_004` (first 0.17 s, 20 ms fade-out) | Kenney | CC0 1.0 | https://kenney.nl/assets/interface-sounds | `game/public/assets/sfx/sfx_reader_beep.ogg` (the reader's access beep; game level 0.4, peak about -8 dBFS) |
+| `error_004` (as is, peak-normalised) | Kenney | CC0 1.0 | https://kenney.nl/assets/interface-sounds | `game/public/assets/sfx/sfx_reader_deny.ogg` (the reader refusing without the badge; level 0.4) |
+| `glitch_001`, `glitch_004`, `glitch_002`, `glitch_003` (staggered 0 / 38 / 92 / 140 ms) plus a quiet `scratch_001`, high-passed at 300 Hz | Kenney | CC0 1.0 | https://kenney.nl/assets/interface-sounds | `game/public/assets/sfx/sfx_card_crackle.ogg` (0.16 s; the card faulting under Revoke; level 0.6, peak about -6 dBFS) |
+| `scratch_002` (0.14 s, fade-out) | Kenney | CC0 1.0 | https://kenney.nl/assets/interface-sounds | `game/public/assets/sfx/sfx_card_scratch.ogg` (a combo hit scratching a card, and the badge swipe; level 0.3) |
+
+The files were mixed with ffmpeg (mono, 44.1 kHz, peak-normalised to -1 dBFS, Vorbis q4); the in-game levels are the one-shot levels in `src/sfx.ts`, chosen so the peaks sit with the other one-shots (-3 to -8 dBFS). The reader plate, the door shutter, the badge and the card marks are drawn in code (canvas), with no asset files. No AI-generated images, video or audio.

@@ -1,5 +1,9 @@
 # Room 4 audit — The Flooded Archive
 
+## 2026-12-15 — l33: no change to the room
+
+- The archive has no enemies, so no cards. The "Dez lowers the bridge" test wait went from 13 s to 25 s, because it timed out once in a full run under load (it passed 2/2 alone).
+
 ## 2026-12-02 — GB-9: awake Dez beside his desk; faster, more readable filing
 
 - Awake Dez was drawn at the desk's right end, which put him on the lowered bridge's left approach. Now the awake render puts him at the desk's LEFT end (same model, same lighting, wider 400x320 sheet). The bridge approach and deck are empty; his card is unchanged on the desk lip.

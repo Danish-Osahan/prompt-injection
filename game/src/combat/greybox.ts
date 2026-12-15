@@ -7,7 +7,8 @@ import { O11_PROPS, O11_DUMMY } from '../office11art';
 import { DEFAULT_TUNE, type CombatTune } from './tune';
 import { sfx } from '../sfx';
 import { logSwap } from '../save';
-import { launchAnimatedBolt, playThrowAttack } from '../impact/qualityShot';
+import { playThrowAttack } from '../impact/qualityShot';
+import { attachCard, revokeFx, revokeIdle } from '../enemyCards';
 
 const C = tokens.color;
 const hex = (s: string) => parseInt(s.slice(1), 16);
@@ -193,6 +194,7 @@ export class CombatGreybox {
       gb: kind, form: 'default', shielded: kind === 'stapler', morphT: 0,
     };
     this.drawEnemy(e, kind);
+    attachCard(s, e);   // l33: a small ID card on every record
     s.enemies.push(e); this.spawned.push(e); s.objs.push(g);
     return e;
   }
@@ -694,29 +696,28 @@ export class CombatGreybox {
     if (tgt) { const dx = tgt.x - s.x, dy = tgt.y - s.y, l = Math.hypot(dx, dy) || 1; v = { x: dx / l, y: dy / l }; s.dir = DIRS[(Math.round(Math.atan2(v.y, v.x) / (Math.PI / 4)) + 8) % 8]; }
     const L = Math.min(R, tgt ? Math.hypot(tgt.x - s.x, tgt.y - s.y) + 20 : R);
     const x0 = s.x, y0 = s.y - 52;
-    const tip = s.caretBoltDest({ x: x0 + v.x * L, y: y0 + v.y * L });
-    s.swingT = 0.45; s.beamN++; sfx('paste');
-    playThrowAttack(s, () => {
-      launchAnimatedBolt(s, { x: x0, y: y0 }, tip, undefined, 240);
-    }, true);
-    this.lightDip = 0.55; this.spawnFlutter(x0, y0, v, L); this.spawnScorch(x0, y0, v, L);
+    s.swingT = 0.45; s.beamN++;
+    this.lightDip = 0.55; this.spawnFlutter(x0, y0, v, L);   // l33: hold-J is Revoke (a circuit out of each hit enemy's own card), not a bolt
     const hit = s.enemies.filter(e => {
       if (e.dead) return false;
       const t = Phaser.Math.Clamp(((e.x - s.x) * v.x + (e.y - s.y) * v.y) / L, 0, 1);
       return Math.hypot(e.x - (s.x + v.x * L * t), e.y - (s.y + v.y * L * t)) < 36;
     });
     s.beamHits += hit.length;
+    const landed: Enemy[] = [];
     for (const e of hit) {
       const ge = e as GBEnemy;
       if (ge.gb === 'stapler' && ge.shielded && ge.form === 'default') {
         const side = (ge.faceX ?? 1) * (s.x - ge.x) + (ge.faceY ?? 0) * (s.y - ge.y);
         if (side > 0) { this.stats.blocks++; s.clar?.say('Shield blocked the beam', 1000); continue; }
       }
-      const preDead = e.dead;
-      s.hurtEnemy(e, this.tune.beamDmg, v.x * 360, v.y * 360, true);
+      const preDead = e.dead, hp0 = e.hp;
+      s.hurtEnemy(e, this.tune.beamDmg, v.x * 360, v.y * 360, true, 'beam');
+      if (e.hp < hp0 || e.dead) landed.push(e);
       if (!preDead && e.dead) this.onKill(e, 'beam');
       if (e.practice && s.clar) { s.markTut('o11beam'); s.clar.beamHits++; }
     }
+    playThrowAttack(s, () => { for (const e of landed) revokeFx(s, e); if (!hit.length) revokeIdle(s, { x: x0, y: y0 }, v); }, true);
     if (hit.length) { s.hitStopT = 0.07; s.noor.anims.pause(); s.cameras.main.shake(160, 0.01); }
     s.slide(-v.x * 5, -v.y * 5);
     return true;

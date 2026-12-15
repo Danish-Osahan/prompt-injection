@@ -8,6 +8,7 @@ import { office11 } from './office11.mjs';
 import { combatGreybox } from './combat_greybox.mjs';
 import { corridorSoftlock } from './corridor_softlock.mjs';
 import { archiveSoftlock } from './archive_softlock.mjs';
+import { l33Cards } from './l33_cards.mjs';
 const PORT = 4175;
 const URL_ = process.env.GAME_URL ?? `http://localhost:${PORT}/?test=1&new=1`;
 const SHOTS = new URL('../screenshots/', import.meta.url).pathname;
@@ -674,6 +675,37 @@ async function desktop(browser) {
   await pi(page, 'teleport', 640, 440); await sleep(300);
   await input.move(0, -1); await sleep(1100); await input.stop(); s = await st(page);
   ok('hub: walking the FLOOR span crosses the rift', !s.dying && s.player.y < 250, `y ${Math.round(s.player.y)} dying ${s.dying}`);
+  // l33: the north door is a shutter with a card reader; Noor's badge hangs on the coat stand and opens it
+  await input.stop(); await pi(page, 'clearDialogue'); await sleep(200); s = await st(page);
+  ok('hub: Noor\u2019s badge hangs on the coat stand (NOOR IS ACTIVE) and the shutter is shut', !!s.badge && !s.badge.taken && s.badge.badgeShown && !s.badge.open && s.badge.shutter && s.badge.card === 'NOOR IS ACTIVE', JSON.stringify(s.badge));
+  await pi(page, 'teleport', 640, 190); await sleep(200); await input.move(0, -1); await sleep(900); await input.stop(); s = await st(page);
+  ok('hub: walking into the shut door does not leave the room', s.room === 'hub' && !s.badge.open, s.room);
+  await pi(page, 'teleport', 551, 206); await sleep(300); s = await st(page);
+  ok('hub: the reader shows an E prompt', s.badge.chip === 'open', JSON.stringify(s.badge));
+  await page.keyboard.down('e'); await sleep(800); await page.keyboard.up('e'); s = await st(page);
+  ok('hub: the reader refuses without the badge (red light, door stays shut)', s.badge.reader === 'deny' && !s.badge.open && s.badge.shutter, JSON.stringify(s.badge));
+  await sleep(900);
+  await pi(page, 'teleport', 1085, 236); await sleep(300); s = await st(page);
+  ok('hub: a take prompt shows at the badge', s.badge.chip === 'take', JSON.stringify(s.badge));
+  await shot(page, 'desktop-04b-hub-badge');
+  await page.keyboard.down('e'); await sleep(250); s = await st(page);
+  ok('hub: taking the badge is a hold, not a tap', !s.badge.taken && s.badge.holdT > 0.1, JSON.stringify(s.badge));
+  await sleep(500); await page.keyboard.up('e');
+  s = await waitFor(page, s => s.badge && s.badge.taken && s.talking && s.dialogueBoxes >= 1, 3000);
+  ok('hub: holding E takes the badge off the stand', s.badge.taken && !s.badge.badgeShown, JSON.stringify(s.badge));
+  ok('hub: Fern says "Your card still works. Nobody else\u2019s does." in the normal speaker box', s.dialogueProg && s.dialogueProg.who === 'fern' && /Your card still works\. Nobody else.s does\./.test(s.dialogueProg.full) && s.dialogueBoxes >= 1, JSON.stringify(s.dialogueProg));
+  for (let i = 0; i < 8; i++) { s = await st(page); if (!s.talking) break; await page.keyboard.press('e'); await sleep(500); }
+  ok('hub: E advances Fern\u2019s box and the line ends', !s.talking, JSON.stringify(s.dialogueProg));
+  await pi(page, 'teleport', 551, 206); await sleep(300);
+  await page.keyboard.down('e'); await sleep(700); s = await st(page);
+  await page.keyboard.up('e');
+  ok('hub: holding E at the reader with the badge starts the swipe (light still red until the beep)', s.badge.reader === 'swipe' || s.badge.reader === 'ok', JSON.stringify(s.badge));
+  s = await waitFor(page, s => s.badge && s.badge.open && s.badge.reader === 'ok', 4000);
+  ok('hub: reader light goes green and the door opens', s.badge.open && s.badge.reader === 'ok', JSON.stringify(s.badge));
+  await sleep(900); s = await st(page);
+  ok('hub: the shutter has rolled away', !s.badge.shutter, JSON.stringify(s.badge));
+  await shot(page, 'desktop-04c-hub-door-open');
+  await pi(page, 'teleport', 640, 200); await sleep(200);
   await input.move(0, -1); s = await waitFor(page, s => s.room === 'corridor', 4000); await input.stop();
   ok('hub: north exit leads to the Dark Corridor', s.room === 'corridor');
   s = await st(page);
@@ -775,7 +807,7 @@ async function desktop(browser) {
   s = await waitFor(page, s => s.archive.traded, 2500);
   ok('archive: F writes ASLEEP over AWAKE; AWAKE goes back to Dez in the same step', s.plates.a_keeper.words === 'KEEPER IS ASLEEP' && s.plates.a_dez.words === 'DEZ IS AWAKE' && s.archive.carried === null, `${s.plates.a_keeper.words} / ${s.plates.a_dez.words}`);
   { const d = await waitFor(page, s => /Monday came/.test((s.dialogueProg && s.dialogueProg.full) || ''), 8000); ok('archive: Dez wakes and speaks, named, in a box', /Monday came\. Nobody read it\./.test((d.dialogueProg && d.dialogueProg.full) || '') && d.dialogueBoxes >= 1, (d.dialogueProg && d.dialogueProg.full) || '-'); }
-  s = await waitFor(page, s => s.bridgeDown, 13000);
+  s = await waitFor(page, s => s.bridgeDown, 25000);
   ok('archive: Dez lowers the bridge', s.flags.bridge && s.bridgeDown && s.archive.dez === 'a13_dez_awake' && s.archive.keeper === 'a13_keeper_asleep', `bridge ${s.bridgeDown} dez ${s.archive.dez} keeper ${s.archive.keeper}`);
   await sleep(1200); await page.evaluate(() => { const s = window.__game.scene.getScene('game'); try { s.dialogue?.clear(); } catch {} s.busy = false; });
   await still1(page, 'archive-bridge-down');
@@ -968,7 +1000,7 @@ async function mobile(browser) {
 const server = await serve();
 const browser = await launch();
 const T11 = { ok, st, pi, waitFor, shot, URL_ };
-try { if (process.env.ONLY_ARCHIVE) { await archiveSoftlock(browser, T11); } else if (process.env.ONLY_SOFTLOCK) { await corridorSoftlock(browser, T11); await archiveSoftlock(browser, T11); } else if (process.env.ONLY_COMBAT) { await combatGreybox(browser, T11); } else if (process.env.ONLY_DESKTOP) { await desktop(browser); } else if (process.env.ONLY_V11) { await office11(browser, { ...T11, URL_: URL_ + '&swap=1' }); } else if (process.env.ONLY_V9) { await office9(browser); } else { if (!process.env.ONLY_LINGER) await desktop(browser); await linger(browser); if (process.env.ONLY_LINGER) { await browser.close(); process.exit(0); } await office11(browser, { ...T11, URL_: URL_ + '&swap=1' }); await combatGreybox(browser, T11); await corridorSoftlock(browser, T11); await archiveSoftlock(browser, T11); if (process.env.V9) await office9(browser); await mobile(browser); } }
+try { if (process.env.ONLY_ARCHIVE) { await archiveSoftlock(browser, T11); } else if (process.env.ONLY_SOFTLOCK) { await corridorSoftlock(browser, T11); await archiveSoftlock(browser, T11); } else if (process.env.ONLY_L33) { await l33Cards(browser, T11); } else if (process.env.ONLY_COMBAT) { await combatGreybox(browser, T11); } else if (process.env.ONLY_DESKTOP) { await desktop(browser); } else if (process.env.ONLY_V11) { await office11(browser, { ...T11, URL_: URL_ + '&swap=1' }); } else if (process.env.ONLY_V9) { await office9(browser); } else { if (!process.env.ONLY_LINGER) await desktop(browser); await linger(browser); if (process.env.ONLY_LINGER) { await browser.close(); process.exit(0); } await office11(browser, { ...T11, URL_: URL_ + '&swap=1' }); await combatGreybox(browser, T11); await corridorSoftlock(browser, T11); await archiveSoftlock(browser, T11); await l33Cards(browser, T11); if (process.env.V9) await office9(browser); await mobile(browser); } }
 catch (e) { ok('playtest ran without exceptions', false, (e && e.message) + ' ' + (e && e.stack)); }
 finally { await browser.close(); server?.kill(); }
 const fails = results.filter(r => !r.pass);

@@ -33,8 +33,10 @@ type SynthKind = 'key' | 'hit' | 'block' | 'dash' | 'swap' | 'hurt' | 'ring' | '
 type ImpactKind = 'impact_whoosh' | 'impact_clank' | 'impact_snap' | 'impact_bounce' | 'impact_padlock' | 'impact_hum' | 'impact_heavy' | 'impact_big';
 type ActKind = 'steal' | 'throw' | 'door_open' | 'door_close' | 'lift' | 'ui';
 /** GB-11 Draft arena one-shots (CC0 paper/metal recordings, see CREDITS.md) */
+/** l33 badge/card sounds: Kenney CC0 Interface Sounds, cut and mixed (CREDITS.md) */
+type CardKind = 'reader_beep' | 'reader_deny' | 'card_crackle' | 'card_scratch';
 type DraftKind = 'draft_tell' | 'draft_tear' | 'draft_crumple' | 'draft_thup' | 'draft_snap' | 'draft_defeat' | 'drawer' | 'wall_slide';
-export type SfxKind = SynthKind | ImpactKind | ActKind | DraftKind;
+export type SfxKind = SynthKind | ImpactKind | ActKind | DraftKind | CardKind;
 
 const SAMPLE: Partial<Record<string, string>> = {
   impact_whoosh: 'sfx_whoosh',
@@ -55,6 +57,7 @@ const SAMPLE: Partial<Record<string, string>> = {
   ui: 'sfx_click',
   draft_tell: 'sfx_draft_tell', draft_tear: 'sfx_draft_tear', draft_crumple: 'sfx_draft_crumple',
   draft_thup: 'sfx_draft_thup', draft_snap: 'sfx_draft_snap', draft_defeat: 'sfx_draft_defeat',
+  reader_beep: 'sfx_reader_beep', reader_deny: 'sfx_reader_deny', card_crackle: 'sfx_card_crackle', card_scratch: 'sfx_card_scratch',
   drawer: 'sfx_drawer', wall_slide: 'sfx_wall_slide',   // l31: cut from sinny's CC0 *old elevator door* (CREDITS.md)
 };
 
@@ -82,6 +85,7 @@ const SAMPLE_VOL: Partial<Record<SfxKind, number>> = {
   steal: 0.65,
   draft_tell: 0.55, draft_tear: 0.55, draft_crumple: 0.55, draft_thup: 0.55, draft_snap: 0.55, draft_defeat: 0.55,
   drawer: 0.7, wall_slide: 1.0,
+  reader_beep: 0.4, reader_deny: 0.4, card_crackle: 0.6, card_scratch: 0.3,   // l33: peaks about -8 / -8 / -6 / -11 dBFS, with the other one-shots
 };
 
 export function sfx(kind: SfxKind, volMul = 1) {
@@ -90,7 +94,7 @@ export function sfx(kind: SfxKind, volMul = 1) {
     const v = (SAMPLE_VOL[kind] ?? 0.55) * master * volMul;
     try { sceneRef.sound.play(sample, { volume: v }); return; } catch { /* fall through */ }
   }
-  if (kind === 'crackle') { playCrackle(volMul); return; }
+  if (kind === 'crackle' || kind === 'card_crackle') { playCrackle(volMul); return; }
   if (kind === 'paper' || kind === 'draft_tear' || kind === 'draft_crumple') { playPaper(volMul); return; }
   const a = ac(); if (!a) return;
   const t = a.currentTime, o = a.createOscillator(), g = a.createGain();

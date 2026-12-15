@@ -90,3 +90,5 @@ DOOR IS LOCKED AND LOUD
 - Bounce reasons come from the slot kind (name/joint/state-but-wrong-word), so new rooms get readable failures for free.
 - Selection stays one word at a time (←/→). Longer lines don't need any new input.
 - The cost (no dash while out) and the recall rule (F empty / Q / Esc) carry over unchanged. In later rooms, recalling to dodge and then re-sending becomes part of the fight rhythm.
+
+**Revoke (l33).** Hold J is Revoke, not a beam: a thin circuit trace runs out of the target's own ID card (see `docs/story/power-rewrite.md`). It is short, square-cornered, with no rings. A QUICK guard slides out of it like a combo hit. Combo hits scratch the card, Fern's root is a sticky note on it, backspace wipes the print and paste lays a second sheet over it.

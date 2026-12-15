@@ -34,6 +34,14 @@ export const STAFF_RECORDS: Record<string, StaffRecord> = {
   c_dummy: { line: 'GUARD IS QUICK', anchor: { x: 0, y: -158 }, scale: 1, mount: 'clip', name: 'NOOR', tilt: -0.04 },
   // archive (GB-5): anchors are set by ArchiveRoom from the renders' meta
   a_keeper: { line: 'KEEPER IS AWAKE', anchor: { x: 0, y: 0 }, scale: 1.35, mount: 'lanyard', name: 'KEEPER', tilt: 0.02 },
+  // l33: every other enemy wears a small card too (hidden: ink bars only, the name in the footer)
+  e_scribble: { line: 'SCRIBBLE IS WET', anchor: { x: 12, y: -2 }, scale: 0.5, mount: 'clip', name: 'SCRIBBLE', tilt: 0.1 },
+  e_note: { line: 'NOTE IS LOOSE', anchor: { x: 6, y: -2 }, scale: 0.4, mount: 'clip', name: 'NOTE', tilt: -0.08 },
+  e_draft: { line: 'DRAFT IS WEAK', anchor: { x: -16, y: -20 }, scale: 0.95, mount: 'clip', name: 'DRAFT', tilt: -0.03 },
+  e_redline: { line: 'REDLINE IS FAST', anchor: { x: 9, y: -30 }, scale: 0.42, mount: 'clip', name: 'REDLINE', tilt: 0.1 },
+  e_stapler: { line: 'STAPLER IS ARMED', anchor: { x: 0, y: -10 }, scale: 0.5, mount: 'clip', name: 'STAPLER', tilt: -0.05 },
+  // the hub: Noor's own badge, hung on the coat stand (badge.ts)
+  h_badge: { line: 'NOOR IS ACTIVE', anchor: { x: 0, y: 0 }, scale: 0.95, mount: 'lanyard', name: 'NOOR', tilt: -0.05 },
   a_dez: { line: 'DEZ IS ASLEEP', anchor: { x: 0, y: 0 }, scale: 1.35, mount: 'lanyard', name: 'DEZ', tilt: -0.05 },
 };
 
@@ -211,7 +219,7 @@ export class StaffCard {
   }
 
   // ---------------------------------------------------------------- drawing
-  private draw() {
+  private drawBase() {
     const c = this.tex.getContext();
     const s = SS, ox = PAD * s, oy = PAD * s, W = CARD_W * s, H = CARD_H * s;
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -357,6 +365,97 @@ export class StaffCard {
     c.fillStyle = 'rgb(120,138,148)'; c.fillRect(cx - 4 * s, cy + 0.4 * s, 8 * s, 0.7 * s);
     c.fillStyle = 'rgb(12,14,18)'; c.fillRect(cx - 0.6 * s, cy + 2 * s, 1.2 * s, 3 * s);
     c.fillStyle = 'rgb(22,26,32)'; c.fillRect(cx - 4 * s, cy + 4.6 * s, 8 * s, 0.6 * s);
+    this.tex.refresh();
+  }
+
+
+  // ---------------------------------------------------------------- l33 card marks
+  // Combo hits scratch the print off the card; Revoke makes the card fault (a cyan flash across the face);
+  // backspace wipes a pale eraser band over the print; paste throws a duplicate sheet edge; Fern's root is a sticky note.
+  scratches: { pts: number[][]; w: number }[] = [];
+  /** 1 -> 0 transient mark strength, and which mark it is */
+  fx = 0;
+  fxKind: 'fault' | 'erase' | 'copy' = 'fault';
+  /** -1 no sticky note; 0..1 the slap (note comes in over the face) */
+  sticky = -1;
+  private fxTw?: Phaser.Tweens.Tween;
+  private draw() { this.drawBase(); this.overlay(); }
+  redraw() { this.draw(); }
+  /** Print scratches from combo hit 1, 2 or 3 (the third is the heavy one). At most 12 strokes per card. */
+  addScratch(hit: number) {
+    if (this.scratches.length >= 12) return;
+    let seed = 91 + hit * 53 + this.scratches.length * 7;
+    const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    const lines: number[][][] = hit <= 1 ? [[[5, 5], [31, 21]], [[24, 6], [50, 23]]]
+      : hit === 2 ? [[[57, 9], [32, 24]], [[45, 5], [19, 25]]]
+      : [[[3, 11], [59, 18]], [[5, 26], [58, 12]], [[30, 4], [38, 30]]];
+    for (const [a, b] of lines) {
+      const n = 6, pts: number[][] = [];
+      for (let i = 0; i <= n; i++) { const u = i / n; pts.push([a[0] + (b[0] - a[0]) * u + (rnd() - 0.5) * 1.6, a[1] + (b[1] - a[1]) * u + (rnd() - 0.5) * 1.6]); }
+      this.scratches.push({ pts, w: hit >= 3 ? 1.9 : 1.3 });
+    }
+    this.draw();
+  }
+  /** A short transient mark: 'fault' (Revoke), 'erase' (backspace) or 'copy' (paste). */
+  pulse(kind: 'fault' | 'erase' | 'copy', ms = 260) {
+    this.fxKind = kind; this.fx = 1; this.fxTw?.stop();
+    const o = { k: 1 };
+    this.fxTw = this.scene.tweens.add({ targets: o, k: 0, duration: ms, ease: 'Linear', onUpdate: () => { this.fx = o.k; this.draw(); }, onComplete: () => { this.fx = 0; this.draw(); } });
+    this.draw();
+  }
+  /** Fern's root: a sticky note slapped onto the card (on) or peeled off (off). */
+  setSticky(on: boolean) {
+    if (!on) { if (this.sticky >= 0) { this.sticky = -1; this.draw(); } return; }
+    if (this.sticky >= 0) return;
+    this.sticky = 0; const o = { k: 0 };
+    this.scene.tweens.add({ targets: o, k: 1, duration: 150, ease: 'Back.easeOut', onUpdate: () => { if (this.sticky >= 0) { this.sticky = o.k; this.draw(); } }, onComplete: () => { if (this.sticky >= 0) { this.sticky = 1; this.draw(); } } });
+    this.draw();
+  }
+  private overlay() {
+    if (!this.scratches.length && this.fx <= 0.01 && this.sticky < 0) return;
+    const c = this.tex.getContext(), s = SS, ox = PAD * s, oy = PAD * s, W = CARD_W * s, H = CARD_H * s;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.save(); c.beginPath(); c.roundRect(ox, oy, W, H, 2 * s); c.clip();
+    const g = c.createLinearGradient(ox, 0, ox + W, 0);
+    const k = this.awake ? 1 : 0.9;
+    g.addColorStop(0, `rgb(${Math.round(126 * k)},${Math.round(130 * k)},${Math.round(131 * k)})`); g.addColorStop(0.5, `rgb(${Math.round(156 * k)},${Math.round(151 * k)},${Math.round(143 * k)})`); g.addColorStop(1, `rgb(${Math.round(176 * k)},${Math.round(162 * k)},${Math.round(142 * k)})`);
+    for (const sc of this.scratches) {
+      const path = (dx: number, dy: number) => { c.beginPath(); sc.pts.forEach((p, i) => { const X = ox + (p[0] + dx) * s, Y = oy + (p[1] + dy) * s; if (i) c.lineTo(X, Y); else c.moveTo(X, Y); }); };
+      c.lineCap = 'round'; c.lineJoin = 'round';
+      path(0, 0); c.strokeStyle = g; c.lineWidth = sc.w * s; c.stroke();
+      path(0.5, -0.45); c.strokeStyle = 'rgba(244,238,224,0.85)'; c.lineWidth = 0.5 * s; c.stroke();
+      path(-0.4, 0.4); c.strokeStyle = 'rgba(24,24,30,0.65)'; c.lineWidth = 0.45 * s; c.stroke();
+    }
+    if (!this.awake && this.scratches.length) { c.fillStyle = 'rgba(34,38,46,0.3)'; c.fillRect(ox, oy, W, H); }
+    if (this.fx > 0.01) {
+      const f = this.fx;
+      if (this.fxKind === 'fault') {
+        c.fillStyle = `rgba(196,248,255,${0.38 * f})`; c.fillRect(ox, oy, W, H);
+        c.fillStyle = `rgba(244,255,255,${0.9 * f})`; c.fillRect(ox + W - 1.4 * s, oy, 1.4 * s, H); c.fillRect(ox, oy, W, 1.0 * s);
+        c.fillStyle = `rgba(240,255,255,${0.7 * f})`; c.fillRect(ox, oy + 12.5 * s, W, 0.5 * s); c.fillRect(ox + 9 * s, oy + 23 * s, W - 14 * s, 0.4 * s);
+      } else if (this.fxKind === 'erase') {
+        const bx = ox + W * f - 8 * s;   // the eraser band runs right to left
+        const eg = c.createLinearGradient(bx, 0, bx + 16 * s, 0); eg.addColorStop(0, 'rgba(238,232,218,0)'); eg.addColorStop(0.35, 'rgba(238,232,218,0.95)'); eg.addColorStop(1, 'rgba(238,232,218,0.95)');
+        c.fillStyle = eg; c.fillRect(bx, oy + 5 * s, 16 * s, 25 * s);
+      } else {
+        c.fillStyle = `rgba(196,248,255,${0.22 * f})`; c.fillRect(ox, oy, W, H);
+      }
+    }
+    c.restore();
+    if (this.fx > 0.01 && this.fxKind === 'copy') {   // paste: the edge of a second sheet lands over the card
+      const f = this.fx, d = 3 * (1 - f) * s;
+      c.save(); c.strokeStyle = `rgba(170,240,250,${0.85 * f})`; c.lineWidth = 1.1 * s; c.beginPath(); c.roundRect(ox + 2.2 * s - d, oy - 2.2 * s + d, W, H, 2 * s); c.stroke(); c.restore();
+    }
+    if (this.sticky >= 0) {   // Fern's root: a yellow sticky note slapped over the right half of the print
+      const p = this.sticky, sc = 1 + 0.45 * (1 - Math.min(1, p)), cx = ox + 45 * s, cy = oy + 21 * s;
+      c.save(); c.translate(cx, cy); c.rotate(0.07); c.scale(sc, sc);
+      c.fillStyle = 'rgba(0,0,0,0.32)'; c.fillRect(-10 * s + 0.9 * s, -10 * s + 1.1 * s, 20 * s, 20 * s);
+      c.fillStyle = 'rgb(242,220,106)'; c.fillRect(-10 * s, -10 * s, 20 * s, 20 * s);
+      c.fillStyle = 'rgb(216,192,80)'; c.fillRect(-10 * s, 6 * s, 20 * s, 4 * s);
+      c.fillStyle = 'rgba(255,246,190,0.55)'; c.fillRect(-10 * s, -10 * s, 20 * s, 1.3 * s);
+      c.strokeStyle = 'rgba(106,90,40,0.6)'; c.lineWidth = 0.7 * s; c.beginPath(); c.moveTo(-6.5 * s, -4.5 * s); c.lineTo(5 * s, -4.5 * s); c.moveTo(-6.5 * s, 0); c.lineTo(3 * s, 0); c.stroke();
+      c.restore();
+    }
     this.tex.refresh();
   }
 

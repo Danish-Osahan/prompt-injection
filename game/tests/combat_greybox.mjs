@@ -130,7 +130,7 @@ export async function combatGreybox(browser, { ok, st, pi, waitFor, shot, URL_ }
   await page.keyboard.down('j'); await sleep(1100); await page.keyboard.up('j');
   await sleep(500);
   s = await st(page);
-  ok('combat: short beam fires with room reactions', s.beamN >= 1 && s.combat.stats.beams >= 1 && s.combat.scorch >= 1, JSON.stringify({ beamN: s.beamN, beams: s.combat.stats.beams, scorch: s.combat.scorch }));
+  ok('combat: short beam (Revoke, l33) fires', s.beamN >= 1 && s.combat.stats.beams >= 1, JSON.stringify({ beamN: s.beamN, beams: s.combat.stats.beams }));
   ok('combat: beam spends ink', s.combat.ink <= 50, String(s.combat.ink));
   await shot(page, 'combat-greybox/08-beam');
 

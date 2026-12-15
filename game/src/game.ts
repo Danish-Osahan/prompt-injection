@@ -1,6 +1,8 @@
 // Prompt Injection, Phase 1 "After Hours" - session 1 playable build.
 // One scene; rooms are built into a throwaway object list and torn down on transition (no loading screens).
 import { StaffCard, STAFF_RECORDS } from './staffCard';
+import { attachCard, cardOf, cardMark, cardDown, revokeFx, revokeIdle, type CardFx } from './enemyCards';
+import { HubBadge } from './badge';
 import Phaser from 'phaser';
 import tokens from './tokens.json';
 import { Controls, type Frame } from './controls';
@@ -30,7 +32,7 @@ import { ArenaWalls } from './arenaWalls';
 import { ArchiveRoom } from './archive';
 import { InteractChip, placeChip, splitHint } from './ui/InteractChip';
 import { RIFT, LANE, LAMP, RiftWord, RiftSpan, HubLamp, drawRiftDetail, startRiftDebris } from './hubRift';
-import { launchAnimatedBolt, playChargeHold, playThrowAttack, tickWindupFx } from './impact/qualityShot';
+import { playChargeHold, playThrowAttack, tickWindupFx } from './impact/qualityShot';
 import type { PlateDef } from './plate';
 import { type RoomId, type Save, loadSave, writeSave, wipeSave, freshSave, setEphemeralSave, recomputeGrowth, fernStage, logSwap, topWord } from './save';
 
@@ -200,7 +202,7 @@ export class GameScene extends Phaser.Scene {
   dyn: Record<string, Rect | null> = {};
   extraWalk: Record<string, Rect | null> = {};
   hazards: Rect[] = [];
-  riftWord?: RiftWord; riftSpan?: RiftSpan; hubLamp?: HubLamp; caretChip?: InteractChip; caretHoldT = 0;
+  riftWord?: RiftWord; riftSpan?: RiftSpan; hubLamp?: HubLamp; caretChip?: InteractChip; caretHoldT = 0; hubBadge: HubBadge | null = null;
   clockWord?: ClockWord; dummyDodges = 0;
   busy = false; composer: { words: string[]; i: number; ui: Phaser.GameObjects.Container } | null = null;
   dying = false; deathAt = 0; lastRespawnMs = -1; undoShown = 0;
@@ -966,7 +968,7 @@ export class GameScene extends Phaser.Scene {
     this.impactLab?.stop(); this.impactLab = null; this.explore?.destroy(); this.explore = null; this.stealPlay?.stop(); this.stealPlay = null; this.arenaWalls = null; this.office = null; this.clar = null; this.vm = null; this.vsaved.length = 0; this.atkPending = false; this.chargeG = null; this.aimG = null;
     { if (this.labMode) this.setupStaticCamera(); else this.setupStaticCamera(); }
     this.darkness = null; this.litImg = null; this.bridgeImg = null; this.bridgeTw = null; this.fgImgs = {}; this.hintObj = null; this.hintOn = false; this.stuck = 0; this.hintUsed = false; this.subQueue = []; this.subBusy = false;
-    this.caretBox = undefined; this.caretMode = 'hidden'; this.riftWord = undefined; this.riftSpan = undefined; this.hubLamp = undefined; this.caretChip = undefined; this.caretHoldT = 0;
+    this.caretBox = undefined; this.caretMode = 'hidden'; this.riftWord = undefined; this.riftSpan = undefined; this.hubLamp = undefined; this.caretChip = undefined; this.caretHoldT = 0; this.hubBadge = null;
     this.chasmParallax = [];
     this.dialogue?.clear(); this.hud.sub.setVisible(false); this.hud.fern.setVisible(false); this.composer = null; this.busy = false; this.hand = null;
     this.endTimer?.remove(false); this.endTimer = undefined;
@@ -1108,6 +1110,7 @@ export class GameScene extends Phaser.Scene {
       this.hubLamp = new HubLamp(this);
       this.caretChip = new InteractChip(this, 9003);
       this.objs.push(this.caretChip.root);
+      this.hubBadge = new HubBadge(this);   // l33: Noor's badge on the coat stand, the card reader and the shutter
       this.dyn.riftL = { x: RIFT.x0, y: RIFT.ny, w: LANE.x0 - RIFT.x0, h: 36 };
       this.dyn.riftR = { x: LANE.x1, y: RIFT.ny, w: RIFT.x1 - LANE.x1, h: 36 };
       this.dyn.riftLane = { x: LANE.x0, y: RIFT.ny, w: LANE.x1 - LANE.x0, h: 36 };
@@ -1574,10 +1577,11 @@ export class GameScene extends Phaser.Scene {
     if (kind === 'draft') this.drawDraft(g, body);
     const flash = this.add.graphics().setDepth(-600); this.objs.push(flash);
     const e: Enemy = { kind, x, y, hp, maxHp: hp, g, body, state: 'idle', t: Math.random() + phase * 0.6, kx: 0, ky: 0, tx: x, ty: y, hx: x, hy: y, dead: false, hitBy: -1, phase, flash };
+    attachCard(this, e);   // l33: every enemy is a record on an ID card (the guard's own card is built with the sentinel)
     this.enemies.push(e);
     return e;
   }
-  hurtEnemy(e: Enemy, dmg: number, kx: number, ky: number, mark = false) {
+  hurtEnemy(e: Enemy, dmg: number, kx: number, ky: number, mark = false, fx?: CardFx) {
     if (e.dead) return;
     if (this.combat) {
       const mod = this.combat.onHurt(e, dmg, kx, ky);
@@ -1608,6 +1612,7 @@ export class GameScene extends Phaser.Scene {
     if (dmg <= 0) { this.tweens.add({ targets: e.g, alpha: 0.6, duration: 50, yoyo: true }); return; }
     sfx('hit');
     e.hp -= dmg; if (e.kind !== 'draft' && e.kind !== 'dummy') { e.kx += kx; e.ky += ky; }
+    cardMark(e, fx);   // l33: combo hits scratch the print off the card, backspace wipes it, paste lays a second sheet over it
     if (e.state === 'lunge' || e.state === 'dive' || e.state === 'windup') { e.state = 'stun'; e.t = 0.5; }
     // hit flash: a white pop over the enemy + a squash punch (readable at 640x360) this.time.delayedCall(130, () => { try { if (e.g) } catch { /* */ } });
     const fig = e.kind === 'dummy' ? e.g.getData('fig') as Phaser.GameObjects.Container | undefined : undefined;
@@ -1618,13 +1623,13 @@ export class GameScene extends Phaser.Scene {
       this.tweens.add({ targets: fig, rotation: { from: 0.22 * sgn, to: 0 }, duration: 560, ease: 'Elastic.easeOut' });
       this.tweens.add({ targets: fig, x: { from: 7 * sgn, to: 0 }, duration: 160, ease: 'Back.easeOut' });
       const fl = fig.getData('flash') as Phaser.GameObjects.Rectangle | undefined;
-      if (fl) { this.tweens.killTweensOf(fl); fl.setFillStyle(0xffffff, 1).setAlpha(0.55); this.tweens.add({ targets: fl, alpha: 0, duration: 140 }); }
+      if (fl) { this.tweens.killTweensOf(fl); fl.setFillStyle(0xffffff, 1).setAlpha(0.16); this.tweens.add({ targets: fl, alpha: 0, duration: 120 }); }
     } else this.tweens.add({ targets: e.g, scaleX: 1.14, scaleY: 0.88, duration: 55, yoyo: true, ease: 'Quad.easeOut' });
     if (mark) { /* the Caret itself is already parked on the foe — no second cursor glyph */ }
     if (e.hp <= 0) {
-      e.dead = true; this.combat?.onKill(e, 'combo'); this.save.defeated.push(e.kind === 'note' ? 'note' + e.phase : e.kind);
+      e.dead = true; cardDown(e); this.combat?.onKill(e, 'combo'); this.save.defeated.push(e.kind === 'note' ? 'note' + e.phase : e.kind);
       this.tweens.killTweensOf(e.g); e.flash?.clear();
-      this.paperDrift(e);
+      if (fx === 'beam') this.time.delayedCall(320, () => { if (e.g.scene) this.paperDrift(e); }); else this.paperDrift(e);   // l33: a Revoke kill keeps the guard on screen while the circuit runs out of its card
       if (e.kind === 'dummy') { this.dyn.alcove = null; this.roomVis.alcove_door?.destroy(); this.say('fern', 'It tore. The exit is open.', 2400, { box: true }); }
       if (e.kind === 'draft') { this.time.delayedCall(2400, () => { this.ambState(); }); this.dyn.arenaDoor = null; fadeOutMusic(2.6); this.say('noor', '...So did I.', 2200); }
       writeSave(this.save);
@@ -1635,9 +1640,8 @@ export class GameScene extends Phaser.Scene {
     for (const e of this.enemies) {
       if (e.dead) continue;
       if (e.pinT && e.pinT > 0) {
-        e.pinT -= dt; if (!e.rootG) { e.rootG = this.add.graphics(); this.objs.push(e.rootG); }
-        e.rootG.clear().lineStyle(3, 0x7ad08a, 0.9); for (let i = 0; i < 6; i++) { const a = i * 1.05; e.rootG.lineBetween(e.x + Math.cos(a) * 34, e.y + Math.sin(a) * 14, e.x + Math.cos(a) * 8, e.y - 30 - (i % 3) * 14); }
-        if (e.pinT <= 0) e.rootG.clear(); else { e.flash?.clear(); e.g.setPosition(e.x, e.y); continue; }
+        e.pinT -= dt;   // l33: Fern's root is a sticky note on the card (no drawn roots, no label)
+        if (e.pinT <= 0) cardOf(e)?.setSticky(false); else { e.flash?.clear(); e.g.setPosition(e.x, e.y); continue; }
       }
       e.t -= dt; e.x += e.kx * dt; e.y += e.ky * dt; e.kx *= Math.pow(0.02, dt); e.ky *= Math.pow(0.02, dt);
       const dx = this.x - e.x, dy = this.y - e.y, d = Math.hypot(dx, dy) || 1;
@@ -2766,20 +2770,21 @@ export class GameScene extends Phaser.Scene {
     if (tgt) { const dx = tgt.x - this.x, dy = tgt.y - this.y, l = Math.hypot(dx, dy) || 1; v = { x: dx / l, y: dy / l }; this.dir = DIRS[(Math.round(Math.atan2(v.y, v.x) / (Math.PI / 4)) + 8) % 8]; }
     const L = tgt ? Math.min(BEAM_R, Math.hypot(tgt.x - this.x, tgt.y - this.y) + 50) : 360, x0 = this.x, y0 = this.y;
     const ox = x0 + v.x * 20, oy = y0 - 52 + v.y * 14;
-    const rawTip = tgt ? { x: tgt.x, y: tgt.y - 28 } : { x: ox + v.x * L, y: oy + v.y * L };
-    const tip = this.caretBoltDest(rawTip);
     const hit = this.enemies.filter(e => { if (e.dead) return false; const t = Phaser.Math.Clamp(((e.x - x0) * v.x + (e.y - y0) * v.y) / L, 0, 1); return Math.hypot(e.x - (x0 + v.x * L * t), e.y - (y0 + v.y * L * t)) < 40; });
     this.selectN++; this.beamN++; this.selectHits += hit.length; this.beamHits += hit.length;
     const dmg = 1 + charge + 0.5 * Math.max(0, hit.length - 1);
     // Damage is immediate (playtests count beamN on release). The visual winds up, then a bolt travels.
-    this.swingT = 0.38; sfx('paste');
-    for (const e of hit) this.hurtEnemy(e, dmg, v.x * 220, v.y * 220, true);
+    // l33: hold-J is REVOKE. Noor's badge still has write access, so she revokes the record: a thin circuit runs out of the
+    // enemy's own ID card into its body. A QUICK guard slides out of the circuit exactly as it slides out of a combo (nothing lands).
+    this.swingT = 0.38;
+    const landed: Enemy[] = [], missed: Enemy[] = [];
+    for (const e of hit) { const hp0 = e.hp; this.hurtEnemy(e, dmg, v.x * 220, v.y * 220, true, 'beam'); (e.hp < hp0 || e.dead ? landed : missed).push(e); }
     if (hit.length && this.clar && hit.some(e => e.practice)) { this.markTut('o11beam'); this.clar.beamHits++; }
     if (!this.save.tutorials.includes('select')) { this.save.tutorials.push('select'); }
     playThrowAttack(this, () => {
-      launchAnimatedBolt(this, { x: ox, y: oy }, tip, () => {
-        if (tgt) this.fragments(tgt.x, tgt.y - 50, 'rephrase', hit.length ? C.lamp : C.cyan, 8);
-      }, 240);
+      for (const e of landed) revokeFx(this, e);
+      for (const e of missed) revokeFx(this, e, true);
+      if (!hit.length) revokeIdle(this, { x: ox, y: oy }, v);
     }, true);
     void charge;
   }
@@ -2788,15 +2793,15 @@ export class GameScene extends Phaser.Scene {
     const tgt = this.enemies.filter(e => !e.dead && e !== this.fight?.fake).sort((a, b) => Math.hypot(a.x - this.x, a.y - this.y) - Math.hypot(b.x - this.x, b.y - this.y))[0];
     const b = this.add.text(this.x, this.y - 40, `^V ${src.toUpperCase()}`, { fontFamily: 'JetBrains Mono', fontSize: '15px', fontStyle: 'bold', color: '#04121a', backgroundColor: C.cyan, padding: { x: 6, y: 3 } }).setOrigin(0.5).setDepth(3300); this.objs.push(b);
     if (!tgt) { this.tweens.add({ targets: b, alpha: 0, duration: 400 }); return; }
-    this.tweens.add({ targets: b, x: tgt.x, y: tgt.y - 40, duration: 180, onComplete: () => { b.destroy(); if (this.fight && tgt === this.fight.real && this.fight.guarded) { tgt.hp -= 3; if (tgt.hp <= 0) { tgt.hp = 1; this.hurtEnemy(tgt, 4, 0, 0); } else if (!this.fight.split && tgt.hp <= DRAFT.hp / 2) this.fight.doSplit(); } else this.hurtEnemy(tgt, 3, 0, 0); } });
+    this.tweens.add({ targets: b, x: tgt.x, y: tgt.y - 40, duration: 180, onComplete: () => { b.destroy(); if (this.fight && tgt === this.fight.real && this.fight.guarded) { tgt.hp -= 3; if (tgt.hp <= 0) { tgt.hp = 1; this.hurtEnemy(tgt, 4, 0, 0); } else if (!this.fight.split && tgt.hp <= DRAFT.hp / 2) this.fight.doSplit(); } else this.hurtEnemy(tgt, 3, 0, 0, false, 'copy'); if (this.fight && tgt === this.fight.real && this.fight.guarded) cardOf(tgt)?.pulse('copy', 240); } });
   }
   fernRoot() {
     if (this.rootUsed) { this.floorText(this.x, this.y - 120, 'ROOT USED', C.faint, 12, 500); return; }
     const tgt = this.enemies.filter(e => !e.dead && Math.hypot(e.x - this.x, e.y - this.y) < 300).sort((a, b) => Math.hypot(a.x - this.x, a.y - this.y) - Math.hypot(b.x - this.x, b.y - this.y))[0];
     if (!tgt) return;
     const st = fernStage(this.save.fernGrowth);
-    tgt.pinT = st.rootS; this.rootUsed = this.room.id === 'arena'; this.rootN++; sfx('root');
-    this.floorText(tgt.x, tgt.y - 140, `ROOTED ${st.rootS}s`, '#7ad08a', 14, 900);
+    tgt.pinT = st.rootS; this.rootUsed = this.room.id === 'arena'; this.rootN++; sfx('root'); sfx('paper', 0.6);
+    cardOf(tgt)?.setSticky(true);
   }
   goRoom(to: RoomId) {
     if (this.transitioning) return; this.stealPlay?.leaveRoom(); this.transitioning = true;
@@ -2939,7 +2944,7 @@ export class GameScene extends Phaser.Scene {
     let vx = mx * WALK, vy = my * WALK;
     if (this.swingT > 0 || this.selecting) { vx *= 0.35; vy *= 0.35; }
     if (this.dashT > 0) { this.dashTrail(dt); this.hairEcho(dt); this.dashT -= dt; vx = this.dashVec.x * DASH_SPEED; vy = this.dashVec.y * DASH_SPEED; if (this.dashT <= 0) this.sinceDash = 0; }
-    if (this.bsT > 0) { this.bsT -= dt; for (const e of this.enemies) if (!e.dead && !this.bsHit.has(e) && Math.hypot(e.x - this.x, e.y - this.y) < 70) { this.bsHit.add(e); const a = Math.atan2(e.y - this.y, e.x - this.x); this.hurtEnemy(e, 1, Math.cos(a) * 520, Math.sin(a) * 520); } }
+    if (this.bsT > 0) { this.bsT -= dt; for (const e of this.enemies) if (!e.dead && !this.bsHit.has(e) && Math.hypot(e.x - this.x, e.y - this.y) < 70) { this.bsHit.add(e); const a = Math.atan2(e.y - this.y, e.x - this.x); this.hurtEnemy(e, 1, Math.cos(a) * 520, Math.sin(a) * 520, false, 'erase'); } }
     if (!this.dying) this.unstick();
     const ox = this.x, oy = this.y;
     if (!this.dying) {
@@ -2992,6 +2997,7 @@ export class GameScene extends Phaser.Scene {
     tickWindupFx(this);
     this.shadow.setPosition(this.x, this.y + 2).setDepth(this.y - 2);
     this.updateCaret(dt, !!f.interactHeld, !!control);
+    this.hubBadge?.update(dt, !!f.interactHeld, !!control);
     this.syncCaretEdge();
     this.riftWord?.update(); this.hubLamp?.update();
     if (this.clockWord) { this.clockWord.set(this.plateById('c_clock')?.slotWord ?? 'STILL', !!this.stealPlay?.held && this.stealPlay.held.from === 'c_clock', this.flags.still); this.clockWord.update(); }
@@ -3059,7 +3065,7 @@ export class GameScene extends Phaser.Scene {
 
     this.fight?.update(dt, edt);
     this.arenaWalls?.update(dt);
-    if (this.room.exit && control && inR(this.room.exit.rect, this.x, this.y)) this.goRoom(this.room.exit.to);
+    if (this.room.exit && control && inR(this.room.exit.rect, this.x, this.y) && (!this.hubBadge || this.hubBadge.open)) this.goRoom(this.room.exit.to);   // l33: the hub door opens with Noor's badge
     this.updateHint(dt);
     this.updatePrompts();
     this.updateHud();
@@ -3097,7 +3103,7 @@ export class GameScene extends Phaser.Scene {
         if (e.dead) continue;
         const dx = e.x - this.x, dy = e.y - this.y, d = Math.hypot(dx, dy);
         let da = Math.abs(Math.atan2(dy, dx) - a0); if (da > Math.PI) da = 2 * Math.PI - da;
-        if (d < 92 && (da < 1.3 || d < 30)) { struck.push(e); this.hurtEnemy(e, hit === 3 ? 2 : 1, v.x * 140, v.y * 140, hit === 3); }
+        if (d < 92 && (da < 1.3 || d < 30)) { struck.push(e); this.hurtEnemy(e, hit === 3 ? 2 : 1, v.x * 140, v.y * 140, hit === 3, hit as CardFx); }
       }
       if (struck.some(e => e.practice) && this.clar) { this.clar.comboHits++; this.comboHits++; if (hit === 3) this.markTut('o11combo'); }
       if (!struck.length) return;
@@ -3262,6 +3268,8 @@ export class GameScene extends Phaser.Scene {
       gapPan: this.gapPan, ambience: getAmbienceId(), ambDuck: getAmbienceDucked(), ambErrors: getAmbienceErrors(), camMid: { x: this.cameras.main.midPoint.x, y: this.cameras.main.midPoint.y, scrollY: this.cameras.main.scrollY, zoom: this.cameras.main.zoom },
       introMail: !!this.intro?.mailOpen?.(),
       introCursor: this.intro?.cursorState?.() ?? null,
+      badge: this.hubBadge?.state() ?? null,
+      enemyCards: this.enemies.map(e => { const c = cardOf(e); return { kind: e.kind, hasCard: !!c, scratches: c?.scratches.length ?? 0, sticky: c?.sticky ?? -1, fx: c?.fx ?? 0, fxKind: c?.fxKind ?? null, awake: c?.awake ?? null, state: c?.state ?? null }; }),
       caretChip: this.caretChip ? { visible: this.caretChip.isShown(), key: this.caretChip.currentKey(), verb: this.caretChip.currentVerb() } : null,
       card: (() => { const c = this.guardCard(); return c ? { ...c.testState(), rigText: this.guardRigTextCount(), boxes: [0, 1, 2].map(i => c.wordBox(i)), spot: c.caretSpot(this.caretSel), edge: c.edge() } : null; })(),
       hintChip: (() => { const p = this.prompts.find(q => q.chip?.isShown()); if (!p || !p.chip) return null; const r = p.chip.root; const k = this.hintKeepOut()[0] ?? null; const b = r.getBounds(); return { id: p.id, x: r.x, y: r.y, verb: p.chip.currentVerb(), key: p.chip.currentKey(), keep: k, box: { x0: b.x, y0: b.y, x1: b.right, y1: b.bottom } }; })(),

@@ -1,5 +1,12 @@
 # Room 3 audit — The Dark Corridor
 
+## 2026-12-15 — l33: the guard is a record on a card
+
+- On the guard card: combo hits scratch it, backspace wipes it, Fern's root is a sticky note on it, and Revoke (hold J) runs a thin circuit out of it. A QUICK guard slides out of Revoke like a combo hit.
+- The guard's old white hit-flash rectangle is much fainter (alpha 0.16).
+
+Still weak: scratches are subtle at 1x; a pale panel is visible behind the guard while it fades after a lethal Revoke.
+
 ## 2026-11-28 — GB-4: clock clear of Noor, hint clear of the card
 
 - **Clock.** Right bay walk starts at y 300; the time recorder hangs 40px higher (word line 168, patch over the baked clock unchanged). Standing at the clock, Noor's head stays under `STILL`; the face and `11:47` are always readable.
