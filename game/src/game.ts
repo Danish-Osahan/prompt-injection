@@ -2969,7 +2969,7 @@ export class GameScene extends Phaser.Scene {
     // Combat loops hold only while they are still playing. Reaction poses
     // (shield / surprise / look) hold while still AND locked; movement always wins.
     // Wind-up keeps its last frame only while the throw wind-up is actually on.
-    const combatHold = /^noor_(attack|dash|type|combo|finisher|peel|throw|release|charge)/.test(cur) && (this.noor.anims.isPlaying || this.noor.anims.isPaused);   // a hit-stop pause keeps the contact frame (it used to drop to idle)
+    const combatHold = /^noor_(attack|dash|type|combo|finisher|peel|throw|release|charge)/.test(cur) && (this.noor.anims.isPlaying || (this.noor.anims.isPaused && this.hitStopT > 0));   // a hit-stop pause keeps the contact frame (it used to drop to idle)
     const windHold = winding && /windup/.test(cur) && !steering;
     const reactKey = /^noor_(phone|shadow|surprise|look|shield)/.test(cur);
     const locked = !!this.noor.getData('poseLock') || !!this.noor.getData('chargeReact');

@@ -10,7 +10,7 @@ Danishpreet approved the combo and said "go ahead with fixes" (pt227u). The l33c
 3. **Stapler card** (`STAFF_RECORDS.e_stapler`): anchor (-1, 27), scale 0.70 (was (3, 8), 0.76). The card now hangs below the stapler like a tag, so the body reads.
 4. **Dash read-out** (`staffCard.ts` `overlay`, `access`). 760 ms (was 520). The band is taller (4.8 px), the sweep takes the first 55 %, then the stripe **stays lit** and fades over the rest, and a small square "accepted" tick lights at the right end of the stripe. Still no circles or text.
 
-**Tests.** `combo4.mjs` has a new check (the fourth J plays `noor_finisher`, 9 distinct frames, not the hit-3 spin): 17 checks. The l33 scratch check now asserts **4** strokes. Full playtest **PLAYCOUNT**.
+**Tests.** `combo4.mjs` has a new check (the fourth J plays `noor_finisher`, 9 distinct frames, not the hit-3 spin): 17 checks. The l33 scratch check now asserts **4** strokes. Full playtest **495/495** (495 = 478 + 17 combo4 checks; run with the box load below 4: the archive timing checks flake when other jobs load the CPU).
 
 **Stills and clip** (box only): `/workspace/l33-badge/build/p3/` (01a-c clutter, 02 finisher pose strip, 03 stapler, 04 dash, `finisher_new_pose_clip.mp4`); sheets rendered in `/workspace/l33-badge/render_finisher/`, packed in `/workspace/l33-badge/pack14/`.
 
