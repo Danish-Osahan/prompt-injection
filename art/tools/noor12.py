@@ -234,6 +234,15 @@ LOOPS = {'charge_hold', 'carry'}
 BEAM = {'charge_in', 'charge_hold', 'release', 'windup'}
 STEAL = {'pull', 'pull_side', 'hurl', 'carry'}
 CHEAT = json.loads(os.environ.get('CHEAT', '{"S": 40, "N": 35, "SE": 15, "SW": 15}'))  # steal/beam: show the arms
+FCHEAT = json.loads(os.environ.get('FCHEAT', '{"S": 62, "N": 60, "SE": 15, "SW": 15}'))  # l33e finisher: turn the body further on the N/S rows so the reach shows
+
+FOUT = json.loads(os.environ.get('FOUT', '{"S": 0.9, "N": 2.2}'))  # l33e finisher: swing the reaching arm outward by this much on each row
+def fin_tweak(f, dn):
+    # the reach points along her facing; on the N and S rows that is straight away from / at the camera and the head or chest hides it.
+    # Angle the arm out (and a touch up) from the shoulder so the fist and forearm clear the body; hand-offs stay forward-led.
+    k = FOUT.get(dn, 0); UPK = json.loads(os.environ.get('FUP', '{"N": 0.0}')).get(dn, 0.5)
+    if not k or f.get('ar') is None or f['ar'][0] < 0.4: return f
+    g = dict(f); fw, ou, up = f['ar']; g['ar'] = (fw*(1 - 0.45*k), ou + k, up + UPK*k); g['sr'] = f['sr']*(1 + 0.2*k); return g
 # follow-through: hair + coat hem run on a damped spring driven by how fast the torso turns / pitches, and keep moving after she stops
 # (each anim gets 3 extra 'settle' frames appended at runtime only if the last frame still has motion -> instead we bake the settle into the last frames)
 def secondary(plan, loop=False):
@@ -390,14 +399,15 @@ for an in want:
     META[an] = {'frames': len(plan), 'events': {str(k): f['ev'] for k, f in enumerate(plan) if f['ev']}, 'smear': [k for k, f in enumerate(plan) if f['sm']],
                 'step_px': [f['step'] for f in plan], 'loop': an in LOOPS, 'hand': {}}
     for dn in DIRS:
-        yaw0 = R(ROT[dn] + (CHEAT.get(dn, 0) if an in (BEAM | STEAL | {'finisher'}) else 0)); hands = []
-        for k, f in enumerate(plan[:int(os.environ.get('NMAX', 99))]):
+        yaw0 = R(ROT[dn] + ((FCHEAT if an == 'finisher' else CHEAT).get(dn, 0) if an in (BEAM | STEAL | {'finisher'}) else 0)); hands = []
+        PLD = [fin_tweak(g, dn) if an == 'finisher' else g for g in plan]
+        for k, f in enumerate(PLD[:int(os.environ.get('NMAX', 99))]):
             path = os.path.join(OUT, '%s_%s_%02d.png' % (an, dn, k))
             if f['sm'] and k > 0:
                 # smear: accumulate sub-frames from the previous pose to this one (later sub-frames weigh more, so the lead pose stays solid)
                 acc = None; wsum = 0; amax = None
                 for i in range(NSUB):
-                    t = (i + 1)/NSUB; g = mix(plan[k-1], f, t); s2 = sec[k-1].lerp(sec[k], t)
+                    t = (i + 1)/NSUB; g = mix(PLD[k-1], f, t); s2 = sec[k-1].lerp(sec[k], t)
                     pose_frame(g, yaw0, s2); render('/tmp/_sub.png')
                     im = bpy.data.images.load('/tmp/_sub.png'); px = np.array(im.pixels[:], np.float32).reshape(FRAME*SS, FRAME*SS, 4); bpy.data.images.remove(im)
                     w = 0.35 + t

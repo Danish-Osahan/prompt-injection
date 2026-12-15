@@ -410,7 +410,7 @@ export class StaffCard {
   }
   /** The finisher lands: a slot is punched clean through the card, it kicks back on its mount and the record dims (void). */
   punch() {
-    if (this.holes.length < 2) this.holes.push(this.holes.length === 0 ? { x: 18, y: 12, w: 26, h: 9 } : { x: 23, y: 25, w: 17, h: 6 });
+    if (this.holes.length < 2) this.holes.push(this.holes.length === 0 ? { x: 38.5, y: 31, w: 20, h: 7 } : { x: 25, y: 32.5, w: 11, h: 4.5 });
     this.setCue(false); this.pulse('punch', 190);
     const r0 = this.root.rotation, k = (this.holes.length % 2 ? 1 : -1) * 0.16;
     this.scene.tweens.add({ targets: this.root, rotation: { from: r0 + k, to: r0 }, duration: 320, ease: 'Elastic.easeOut' });

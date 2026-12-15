@@ -3131,8 +3131,11 @@ export class GameScene extends Phaser.Scene {
   }
   /** combo-preview finisher: a straight thrust of the badge into the card. 0.14 s wind-up, contact, 0.5 s recovery; 3 damage; punches a slot through the card. */
   finisherPunch() {
+    // l33e: the finisher goes to the record whose card was cued (the one the third hit landed on), not to whatever else is nearest
+    // (in the greybox a chasing redline used to steal the aim and the punch skipped the scribble)
+    const prefs = this.finisherTargets.filter(e => !e.dead && Math.hypot(e.x - this.x, e.y - this.y) < 150);
     this.clearFinisherCue(); this.combo = 0; this.comboT = 0; this.combo4N++; this.didAttack = true; this.swingT = 0.55;
-    const tg = this.aimTarget(AIM_R); let v = this.dirVec();
+    const tg = prefs.length ? prefs.reduce((a, b) => (Math.hypot(a.x - this.x, a.y - this.y) <= Math.hypot(b.x - this.x, b.y - this.y) ? a : b)) : this.aimTarget(AIM_R); let v = this.dirVec();
     if (tg) { const dx = tg.x - this.x, dy = tg.y - this.y, l = Math.hypot(dx, dy) || 1; v = { x: dx / l, y: dy / l }; this.dir = DIRS[(Math.round(Math.atan2(v.y, v.x) / (Math.PI / 4)) + 8) % 8]; if (l > 74) this.slide(v.x * Math.min(26, l - 70), v.y * Math.min(26, l - 70)); }
     this.slide(v.x * 20, v.y * 20);
     const sx0 = this.noor.scaleX, sy0 = this.noor.scaleY;
@@ -3148,7 +3151,7 @@ export class GameScene extends Phaser.Scene {
         if (e.dead) continue;
         const dx = e.x - this.x, dy = e.y - this.y, d = Math.hypot(dx, dy);
         let da = Math.abs(Math.atan2(dy, dx) - a0); if (da > Math.PI) da = 2 * Math.PI - da;
-        if (d < 92 && (da < 1.3 || d < 30)) { struck.push(e); this.hurtEnemy(e, 3, v.x * 260, v.y * 260, true, 'punch'); }
+        if ((d < 92 && (da < 1.3 || d < 30)) || (prefs.includes(e) && d < 120)) { struck.push(e); this.hurtEnemy(e, 3, v.x * 260, v.y * 260, true, 'punch'); }
       }
       if (!struck.length) { this.combo4Whiff++; return; }
       this.combat?.onComboHit(3);

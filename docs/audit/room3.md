@@ -1,5 +1,11 @@
 # Room 3 audit — The Dark Corridor
 
+## 2026-12-16 — l33e: finisher slot
+
+- The slot is punched through the footer (the barcode band) instead of the print, so "GUARD IS STILL" stays fully readable.
+
+Still weak: the footer name sits next to the slot and is a little busy at 1x.
+
 ## 2026-12-15 — l33d: guard card after the combo (on main)
 
 - A full 1-2-3 leaves 4 strokes (1 + 1 + 2, was 7). Once the finisher's slot is punched they drop to 38 % alpha, thinner and without the pale lip, so the slot is the clear mark. The dash read-out is wider, sweeps then stays lit, and ends with a small square tick.

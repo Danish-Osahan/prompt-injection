@@ -357,3 +357,7 @@ Mixed with ffmpeg (mono, 44.1 kHz, peak at -1 dBFS, Vorbis q4). The slot and the
 ## l33d — Noor finisher pose, 2026-12-15
 
 No new third-party files. `game/public/assets/sprites12/noor_finisher.png/.json` is a new original Blender (Cycles) render of the existing Kenney CC0 Mini Characters rig (already credited above for the art-v12 attack set), made with `art/tools/noor12.py` (`PLAN['finisher']`) and packed with `art/tools/pack14.py`. No AI-generated imagery, video or audio. The card changes are drawn in code.
+
+## l33e — finisher N/S rows re-rendered, 2026-12-16
+
+No new third-party files. The N and S rows of `game/public/assets/sprites12/noor_finisher.png` were re-rendered with the same original Blender (Cycles) setup on the Kenney CC0 Mini Characters rig (credited above); `art/tools/noor12.py` gained an N/S arm offset for the finisher. No AI-generated imagery, video or audio.

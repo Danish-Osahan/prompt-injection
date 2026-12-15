@@ -1,5 +1,20 @@
 # HANDOFF
 
+## 2026-12-16 — l33e: the three remaining combo weak spots
+
+Danishpreet said "fix all the things you mentioned" (pt228u). **Difficulty, damage and timings are unchanged.**
+
+1. **Finisher reach on the N and S rows** (`noor_finisher`, art-v14 re-render of the N and S rows only; the other six rows are untouched). The arm was hidden behind the head or the chest. `art/tools/noor12.py` now turns the body further on those rows (`FCHEAT` yaw S 62, N 60) and angles the reaching arm out from the shoulder with a bigger arm scale (`FOUT`/`FUP`, `fin_tweak`: S 0.9 outward, N 2.2 outward and level). On S the fist and forearm now come at the camera; on N the arm shows as a sleeve reaching out beside the head. No glow, no rings. Re-packed with `pack14.py`.
+2. **Slot position** (`staffCard.ts` `punch`). The slot now goes through the footer band, not the print: the first slot is the barcode (x 38.5, y 31, 20 x 7 card units), a second punch is the blank gap right of the name (x 25, y 32.5, 11 x 4.5). "GUARD IS STILL" is fully readable after the finisher, on the guard and on the small enemy cards.
+3. **Greybox scribble and the fourth J.** It was not i-frames. The scribble has none, and `hurtEnemy` has no invulnerability. The real cause was target choice: `finisherPunch` cleared the cue (and the list of cued targets) first and then aimed at whatever enemy was nearest, so a redline chasing Noor stole the aim and the punch skipped the scribble. `finisherPunch` now keeps the cued targets (the records the third hit landed on) before clearing the cue, aims at the nearest of them (within 150 px), and always includes a cued record within 120 px at contact, in addition to the normal cone.
+
+**Tests.** The greybox combo4 check is restored to a real damage check: after a landed third hit the scribble's card is cued; a redline is moved 26 px from Noor on the far side as a decoy; the fourth J must take **3 HP off the scribble** and punch a slot in its card (it would fail on the old aim logic). Full playtest **495/495**. Run it with the box load below 5: the archive and combo timing checks fail under heavy load (another job's Blender renders pushed the load average above 15 and failed 6 combo4 checks until it dropped).
+
+**Stills and clip** (box only): `/workspace/l33-badge/build/p4/`. Renders: `/workspace/l33-badge/render_finisher/full/` (N and S re-rendered at 24 samples; the previous full set is in `full_old/`).
+
+**Weak spots left.** The N arm reads as a chunky sleeve with no visible hand (the head is in front of it). The finisher cue is still only a card edge. It is not gated to a Caret upgrade. Mobile uses the same attack button (not separately checked). If two records were both hit by the third hit, the finisher prefers the nearer one but still cones the others.
+
+
 ## 2026-12-15 — l33d: the combo is on main (Noor's own finisher pose, cleaner cards, readable dash read-out)
 
 Danishpreet approved the combo and said "go ahead with fixes" (pt227u). The l33c ENTER finisher (J, J, J, J) is merged to main with four fixes. **Difficulty, damage and timings are unchanged** (finisher recovery is 0.55 s instead of 0.5 s so it matches the new pose).

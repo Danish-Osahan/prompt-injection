@@ -73,13 +73,20 @@ export async function combo4(browser, { ok, st, pi, waitFor, URL_ }) {
   { const ctx = await browser.newContext(DESKTOP); const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
     await page.goto(URL_ + '&combat=1'); await page.waitForFunction(() => window.__pi, null, { timeout: 15000 });
     await waitFor(page, s => s.room === 'office' && !!s.combat, 15000); await sleep(1500);
-    await ev(page, () => { const s = window.__game.scene.getScene('game'); for (const e of s.enemies) if (e.kind !== 'scribble') e.hp = 99; });
+    // only the scribble is in play for hits 1-3; the redline is brought back as the decoy that is nearer to Noor at the moment of the fourth J
+    await ev(page, () => { const s = window.__game.scene.getScene('game'); for (const e of s.enemies) { if (e.kind === 'scribble') continue; e.hp = 99; e.dead = true; try { e.g.setVisible(false); } catch { /* */ } } });
     const s0 = await st(page); const sc = s0.enemies.find(e => e.kind === 'scribble');
     await ev(page, () => { const s = window.__game.scene.getScene('game'); const e = s.enemies.find(n => n.kind === 'scribble'); e.hp = 30; e.pinT = 6; });
-    await pi(page, 'teleport', sc.x - 70, sc.y + 6); await sleep(500);
-    await jj(page, 3); let s = await waitFor(page, t => t.combo4.ready, 700); await sleep(230); await page.keyboard.press('j'); await sleep(900); s = await st(page);
-    // the greybox scribble has its own i-frames, so a landed 4th is not guaranteed here: assert the chain runs and the page stays clean
-    ok('combo4: greybox chain runs (ready after a landed third hit, finisher fires) without errors', s.combo4.n === 1 || !s.combo4.ready, JSON.stringify({ c4: s.combo4, c: cards(s).find(c => c.kind === 'scribble') }));
+    await pi(page, 'teleport', sc.x - 70, sc.y + 6); await sleep(500); await pi(page, 'invuln', 8);
+    await jj(page, 3); let s = await waitFor(page, t => t.combo4.ready, 700); await sleep(150);
+    const scr = (x) => x.enemies.find(e => e.kind === 'scribble');
+    const cue0 = cards(s).find(c => c.kind === 'scribble').cue;
+    // put the decoy 26 px from Noor on the far side from the scribble, so it is the nearest enemy when the fourth J lands
+    await ev(page, () => { const s = window.__game.scene.getScene('game'); const sc = s.enemies.find(n => n.kind === 'scribble'), r = s.enemies.find(n => n.kind === 'redline'); const dx = sc.x - s.x, dy = sc.y - s.y, l = Math.hypot(dx, dy) || 1; r.dead = false; r.hp = 99; try { r.g.setVisible(true); } catch { /* */ } r.pinT = 6; r.x = s.x - 26 * dx / l; r.y = s.y - 26 * dy / l; r.kx = 0; r.ky = 0; });
+    const hp0 = scr(await st(page)).hp;
+    await page.keyboard.press('j'); await sleep(900); s = await st(page);
+    // l33e: the finisher goes to the cued record even while another enemy is nearer: the greybox 4th really lands (3 damage and a slot)
+    ok('combo4: greybox: the third hit cued the scribble card, and the fourth J lands on it for 3 damage and punches a slot (a nearer redline does not steal it)', cue0 && s.combo4.n === 1 && hp0 - scr(s).hp === 3 && cards(s).find(c => c.kind === 'scribble').punches === 1, JSON.stringify({ cue0, hp0, hp1: scr(s).hp, c4: s.combo4, c: cards(s).find(c => c.kind === 'scribble') }));
     ok('combo4: zero page errors (greybox)', errs.length === 0, errs.slice(0, 3).join(' | '));
     await ctx.close(); }
 }
