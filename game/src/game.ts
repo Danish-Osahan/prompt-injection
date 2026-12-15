@@ -1,7 +1,7 @@
 // Prompt Injection, Phase 1 "After Hours" - session 1 playable build.
 // One scene; rooms are built into a throwaway object list and torn down on transition (no loading screens).
 import { StaffCard, STAFF_RECORDS } from './staffCard';
-import { attachCard, cardOf, cardMark, cardDown, revokeFx, revokeIdle, type CardFx } from './enemyCards';
+import { attachCard, cardOf, cardMark, cardDown, cardCue, revokeFx, revokeIdle, type CardFx } from './enemyCards';
 import { HubBadge } from './badge';
 import Phaser from 'phaser';
 import tokens from './tokens.json';
@@ -2876,7 +2876,7 @@ export class GameScene extends Phaser.Scene {
     this.maybeGapReveal();
     this.updateChasmParallax();
     this.glassRain?.update(dt);
-    this.dashCd = Math.max(0, this.dashCd - dt); this.iframes = Math.max(0, this.iframes - dt); this.comboT -= dt; this.swingT -= dt; this.sinceDash += dt;
+    this.dashCd = Math.max(0, this.dashCd - dt); this.iframes = Math.max(0, this.iframes - dt); this.comboT -= dt; if (this.finisherReady && this.comboT <= 0) this.clearFinisherCue(); this.swingT -= dt; this.sinceDash += dt;
 
     // cutscene skip: hold X (or hold the top-right of the screen) after the first viewing
     if (this.cutscene && this.seenEver.includes(this.cutscene.id)) {
@@ -3074,11 +3074,16 @@ export class GameScene extends Phaser.Scene {
   }
   dirVec() { const i = DIRS.indexOf(this.dir); const a = i * Math.PI / 4; return { x: Math.cos(a), y: Math.sin(a) }; }
 
+  /** combo-preview: J, J, J, then a 4th J inside the window punches the card. Ready only if the third hit landed. */
+  finisherReady = false; finisherTargets: Enemy[] = []; combo4N = 0; combo4Whiff = 0;
+  clearFinisherCue() { for (const e of this.finisherTargets) cardCue(e, false); this.finisherTargets = []; this.finisherReady = false; }
   typeAttack() {
     if (this.swingT > 0) return;
+    if (this.finisherReady && this.comboT > 0 && this.combo === 3) { this.finisherPunch(); return; }
+    if (this.finisherReady) this.clearFinisherCue();
     if (this.enemies.some(e => !e.dead && (e.kind !== 'dummy' || this.flags.still))) this.didAttack = true;
     this.combo = this.comboT > 0 ? (this.combo % 3) + 1 : 1;
-    const hit = this.combo; this.comboT = 0.55; this.swingT = hit === 3 ? 0.32 : 0.22;
+    const hit = this.combo; this.comboT = hit === 3 ? 0.62 : 0.55; this.swingT = hit === 3 ? 0.32 : 0.22;   // preview: the third hit keeps the window open 0.30 s past its lockout (hits 1 and 2: 0.33 s)
     // art-v11: auto-aim at the nearest enemy in range (turn to it, small step in if it is just out of reach)
     const tg = this.aimTarget(AIM_R); let v = this.dirVec();
     if (tg) { const dx = tg.x - this.x, dy = tg.y - this.y, l = Math.hypot(dx, dy) || 1; v = { x: dx / l, y: dy / l }; this.dir = DIRS[(Math.round(Math.atan2(v.y, v.x) / (Math.PI / 4)) + 8) % 8]; if (l > 74) this.slide(v.x * Math.min(26, l - 70), v.y * Math.min(26, l - 70)); }
@@ -3100,13 +3105,14 @@ export class GameScene extends Phaser.Scene {
     else this.fxCleave(a0, { heavy: true, glyphs: true });
     const at = hit === 3 ? 90 : 55;
     this.time.delayedCall(at, () => {
-      const struck: Enemy[] = [];
+      const struck: Enemy[] = [], landed: Enemy[] = [];
       for (const e of this.enemies) {
         if (e.dead) continue;
         const dx = e.x - this.x, dy = e.y - this.y, d = Math.hypot(dx, dy);
         let da = Math.abs(Math.atan2(dy, dx) - a0); if (da > Math.PI) da = 2 * Math.PI - da;
-        if (d < 92 && (da < 1.3 || d < 30)) { struck.push(e); this.hurtEnemy(e, hit === 3 ? 2 : 1, v.x * 140, v.y * 140, hit === 3, hit as CardFx); }
+        if (d < 92 && (da < 1.3 || d < 30)) { struck.push(e); const hp0 = e.hp; this.hurtEnemy(e, hit === 3 ? 2 : 1, v.x * 140, v.y * 140, hit === 3, hit as CardFx); if (e.hp < hp0 || e.dead) landed.push(e); }
       }
+      if (hit === 3) { const alive = landed.filter(e => !e.dead && cardOf(e)); if (alive.length && this.comboT > 0) { this.finisherReady = true; this.finisherTargets = alive; for (const e of alive) cardCue(e, true); sfx('combo_ready'); } }
       if (struck.some(e => e.practice) && this.clar) { this.clar.comboHits++; this.comboHits++; if (hit === 3) this.markTut('o11combo'); }
       if (!struck.length) return;
       // Sparks and hit-stop only on contact. Light hits: no zoom, no full-screen flash (ImpactFX light tier).
@@ -3121,6 +3127,30 @@ export class GameScene extends Phaser.Scene {
         // Light hits: a tiny shake only. No zoom, no flash.
         this.cameras.main.shake(hit === 3 ? 110 : 40, hit === 3 ? 0.006 : 0.0015);
       }
+    });
+  }
+  /** combo-preview finisher: a straight thrust of the badge into the card. 0.14 s wind-up, contact, 0.5 s recovery; 3 damage; punches a slot through the card. */
+  finisherPunch() {
+    this.clearFinisherCue(); this.combo = 0; this.comboT = 0; this.combo4N++; this.didAttack = true; this.swingT = 0.5;
+    const tg = this.aimTarget(AIM_R); let v = this.dirVec();
+    if (tg) { const dx = tg.x - this.x, dy = tg.y - this.y, l = Math.hypot(dx, dy) || 1; v = { x: dx / l, y: dy / l }; this.dir = DIRS[(Math.round(Math.atan2(v.y, v.x) / (Math.PI / 4)) + 8) % 8]; if (l > 74) this.slide(v.x * Math.min(26, l - 70), v.y * Math.min(26, l - 70)); }
+    this.slide(v.x * 20, v.y * 20);
+    const sx0 = this.noor.scaleX, sy0 = this.noor.scaleY;
+    try { this.noor.setScale(sx0 * 1.06, sy0 * 0.9); this.tweens.add({ targets: this.noor, scaleX: sx0, scaleY: sy0, duration: 200, ease: 'Quad.easeOut' }); } catch { /* */ }
+    if (this.combat?.usingSheets) this.noor.play(`noor_combo3_${this.dir}`, true); else this.noor.play(`noor_type3_${this.dir}`, true);
+    try { sfx('impact_whoosh', 1); } catch { /* */ }
+    const a0 = Math.atan2(v.y, v.x);
+    this.time.delayedCall(140, () => {
+      const struck: Enemy[] = [];
+      for (const e of this.enemies) {
+        if (e.dead) continue;
+        const dx = e.x - this.x, dy = e.y - this.y, d = Math.hypot(dx, dy);
+        let da = Math.abs(Math.atan2(dy, dx) - a0); if (da > Math.PI) da = 2 * Math.PI - da;
+        if (d < 92 && (da < 1.3 || d < 30)) { struck.push(e); this.hurtEnemy(e, 3, v.x * 260, v.y * 260, true, 'punch'); }
+      }
+      if (!struck.length) { this.combo4Whiff++; return; }
+      this.combat?.onComboHit(3);
+      this.hitStopT = 0.12; this.noor.anims.pause(); this.cameras.main.shake(130, 0.007);
     });
   }
   /** glyph text helper (JetBrains Mono) */
@@ -3284,7 +3314,7 @@ export class GameScene extends Phaser.Scene {
       introMail: !!this.intro?.mailOpen?.(),
       introCursor: this.intro?.cursorState?.() ?? null,
       badge: this.hubBadge?.state() ?? null,
-      accessN: this.accessN, enemyCards: this.enemies.map(e => { const c = cardOf(e); return { kind: e.kind, hasCard: !!c, scratches: c?.scratches.length ?? 0, sticky: c?.sticky ?? -1, fx: c?.fx ?? 0, fxKind: c?.fxKind ?? null, awake: c?.awake ?? null, state: c?.state ?? null }; }),
+      accessN: this.accessN, combo4: { ready: this.finisherReady, n: this.combo4N, whiff: this.combo4Whiff }, enemyCards: this.enemies.map(e => { const c = cardOf(e); return { kind: e.kind, hasCard: !!c, scratches: c?.scratches.length ?? 0, punches: c?.holes.length ?? 0, cue: c?.cue ?? false, sticky: c?.sticky ?? -1, fx: c?.fx ?? 0, fxKind: c?.fxKind ?? null, awake: c?.awake ?? null, state: c?.state ?? null }; }),
       caretChip: this.caretChip ? { visible: this.caretChip.isShown(), key: this.caretChip.currentKey(), verb: this.caretChip.currentVerb() } : null,
       card: (() => { const c = this.guardCard(); return c ? { ...c.testState(), rigText: this.guardRigTextCount(), boxes: [0, 1, 2].map(i => c.wordBox(i)), spot: c.caretSpot(this.caretSel), edge: c.edge() } : null; })(),
       hintChip: (() => { const p = this.prompts.find(q => q.chip?.isShown()); if (!p || !p.chip) return null; const r = p.chip.root; const k = this.hintKeepOut()[0] ?? null; const b = r.getBounds(); return { id: p.id, x: r.x, y: r.y, verb: p.chip.currentVerb(), key: p.chip.currentKey(), keep: k, box: { x0: b.x, y0: b.y, x1: b.right, y1: b.bottom } }; })(),

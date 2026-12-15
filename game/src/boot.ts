@@ -63,7 +63,7 @@ export class BootScene extends Phaser.Scene {
     // GB-11 Draft arena one-shots + the clip-head Draft frames (Blender, art/tools/post24_arena.py)
     for (const k of ['tell', 'tear', 'crumple', 'thup', 'snap', 'defeat']) this.load.audio('sfx_draft_' + k, `assets/sfx/sfx_draft_${k}.ogg`);
     // l31 Cabinet Walls: the drawer slide and the bank slide (cut from the CC0 lift recording) + the archive cabinet cut-out
-    this.load.audio('sfx_drawer', 'assets/sfx/sfx_drawer.ogg'); for (const k of ['sfx_reader_beep', 'sfx_reader_deny', 'sfx_card_crackle', 'sfx_card_scratch']) this.load.audio(k, 'assets/sfx/' + k + '.ogg'); this.load.audio('sfx_wall_slide', 'assets/sfx/sfx_wall_slide.ogg');
+    this.load.audio('sfx_drawer', 'assets/sfx/sfx_drawer.ogg'); for (const k of ['sfx_reader_beep', 'sfx_reader_deny', 'sfx_card_crackle', 'sfx_card_scratch', 'sfx_card_punch', 'sfx_combo_ready']) this.load.audio(k, 'assets/sfx/' + k + '.ogg'); this.load.audio('sfx_wall_slide', 'assets/sfx/sfx_wall_slide.ogg');
     this.load.image('fg_arena_cabinet', 'assets/rooms/fg/arena_cabinet.png');
     for (const k of ['idle', 'open']) this.load.image('draft24_' + k, `assets/draft24/draft_${k}.png`);
     // l26: crisp page-shaped landing shadows + warm page sprites (dropping silhouette and the tossed sheets) for the Draft's toss

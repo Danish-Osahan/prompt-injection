@@ -1,5 +1,11 @@
 # Room 3 audit — The Dark Corridor
 
+## 2026-12-15 — l33c: finisher on the guard card (preview branch)
+
+- A STILL guard can take 1 + 1 + 2 + 3: the finisher punches a slot through its card. A QUICK guard dodges the third hit, so the window never opens.
+
+Still weak: slot plus seven scratches is a busy card at 1x.
+
 ## 2026-12-15 — l33b: guard card readouts
 
 - Scratches are scored grooves (bare card, dark cut, pale lip), thicker than before. A real 1-2-3 leaves 7 strokes.

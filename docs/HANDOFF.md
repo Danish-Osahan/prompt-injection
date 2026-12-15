@@ -1,5 +1,29 @@
 # HANDOFF
 
+## 2026-12-15 — l33c: the ENTER finisher (PREVIEW, branch `combo-preview`, not on main)
+
+Danishpreet asked for an attack combo (pt226u) and wants to see a preview before it goes in the real game. This lives only on the local branch `combo-preview` (branched from 8b90886, the l33b commit). Main does not have it. To merge later: `git merge combo-preview` on main (one commit, touches `game.ts`, `staffCard.ts`, `enemyCards.ts`, `sfx.ts`, `boot.ts`, tests, CREDITS, docs).
+
+**Design.** It builds on the existing 3-hit J combo (1, 1, 2 damage; scratches 2 + 2 + 3 strokes). The new fourth J is the finisher from the old Phase 4 note ("Type gains a 4th hit, Enter"). In story terms Noor presses her badge into the record and **punches a slot clean through the ID card**, and the record goes void: the card gets a rectangular slot (the bar of a real hole punch), dims, kicks back on its clip, and spits a few square paper chips.
+
+**Inputs and timing.**
+- J, J, J, then J again. The third hit must have **landed** (a dodged hit, a miss or an empty swing opens nothing).
+- When the third hit lands, the target's card gets a thin pale edge and a soft tick (`combo_ready`). That is the cue; it goes away when the window closes.
+- Window: opens when the third hit's 0.32 s lockout ends and closes 0.62 s after the third press, so **0.30 s** (hits 1 to 2 and 2 to 3 get 0.33 s). A press inside the lockout is dropped, as for every J hit.
+- Finisher: 0.14 s wind-up to contact (the heavy lunge pose), **0.5 s** recovery, hit stop 0.12 s, shake 130 ms, **3 damage**, knockback 260. The whole chain does 1 + 1 + 2 + 3 = **7** (the STILL guard has 6 HP and dies on the finisher). Same cone and reach as the other hits.
+- A QUICK guard dodges the third hit, so no window opens and it is never punched. Late fourth J: it is just hit 1 of a new chain.
+
+**Code.** `game.ts` `typeAttack` (window flag, `comboT` 0.62 on hit 3) and `finisherPunch`; `staffCard.ts` `setCue` and `punch` (slot drawn with destination-out, rim, cut-edge highlight); `enemyCards.ts` (`'punch'` fx, paper chips); `sfx.ts`/`boot.ts` (two sounds). Test state: `combo4` (ready, n, whiff) and `punches`/`cue` per card.
+
+**Sounds (Kenney Interface Sounds, CC0, logged in CREDITS.md l33c).** `sfx_card_punch` (thump from `drop_002` pitched down 0.78x plus a click from `switch_004`, 0.26 s, peak -1 dBFS, game level 0.5 so about -7 dBFS) and `sfx_combo_ready` (0.11 s from `select_006`, level 0.2).
+
+**Tests.** `tests/combo4.mjs` (16 checks): full chain punches once and costs 7 HP in total, cue and ready flags, late fourth J is hit 1, no window on a dodge or a whiff, QUICK guard never punched, no Arc shapes, sounds loaded, greybox chain, zero page errors. The full playtest is **494/494** (478 on main plus 16 combo4 checks).
+
+**Stills and clip** (box only): `/workspace/l33-badge/build/p2/`.
+
+**Weak spots.** The slot sits over the print and the seven scratches, so the card is busy at 1x. The greybox scribble has its own i-frames and can eat the fourth hit. There is no new Noor animation (the finisher reuses the hit-3 pose). The cue is a card edge only, so you must look at the card to see it. The finisher is not gated to a Caret upgrade yet. Mobile uses the same attack button (not separately checked).
+
+
 ## 2026-12-15 — l33b: weak-spot pass on the badge build
 
 Danishpreet playtested c7b82f4 and asked for the weak spots to be improved (pt226u). Visual and story fixes only; **difficulty, damage and timings are unchanged**.

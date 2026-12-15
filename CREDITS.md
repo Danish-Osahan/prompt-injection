@@ -342,3 +342,14 @@ No new third-party files. Four one-shots are cut and mixed from Kenney's *Interf
 | `scratch_002` (0.14 s, fade-out) | Kenney | CC0 1.0 | https://kenney.nl/assets/interface-sounds | `game/public/assets/sfx/sfx_card_scratch.ogg` (a combo hit scratching a card, and the badge swipe; level 0.3) |
 
 The files were mixed with ffmpeg (mono, 44.1 kHz, peak-normalised to -1 dBFS, Vorbis q4); the in-game levels are the one-shot levels in `src/sfx.ts`, chosen so the peaks sit with the other one-shots (-3 to -8 dBFS). The reader plate, the door shutter, the badge and the card marks are drawn in code (canvas), with no asset files. No AI-generated images, video or audio.
+
+## l33c — ENTER finisher sounds (preview branch), 2026-12-15
+
+No new third-party files. Two one-shots are cut and mixed from Kenney's *Interface Sounds* (CC0 1.0, already credited above; source files on the art box in `_downloads/interface-sounds/Audio/`):
+
+| Asset | Author | License | Source | Shipped as |
+|---|---|---|---|---|
+| `drop_002` (resampled to 0.78x, 0.24 s, high-passed at 70 Hz) mixed with `switch_004` (first 0.12 s, delayed 6 ms) | Kenney | CC0 1.0 | https://kenney.nl/assets/interface-sounds | `game/public/assets/sfx/sfx_card_punch.ogg` (the finisher punching a card; level 0.5, peak about -7 dBFS in game) |
+| `select_006` (first 0.11 s, 50 ms fade-out) | Kenney | CC0 1.0 | https://kenney.nl/assets/interface-sounds | `game/public/assets/sfx/sfx_combo_ready.ogg` (the soft tick when the finisher window opens; level 0.2) |
+
+Mixed with ffmpeg (mono, 44.1 kHz, peak at -1 dBFS, Vorbis q4). The slot and the paper chips are drawn in code.

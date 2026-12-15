@@ -9,6 +9,7 @@ import { combatGreybox } from './combat_greybox.mjs';
 import { corridorSoftlock } from './corridor_softlock.mjs';
 import { archiveSoftlock } from './archive_softlock.mjs';
 import { l33Cards } from './l33_cards.mjs';
+import { combo4 } from './combo4.mjs';
 const PORT = 4175;
 const URL_ = process.env.GAME_URL ?? `http://localhost:${PORT}/?test=1&new=1`;
 const SHOTS = new URL('../screenshots/', import.meta.url).pathname;
@@ -1002,7 +1003,7 @@ async function mobile(browser) {
 const server = await serve();
 const browser = await launch();
 const T11 = { ok, st, pi, waitFor, shot, URL_ };
-try { if (process.env.ONLY_ARCHIVE) { await archiveSoftlock(browser, T11); } else if (process.env.ONLY_SOFTLOCK) { await corridorSoftlock(browser, T11); await archiveSoftlock(browser, T11); } else if (process.env.ONLY_L33) { await l33Cards(browser, T11); } else if (process.env.ONLY_COMBAT) { await combatGreybox(browser, T11); } else if (process.env.ONLY_DESKTOP) { await desktop(browser); } else if (process.env.ONLY_V11) { await office11(browser, { ...T11, URL_: URL_ + '&swap=1' }); } else if (process.env.ONLY_V9) { await office9(browser); } else { if (!process.env.ONLY_LINGER) await desktop(browser); await linger(browser); if (process.env.ONLY_LINGER) { await browser.close(); process.exit(0); } await office11(browser, { ...T11, URL_: URL_ + '&swap=1' }); await combatGreybox(browser, T11); await corridorSoftlock(browser, T11); await archiveSoftlock(browser, T11); await l33Cards(browser, T11); if (process.env.V9) await office9(browser); await mobile(browser); } }
+try { if (process.env.ONLY_ARCHIVE) { await archiveSoftlock(browser, T11); } else if (process.env.ONLY_SOFTLOCK) { await corridorSoftlock(browser, T11); await archiveSoftlock(browser, T11); } else if (process.env.ONLY_COMBO4) { await combo4(browser, T11); } else if (process.env.ONLY_L33) { await l33Cards(browser, T11); await combo4(browser, T11); } else if (process.env.ONLY_COMBAT) { await combatGreybox(browser, T11); } else if (process.env.ONLY_DESKTOP) { await desktop(browser); } else if (process.env.ONLY_V11) { await office11(browser, { ...T11, URL_: URL_ + '&swap=1' }); } else if (process.env.ONLY_V9) { await office9(browser); } else { if (!process.env.ONLY_LINGER) await desktop(browser); await linger(browser); if (process.env.ONLY_LINGER) { await browser.close(); process.exit(0); } await office11(browser, { ...T11, URL_: URL_ + '&swap=1' }); await combatGreybox(browser, T11); await corridorSoftlock(browser, T11); await archiveSoftlock(browser, T11); await l33Cards(browser, T11); await combo4(browser, T11); if (process.env.V9) await office9(browser); await mobile(browser); } }
 catch (e) { ok('playtest ran without exceptions', false, (e && e.message) + ' ' + (e && e.stack)); }
 finally { await browser.close(); server?.kill(); }
 const fails = results.filter(r => !r.pass);

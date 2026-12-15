@@ -7,7 +7,7 @@ import { sfx } from './sfx';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type E = any;
-export type CardFx = 1 | 2 | 3 | 'erase' | 'copy' | 'beam' | 'access';
+export type CardFx = 1 | 2 | 3 | 'erase' | 'copy' | 'beam' | 'access' | 'punch';
 
 const RECORD: Record<string, string> = { scribble: 'e_scribble', note: 'e_note', draft: 'e_draft', redline: 'e_redline', stapler: 'e_stapler' };
 /** Where the circuit ends on each body: a point on the enemy, relative to its feet (x, y). */
@@ -28,8 +28,19 @@ export function cardOf(e: E): StaffCard | undefined {
 export function cardMark(e: E, fx?: CardFx) {
   const c = cardOf(e); if (!c || fx === undefined) return;
   if (fx === 'beam') return;   // Revoke marks the card itself (revokeFx)
+  if (fx === 'punch') { c.punch(); sfx('card_punch'); punchChips(c); return; }
   if (fx === 'erase' || fx === 'copy' || fx === 'access') c.pulse(fx, fx === 'access' ? 520 : 240); else { c.addScratch(fx); sfx('card_scratch'); }
 }
+/** combo-preview: a few square paper chips fly out of the punched slot and fall (no circles; real hole-punch confetti is square-ish). */
+function punchChips(c: StaffCard) {
+  const s = c.scene, p = c.holeWorld();
+  for (let i = 0; i < 6; i++) {
+    const w = 2 + Math.random() * 2.2, ch = s.add.rectangle(p.x + (Math.random() - 0.5) * 12, p.y + (Math.random() - 0.5) * 3, w, w * 0.8, 0xe6e1d2, 1).setDepth(p.y + 400).setAngle(Math.random() * 90);
+    s.tweens.add({ targets: ch, x: ch.x + (Math.random() - 0.5) * 46, y: ch.y + 10 + Math.random() * 26, angle: ch.angle + (Math.random() - 0.5) * 300, alpha: 0, duration: 420 + Math.random() * 220, ease: 'Quad.easeIn', onComplete: () => ch.destroy() });
+  }
+}
+export function cardCue(e: E, on: boolean) { cardOf(e)?.setCue(on); }
+
 /** The enemy is down: its card goes grey and takes a last, heavy scratch. */
 export function cardDown(e: E) {
   const c = cardOf(e); if (!c) return;

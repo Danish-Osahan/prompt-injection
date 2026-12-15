@@ -73,7 +73,7 @@ export class StaffCard {
   readonly rec: StaffRecord;
   private img: Phaser.GameObjects.Image;
   private tex: Phaser.Textures.CanvasTexture;
-  private scene: Phaser.Scene;
+  readonly scene: Phaser.Scene;
   state: CardState = 'hidden';
   words: string[] = [];
   sel = -1;
@@ -376,7 +376,11 @@ export class StaffCard {
   scratches: { pts: number[][]; w: number }[] = [];
   /** 1 -> 0 transient mark strength, and which mark it is */
   fx = 0;
-  fxKind: 'fault' | 'erase' | 'copy' | 'access' = 'fault';
+  fxKind: 'fault' | 'erase' | 'copy' | 'access' | 'punch' = 'fault';
+  /** combo-preview: the finisher punches a clean slot through the card (centre, card units) and the record goes void */
+  holes: { x: number; y: number; w: number; h: number }[] = [];
+  /** combo-preview: the finisher window is open: a thin pale edge round the card */
+  cue = false; private cueA = 1; private cueTw?: Phaser.Tweens.Tween;
   /** -1 no sticky note; 0..1 the slap (note comes in over the face) */
   sticky = -1;
   private fxTw?: Phaser.Tweens.Tween;
@@ -397,8 +401,27 @@ export class StaffCard {
     }
     this.draw();
   }
+  /** Finisher window cue on/off: a pale rectangular edge, breathing, while the next J punches the card. */
+  setCue(on: boolean) {
+    if (on === this.cue) return; this.cue = on; this.cueTw?.stop(); this.cueTw = undefined;
+    if (on) { const o = { k: 0 }; this.cueTw = this.scene.tweens.add({ targets: o, k: 1, duration: 170, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', onUpdate: () => { this.cueA = 0.55 + 0.45 * o.k; this.draw(); } }); }
+    this.draw();
+  }
+  /** The finisher lands: a slot is punched clean through the card, it kicks back on its mount and the record dims (void). */
+  punch() {
+    if (this.holes.length < 2) this.holes.push(this.holes.length === 0 ? { x: 18, y: 12, w: 26, h: 9 } : { x: 23, y: 25, w: 17, h: 6 });
+    this.setCue(false); this.pulse('punch', 190);
+    const r0 = this.root.rotation, k = (this.holes.length % 2 ? 1 : -1) * 0.16;
+    this.scene.tweens.add({ targets: this.root, rotation: { from: r0 + k, to: r0 }, duration: 320, ease: 'Elastic.easeOut' });
+  }
+  /** World centre of the slot (for the paper chips). */
+  holeWorld(): { x: number; y: number } {
+    const h = this.holes[this.holes.length - 1] ?? { x: 31, y: 16, w: 0, h: 0 }, s = this.rec.scale;
+    const p = this.root.getWorldTransformMatrix().transformPoint((h.x + h.w / 2 - CARD_W / 2) * s, (h.y + h.h / 2 - CARD_H) * s);
+    return { x: p.x, y: p.y };
+  }
   /** A short transient mark: 'fault' (Revoke), 'erase' (backspace) or 'copy' (paste). */
-  pulse(kind: 'fault' | 'erase' | 'copy' | 'access', ms = 260) {
+  pulse(kind: 'fault' | 'erase' | 'copy' | 'access' | 'punch', ms = 260) {
     this.fxKind = kind; this.fx = 1; this.fxTw?.stop();
     const o = { k: 1 };
     this.fxTw = this.scene.tweens.add({ targets: o, k: 0, duration: ms, ease: 'Linear', onUpdate: () => { this.fx = o.k; this.draw(); }, onComplete: () => { this.fx = 0; this.draw(); } });
@@ -413,7 +436,7 @@ export class StaffCard {
     this.draw();
   }
   private overlay() {
-    if (!this.scratches.length && this.fx <= 0.01 && this.sticky < 0) return;
+    if (!this.scratches.length && this.fx <= 0.01 && this.sticky < 0 && !this.holes.length && !this.cue) return;
     const c = this.tex.getContext(), s = SS, ox = PAD * s, oy = PAD * s, W = CARD_W * s, H = CARD_H * s;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.save(); c.beginPath(); c.roundRect(ox, oy, W, H, 2 * s); c.clip();
@@ -439,6 +462,8 @@ export class StaffCard {
         const bx = ox + W * f - 8 * s;   // the eraser band runs right to left
         const eg = c.createLinearGradient(bx, 0, bx + 16 * s, 0); eg.addColorStop(0, 'rgba(238,232,218,0)'); eg.addColorStop(0.35, 'rgba(238,232,218,0.95)'); eg.addColorStop(1, 'rgba(238,232,218,0.95)');
         c.fillStyle = eg; c.fillRect(bx, oy + 5 * s, 16 * s, 25 * s);
+      } else if (this.fxKind === 'punch') {   // the strike: a hard white pop over the face
+        c.fillStyle = `rgba(255,255,255,${0.6 * f})`; c.fillRect(ox, oy, W, H);
       } else if (this.fxKind === 'access') {   // the dash: her badge taps the record, a hairline of light sweeps the magstripe
         const ax = ox + W * (1 - f);
         const fa = Math.min(1, f * 1.5);
@@ -450,7 +475,14 @@ export class StaffCard {
         c.fillStyle = `rgba(196,248,255,${0.22 * f})`; c.fillRect(ox, oy, W, H);
       }
     }
+    if (this.holes.length) { c.fillStyle = 'rgba(30,34,42,0.2)'; c.fillRect(ox, oy, W, H); }   // a voided record is a little duller
     c.restore();
+    for (const h of this.holes) {   // the punched slot: a dark rim, then clear through to whatever is behind the card
+      c.fillStyle = 'rgba(6,8,12,0.9)'; c.fillRect(ox + (h.x - 1) * s, oy + (h.y - 1) * s, (h.w + 2) * s, (h.h + 2) * s);
+      c.save(); c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; c.fillRect(ox + h.x * s, oy + h.y * s, h.w * s, h.h * s); c.restore();
+      c.fillStyle = 'rgba(240,236,224,0.9)'; c.fillRect(ox + (h.x - 1) * s, oy + (h.y + h.h) * s, (h.w + 2) * s, 0.8 * s);   // the cut edge of the card catches the light
+    }
+    if (this.cue) { c.save(); c.strokeStyle = `rgba(206,250,254,${this.cueA})`; c.lineWidth = 1.4 * s; c.beginPath(); c.roundRect(ox - 0.9 * s, oy - 0.9 * s, W + 1.8 * s, H + 1.8 * s, 2.4 * s); c.stroke(); c.restore(); }
     if (this.fx > 0.01 && this.fxKind === 'copy') {   // paste: the edge of a second sheet lands over the card
       const f = this.fx, d = 3 * (1 - f) * s;
       c.save(); c.strokeStyle = `rgba(170,240,250,${0.85 * f})`; c.lineWidth = 1.1 * s; c.beginPath(); c.roundRect(ox + 2.2 * s - d, oy - 2.2 * s + d, W, H, 2 * s); c.stroke(); c.restore();
