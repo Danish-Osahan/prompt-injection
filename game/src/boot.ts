@@ -39,7 +39,7 @@ export class BootScene extends Phaser.Scene {
     for (const p of O11_PROPS) if (p.fg) this.load.image('o11fg_' + p.name, A(p.fg));
     O11_DOOR.frames.forEach((f, i) => this.load.image('o11door_' + i, A(f))); this.load.image('o11_dummy', A(O11_DUMMY.img));
     // art-v12 attack set (combat greybox / wire-in). Loaded always; used when ?combat=1.
-    const A12 = ['noor_combo1', 'noor_combo2', 'noor_combo3', 'noor_peel', 'noor_throw', 'noor_charge_in', 'noor_charge_hold', 'noor_release', 'noor_shield', 'noor_windup'];
+    const A12 = ['noor_combo1', 'noor_combo2', 'noor_combo3', 'noor_peel', 'noor_throw', 'noor_charge_in', 'noor_charge_hold', 'noor_release', 'noor_shield', 'noor_windup', 'noor_finisher'];
     for (const s of A12) this.load.atlas(s, `assets/sprites12/${s}.png`, `assets/sprites12/${s}.json`);
     for (const i of ['hp_on', 'hp_off', 'floor_mark']) this.load.image(i, `assets/icons/${i}.png`);
     // Impact lab FX (CC0 Kenney + original soft particles) + SFX
@@ -91,14 +91,18 @@ export class BootScene extends Phaser.Scene {
       }
     }
     // sprites12 attack anims (per-frame duration is applied in combat when playing)
-    for (const s of ['noor_combo1', 'noor_combo2', 'noor_combo3', 'noor_peel', 'noor_throw', 'noor_charge_in', 'noor_charge_hold', 'noor_release', 'noor_shield', 'noor_windup']) {
+    for (const s of ['noor_combo1', 'noor_combo2', 'noor_combo3', 'noor_peel', 'noor_throw', 'noor_charge_in', 'noor_charge_hold', 'noor_release', 'noor_shield', 'noor_windup', 'noor_finisher']) {
       if (!this.textures.exists(s)) continue;
       const names = this.textures.get(s).getFrameNames();
       const dirs = new Set(names.map(n => n.split('_').slice(-2, -1)[0]));
       const once = s !== 'noor_charge_hold';
       for (const d of dirs) {
         const frames = names.filter(n => n.split('_').slice(-2, -1)[0] === d).sort();
-        this.anims.create({ key: `${s}_${d}`, frames: frames.map(f => ({ key: s, frame: f })), frameRate: 18, repeat: once ? 0 : -1 });
+        // the finisher carries its own per-frame timing (ms, art/tools/pack14.py: quick coil, 30 ms smear, contact at 150 ms, 580 ms total).
+        // Phaser frame durations are not reliable here, so each frame is repeated on a 10 ms tick (100 fps).
+        const fin = s === 'noor_finisher' ? [55, 70, 28, 55, 120, 60, 70, 60, 60] : null;
+        const seq = fin ? frames.flatMap((f, i) => Array.from({ length: Math.max(1, Math.round(fin[i] / 10)) }, () => ({ key: s, frame: f }))) : frames.map(f => ({ key: s, frame: f }));
+        this.anims.create({ key: `${s}_${d}`, frames: seq, frameRate: fin ? 100 : 18, repeat: once ? 0 : -1 });
       }
     }
     this.scene.start(shouldSkipTitle() ? 'game' : 'title');

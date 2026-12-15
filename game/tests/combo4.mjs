@@ -35,7 +35,10 @@ export async function combo4(browser, { ok, st, pi, waitFor, URL_ }) {
     let s = await waitFor(page, t => t.combo4.ready, 700);
     ok('combo4: a landed third hit opens the finisher window (ready flag and the card edge cue)', s.combo4.ready && cards(s)[0].cue, JSON.stringify({ c4: s.combo4, c: cards(s)[0] }));
     await sleep(230);   // the window is 0.32..0.62 s after the third press; ready shows from about 0.1-0.2 s
-    await page.keyboard.press('j'); await sleep(900); s = await st(page);
+    await page.keyboard.press('j'); await sleep(200);
+    const fa = await ev(page, () => ({ a: window.__pi.noorAnim(), n: window.__game.anims.exists('noor_finisher_E') ? new Set(window.__game.anims.get('noor_finisher_E').frames.map(f => f.textureFrame)).size : 0 }));
+    ok('combo4: the fourth J plays Noor\'s own finisher pose (noor_finisher, 9 frames), not the hit-3 spin', /^noor_finisher_/.test(fa.a.key) && fa.n === 9, JSON.stringify(fa));
+    await sleep(720); s = await st(page);
     ok('combo4: the fourth J punches a slot through the card (1 hole, cue off)', cards(s)[0].punches === 1 && !cards(s)[0].cue && s.combo4.n === 1, JSON.stringify({ c4: s.combo4, c: cards(s)[0] }));
     ok('combo4: damage is 1 + 1 + 2 + 3 (12 -> 5)', guard(s).hp === 5, 'hp ' + guard(s).hp);
     const arcs1 = await ev(page, () => window.__game.scene.getScene('game').children.list.filter(o => o.type === 'Arc').length);

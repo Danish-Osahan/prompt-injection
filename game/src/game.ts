@@ -1011,7 +1011,7 @@ export class GameScene extends Phaser.Scene {
     this.shadow = this.add.ellipse(0, 0, 40, 12, 0x000000, 0.22); this.objs.push(this.shadow);   // art-v10: soft AO only (the contact shadow is rendered into the sprite)
     this.noor = this.add.sprite(0, 0, 'noor_idle').setOrigin(96 / 192, 160 / 192); this.objs.push(this.noor);
     this.noor.play('noor_idle_S');
-    this.noor.on('animationcomplete', (a: Phaser.Animations.Animation) => { if (/^noor_(attack|dash|type|combo|peel|throw|release|charge_in)/.test(a.key)) this.noor.play(`noor_idle_${this.dir}`); });
+    this.noor.on('animationcomplete', (a: Phaser.Animations.Animation) => { if (/^noor_(attack|dash|type|combo|finisher|peel|throw|release|charge_in)/.test(a.key)) this.noor.play(`noor_idle_${this.dir}`); });
     this.caret = this.add.sprite(0, 0, 'caret_idle').setScale(0.45).setOrigin(0.5, 0.83).play('caret_idle_S').setVisible(false); this.objs.push(this.caret);
     // One Caret on screen: the sprite is only a position/visibility anchor, the I-beam mark is what you see.
     const cp = this.save.checkpoint;
@@ -2969,7 +2969,7 @@ export class GameScene extends Phaser.Scene {
     // Combat loops hold only while they are still playing. Reaction poses
     // (shield / surprise / look) hold while still AND locked; movement always wins.
     // Wind-up keeps its last frame only while the throw wind-up is actually on.
-    const combatHold = /^noor_(attack|dash|type|combo|peel|throw|release|charge)/.test(cur) && this.noor.anims.isPlaying;
+    const combatHold = /^noor_(attack|dash|type|combo|finisher|peel|throw|release|charge)/.test(cur) && (this.noor.anims.isPlaying || this.noor.anims.isPaused);   // a hit-stop pause keeps the contact frame (it used to drop to idle)
     const windHold = winding && /windup/.test(cur) && !steering;
     const reactKey = /^noor_(phone|shadow|surprise|look|shield)/.test(cur);
     const locked = !!this.noor.getData('poseLock') || !!this.noor.getData('chargeReact');
@@ -3131,16 +3131,18 @@ export class GameScene extends Phaser.Scene {
   }
   /** combo-preview finisher: a straight thrust of the badge into the card. 0.14 s wind-up, contact, 0.5 s recovery; 3 damage; punches a slot through the card. */
   finisherPunch() {
-    this.clearFinisherCue(); this.combo = 0; this.comboT = 0; this.combo4N++; this.didAttack = true; this.swingT = 0.5;
+    this.clearFinisherCue(); this.combo = 0; this.comboT = 0; this.combo4N++; this.didAttack = true; this.swingT = 0.55;
     const tg = this.aimTarget(AIM_R); let v = this.dirVec();
     if (tg) { const dx = tg.x - this.x, dy = tg.y - this.y, l = Math.hypot(dx, dy) || 1; v = { x: dx / l, y: dy / l }; this.dir = DIRS[(Math.round(Math.atan2(v.y, v.x) / (Math.PI / 4)) + 8) % 8]; if (l > 74) this.slide(v.x * Math.min(26, l - 70), v.y * Math.min(26, l - 70)); }
     this.slide(v.x * 20, v.y * 20);
     const sx0 = this.noor.scaleX, sy0 = this.noor.scaleY;
     try { this.noor.setScale(sx0 * 1.06, sy0 * 0.9); this.tweens.add({ targets: this.noor, scaleX: sx0, scaleY: sy0, duration: 200, ease: 'Quad.easeOut' }); } catch { /* */ }
-    if (this.combat?.usingSheets) this.noor.play(`noor_combo3_${this.dir}`, true); else this.noor.play(`noor_type3_${this.dir}`, true);
+    // her own pose (art-v14 noor_finisher: straight badge press, no spin); the old sheets only if it is missing
+    if (this.anims.exists(`noor_finisher_${this.dir}`)) this.noor.play(`noor_finisher_${this.dir}`, true);
+    else if (this.combat?.usingSheets) this.noor.play(`noor_combo3_${this.dir}`, true); else this.noor.play(`noor_type3_${this.dir}`, true);
     try { sfx('impact_whoosh', 1); } catch { /* */ }
     const a0 = Math.atan2(v.y, v.x);
-    this.time.delayedCall(140, () => {
+    this.time.delayedCall(150, () => {   // the sprite's contact frame (index 3) starts 153 ms in
       const struck: Enemy[] = [];
       for (const e of this.enemies) {
         if (e.dead) continue;
@@ -3282,7 +3284,7 @@ export class GameScene extends Phaser.Scene {
       if (e.dead || e.practice || this.accessSeen.has(e)) continue;
       if (Math.hypot(e.x - this.x, (e.y - this.y) * 1.2) > 96) continue;
       const c = cardOf(e); if (!c) continue;
-      this.accessSeen.add(e); c.pulse('access', 520); any = true; this.accessN++;
+      this.accessSeen.add(e); c.pulse('access', 760); any = true; this.accessN++;
     }
     if (any) sfx('reader_beep', 0.14);
   }

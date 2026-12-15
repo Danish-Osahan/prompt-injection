@@ -29,7 +29,7 @@ export function cardMark(e: E, fx?: CardFx) {
   const c = cardOf(e); if (!c || fx === undefined) return;
   if (fx === 'beam') return;   // Revoke marks the card itself (revokeFx)
   if (fx === 'punch') { c.punch(); sfx('card_punch'); punchChips(c); return; }
-  if (fx === 'erase' || fx === 'copy' || fx === 'access') c.pulse(fx, fx === 'access' ? 520 : 240); else { c.addScratch(fx); sfx('card_scratch'); }
+  if (fx === 'erase' || fx === 'copy' || fx === 'access') c.pulse(fx, fx === 'access' ? 760 : 240); else { c.addScratch(fx); sfx('card_scratch'); }
 }
 /** combo-preview: a few square paper chips fly out of the punched slot and fall (no circles; real hole-punch confetti is square-ish). */
 function punchChips(c: StaffCard) {

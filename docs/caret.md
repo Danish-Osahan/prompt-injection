@@ -93,6 +93,6 @@ DOOR IS LOCKED AND LOUD
 
 **Revoke (l33).** Hold J is Revoke, not a beam: a thin circuit trace runs out of the target's own ID card (see `docs/story/power-rewrite.md`). It is short, square-cornered, with no rings. A QUICK guard slides out of it like a combo hit. Combo hits scratch the card, Fern's root is a sticky note on it, backspace wipes the print and paste lays a second sheet over it.
 
-**l33b.** Scratches are scored grooves, 7 strokes for a full 1-2-3. Dashing past a record taps its card (a hairline reads out along the magstripe once), because her badge still has access. No gameplay effect.
+**l33b.** Scratches are scored grooves (7 strokes for a full 1-2-3 at l33b; 4 since l33d: 1 + 1 + 2). Dashing past a record taps its card (a hairline reads out along the magstripe once), because her badge still has access. No gameplay effect.
 
-**l33c (preview branch only).** J, J, J, J: the fourth press after a landed third hit punches a slot through the card (3 damage). The card shows a pale edge while the window is open.
+**l33c.** J, J, J, J: the fourth press after a landed third hit punches a slot through the card (3 damage). The card shows a pale edge while the window is open.

@@ -41,7 +41,7 @@ export async function l33Cards(browser, { ok, st, pi, waitFor, URL_ }) {
     await sleep(500); await pi(page, 'teleport', g1.x - 95, g1.y + 6); await sleep(300);
     for (let i = 1; i <= 3; i++) { await page.keyboard.press('j'); await sleep(i < 3 ? 330 : 700); }   // inside the 0.55 s combo window: a real 1-2-3
     s = await st(page); const g2 = s.enemies.find(e => e.kind === 'dummy');
-    ok('l33: combo hits scratch the print off the card (2 + 2 + 3 strokes)', cards(s)[0].scratches === 7 && g2.hp === 2, JSON.stringify({ hp: g2.hp, sc: cards(s)[0].scratches }));
+    ok('l33: combo hits scratch the print off the card (1 + 1 + 2 strokes)', cards(s)[0].scratches === 4 && g2.hp === 2, JSON.stringify({ hp: g2.hp, sc: cards(s)[0].scratches }));
     const sc1 = cards(s)[0].scratches, hp1 = g2.hp;
     ok('l33b: no pale hit-flash box is left over the guard after the combo', await ev(page, () => { const sc = window.__game.scene.getScene('game'); const e = sc.enemies.find(n => n.kind === 'dummy'); const fl = e.g.getData('fig').getData('flash'); return !fl || fl.alpha < 0.01; }));
     await sleep(700);

@@ -39,7 +39,7 @@ export const STAFF_RECORDS: Record<string, StaffRecord> = {
   e_note: { line: 'NOTE IS LOOSE', anchor: { x: 6, y: 2 }, scale: 0.8, mount: 'clip', name: 'NOTE', tilt: -0.08 },
   e_draft: { line: 'DRAFT IS WEAK', anchor: { x: -16, y: -20 }, scale: 0.95, mount: 'clip', name: 'DRAFT', tilt: -0.03 },
   e_redline: { line: 'REDLINE IS FAST', anchor: { x: 9, y: -26 }, scale: 0.78, mount: 'clip', name: 'REDLINE', tilt: 0.1 },
-  e_stapler: { line: 'STAPLER IS ARMED', anchor: { x: 3, y: 8 }, scale: 0.76, mount: 'clip', name: 'STAPLER', tilt: -0.05 },
+  e_stapler: { line: 'STAPLER IS ARMED', anchor: { x: -1, y: 27 }, scale: 0.7, mount: 'clip', name: 'STAPLER', tilt: -0.05 },
   // the hub: Noor's own badge, hung on the coat stand (badge.ts)
   h_badge: { line: 'NOOR IS ACTIVE', anchor: { x: 0, y: 0 }, scale: 0.95, mount: 'lanyard', name: 'NOOR', tilt: -0.05 },
   a_dez: { line: 'DEZ IS ASLEEP', anchor: { x: 0, y: 0 }, scale: 1.35, mount: 'lanyard', name: 'DEZ', tilt: -0.05 },
@@ -391,9 +391,10 @@ export class StaffCard {
     if (this.scratches.length >= 12) return;
     let seed = 91 + hit * 53 + this.scratches.length * 7;
     const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
-    const lines: number[][][] = hit <= 1 ? [[[5, 5], [31, 21]], [[24, 6], [50, 23]]]
-      : hit === 2 ? [[[57, 9], [32, 24]], [[45, 5], [19, 25]]]
-      : [[[3, 11], [59, 18]], [[5, 26], [58, 12]], [[30, 4], [38, 30]]];
+    // l33d: one stroke for hits 1 and 2, two for the heavy third (4 in a full chain): a slotted card must still read as a card
+    const lines: number[][][] = hit <= 1 ? [[[5, 5], [31, 21]]]
+      : hit === 2 ? [[[57, 9], [32, 24]]]
+      : [[[3, 11], [59, 18]], [[5, 27], [58, 13]]];
     for (const [a, b] of lines) {
       const n = 6, pts: number[][] = [];
       for (let i = 0; i <= n; i++) { const u = i / n; pts.push([a[0] + (b[0] - a[0]) * u + (rnd() - 0.5) * 1.6, a[1] + (b[1] - a[1]) * u + (rnd() - 0.5) * 1.6]); }
@@ -443,13 +444,17 @@ export class StaffCard {
     const g = c.createLinearGradient(ox, 0, ox + W, 0);
     const k = this.awake ? 1 : 0.9;
     g.addColorStop(0, `rgb(${Math.round(126 * k)},${Math.round(130 * k)},${Math.round(131 * k)})`); g.addColorStop(0.5, `rgb(${Math.round(156 * k)},${Math.round(151 * k)},${Math.round(143 * k)})`); g.addColorStop(1, `rgb(${Math.round(176 * k)},${Math.round(162 * k)},${Math.round(142 * k)})`);
+    const slotted = this.holes.length > 0;   // once the slot is punched the old scratches fall back: thinner, fainter, no bright lip
     for (const sc of this.scratches) {
+      c.save(); if (slotted) c.globalAlpha = 0.38;
       const path = (dx: number, dy: number) => { c.beginPath(); sc.pts.forEach((p, i) => { const X = ox + (p[0] + dx) * s, Y = oy + (p[1] + dy) * s; if (i) c.lineTo(X, Y); else c.moveTo(X, Y); }); };
       c.lineCap = 'round'; c.lineJoin = 'round';
       // a scored groove: the print is scraped to bare card, a dark cut runs down the middle, a pale lip catches the light
-      path(0, 0); c.strokeStyle = g; c.lineWidth = (sc.w + 1.0) * s; c.stroke();
-      path(0.15, 0.2); c.strokeStyle = 'rgba(8,10,16,0.96)'; c.lineWidth = (sc.w * 0.8 + 0.3) * s; c.stroke();
-      path(0.9, -0.95); c.strokeStyle = 'rgba(252,248,236,0.95)'; c.lineWidth = 0.6 * s; c.stroke();
+      const sw = slotted ? sc.w * 0.6 : sc.w;
+      path(0, 0); c.strokeStyle = g; c.lineWidth = (sw + 1.0) * s; c.stroke();
+      path(0.15, 0.2); c.strokeStyle = 'rgba(8,10,16,0.96)'; c.lineWidth = (sw * 0.8 + 0.3) * s; c.stroke();
+      if (!slotted) { path(0.9, -0.95); c.strokeStyle = 'rgba(252,248,236,0.95)'; c.lineWidth = 0.6 * s; c.stroke(); }
+      c.restore();
     }
     if (!this.awake && this.scratches.length) { c.fillStyle = 'rgba(34,38,46,0.3)'; c.fillRect(ox, oy, W, H); }
     if (this.fx > 0.01) {
@@ -465,12 +470,15 @@ export class StaffCard {
       } else if (this.fxKind === 'punch') {   // the strike: a hard white pop over the face
         c.fillStyle = `rgba(255,255,255,${0.6 * f})`; c.fillRect(ox, oy, W, H);
       } else if (this.fxKind === 'access') {   // the dash: her badge taps the record, a hairline of light sweeps the magstripe
-        const ax = ox + W * (1 - f);
-        const fa = Math.min(1, f * 1.5);
-        c.fillStyle = `rgba(196,248,255,${0.16 * fa})`; c.fillRect(ox, oy, W, H);
-        c.fillStyle = `rgba(100,236,246,${0.9 * fa})`; c.fillRect(ox, oy + 2.5 * s, Math.max(0, ax - ox), 3.25 * s);   // the stripe reads out, left to right
-        c.fillStyle = `rgba(248,255,255,${fa})`; c.fillRect(ax, oy + 1.6 * s, 1.0 * s, 5.2 * s);
-        c.fillStyle = `rgba(190,250,255,${0.7 * fa})`; c.fillRect(ox + 2 * s, oy + 0.4 * s, Math.max(0, ax - ox - 2 * s), 0.6 * s);
+        // l33d: the read-out is easier to catch: a wider band that sweeps over the first 55 % and then STAYS lit (fading over the last 45 %),
+        // with a square 'accepted' tick at the right end of the stripe
+        const p = Math.min(1, (1 - f) / 0.55), ax = ox + W * p;
+        const fa = Math.min(1, f / 0.45);
+        c.fillStyle = `rgba(196,248,255,${0.2 * fa})`; c.fillRect(ox, oy, W, H);
+        c.fillStyle = `rgba(104,238,248,${fa})`; c.fillRect(ox, oy + 1.8 * s, Math.max(0, ax - ox), 4.8 * s);   // the stripe reads out, left to right
+        c.fillStyle = `rgba(250,255,255,${fa})`; c.fillRect(ax - 1.6 * s, oy + 1.2 * s, 2.2 * s, 6.0 * s);
+        c.fillStyle = `rgba(190,250,255,${0.85 * fa})`; c.fillRect(ox + 2 * s, oy + 0.3 * s, Math.max(0, ax - ox - 2 * s), 0.8 * s);
+        if (p >= 1) { c.fillStyle = `rgba(206,255,224,${fa})`; c.fillRect(ox + W - 6.5 * s, oy + 2.6 * s, 3.2 * s, 3.2 * s); }
       } else {
         c.fillStyle = `rgba(196,248,255,${0.22 * f})`; c.fillRect(ox, oy, W, H);
       }
@@ -525,8 +533,10 @@ export class StaffCard {
       c.closePath();
       c.fillStyle = `rgba(14,15,18,${a})`; c.fill();
     };
-    pass(0, h * 0.62, 0.95);
-    pass(h * 0.36, h * 0.64, 0.9);
+    // l33d: on the small enemy cards two heavy passes fuse into one black smudge; use a single lighter pass there, and fade it once the slot is cut
+    const small = this.rec.scale < 0.9, k = this.holes.length ? 0.45 : 1;
+    if (small) pass(h * 0.12, h * 0.74, 0.7 * k);
+    else { pass(0, h * 0.62, 0.95 * k); pass(h * 0.36, h * 0.64, 0.9 * k); }
     c.fillStyle = 'rgba(255,255,255,0.06)'; c.fillRect(x + 1.5 * SS, y + 0.6 * SS, w - 3 * SS, 0.5 * SS);
   }
 }

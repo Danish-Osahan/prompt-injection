@@ -95,6 +95,17 @@ PLAN = {
             F(c=.55, lean=14, tw=-30, ar=D(1, -.25, .05), al=D(-.6, .6, -.5), yaw=360, dz=-.04, step=10, ev='hit'), F(c=.55, lean=13, tw=-30, ar=D(1, -.22, 0), al=D(-.6, .6, -.5), yaw=360, dz=-.04, step=10),
             F(c=.4, lean=8, tw=-18, ar=D(.7, 0, -.5), al=D(-.3, .5, -.8), yaw=360, dz=-.03, step=10), F(c=.25, lean=2, tw=-6, ar=D(.3, .3, -.9), yaw=360, dz=-.015, step=10),
             F(c=.1, lean=-1, tw=0, ar=D(.1, .35, -1), yaw=360, step=10), F(yaw=360, step=10)],
+ # l33d FINISHER (the ENTER press): no spin. She draws the badge hand back to her chest (0-1), steps in on a low straight press (smear 2),
+ # CONTACT 3 (arm fully forward at the card, lean in), hold 4 (pressed), recovery 5-8. Straight line, planted feet: the opposite of combo3's spin.
+ 'finisher': [F(c=.35, lean=-4, tw=18, ar=D(-.3, .5, -.5), al=D(.5, -.35, -.5), dz=-.015),
+              F(c=.55, lean=-9, tw=30, ar=D(-.75, .35, .15), al=D(.6, -.45, -.35), dz=-.035, hd=-3),
+              F(c=.5, lean=8, tw=6, ar=D(.75, .1, .12), al=D(.2, -.3, -.7), sm=True, dz=-.04, step=4),
+              F(c=.5, lean=19, tw=-14, ar=D(1, 0, .12), sr=1.12, al=D(-.5, .55, -.6), dz=-.05, step=8, ev='hit'),
+              F(c=.5, lean=20, tw=-15, ar=D(1, 0, .1), sr=1.15, al=D(-.5, .55, -.6), dz=-.05, step=9),
+              F(c=.4, lean=12, tw=-9, ar=D(.8, .02, -.25), sr=1.04, al=D(-.3, .5, -.75), dz=-.035, step=9),
+              F(c=.3, lean=6, tw=-4, ar=D(.5, .2, -.65), al=D(-.1, .4, -.9), dz=-.02, step=9),
+              F(c=.15, lean=2, tw=-1, ar=D(.25, .3, -.9), dz=-.01, step=9),
+              F(step=9)],
  # reach-and-peel: reach 0-3, pinch 4, tug 5, peel (pull back) 6-7, settle 8-9
  'peel': [F(lean=4, hd=6, ar=D(.2, .4, -1)), F(c=.15, lean=-2, ar=D(-.3, .4, -.9), pinch=1), F(c=.2, lean=12, ar=D(.9, .2, -.2), pinch=1, step=4),
           F(c=.25, lean=16, ar=D(1, .1, .05), pinch=1, step=6, hd=6), F(c=.25, lean=16, ar=D(1, .1, .05), pinch=0, step=6, hd=6, ev='pinch'),
@@ -379,7 +390,7 @@ for an in want:
     META[an] = {'frames': len(plan), 'events': {str(k): f['ev'] for k, f in enumerate(plan) if f['ev']}, 'smear': [k for k, f in enumerate(plan) if f['sm']],
                 'step_px': [f['step'] for f in plan], 'loop': an in LOOPS, 'hand': {}}
     for dn in DIRS:
-        yaw0 = R(ROT[dn] + (CHEAT.get(dn, 0) if an in (BEAM | STEAL) else 0)); hands = []
+        yaw0 = R(ROT[dn] + (CHEAT.get(dn, 0) if an in (BEAM | STEAL | {'finisher'}) else 0)); hands = []
         for k, f in enumerate(plan[:int(os.environ.get('NMAX', 99))]):
             path = os.path.join(OUT, '%s_%s_%02d.png' % (an, dn, k))
             if f['sm'] and k > 0:

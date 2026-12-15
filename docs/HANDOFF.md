@@ -1,27 +1,44 @@
 # HANDOFF
 
-## 2026-12-15 — l33c: the ENTER finisher (PREVIEW, branch `combo-preview`, not on main)
+## 2026-12-15 — l33d: the combo is on main (Noor's own finisher pose, cleaner cards, readable dash read-out)
 
-Danishpreet asked for an attack combo (pt226u) and wants to see a preview before it goes in the real game. This lives only on the local branch `combo-preview` (branched from 8b90886, the l33b commit). Main does not have it. To merge later: `git merge combo-preview` on main (one commit, touches `game.ts`, `staffCard.ts`, `enemyCards.ts`, `sfx.ts`, `boot.ts`, tests, CREDITS, docs).
+Danishpreet approved the combo and said "go ahead with fixes" (pt227u). The l33c ENTER finisher (J, J, J, J) is merged to main with four fixes. **Difficulty, damage and timings are unchanged** (finisher recovery is 0.55 s instead of 0.5 s so it matches the new pose).
 
-**Design.** It builds on the existing 3-hit J combo (1, 1, 2 damage; scratches 2 + 2 + 3 strokes). The new fourth J is the finisher from the old Phase 4 note ("Type gains a 4th hit, Enter"). In story terms Noor presses her badge into the record and **punches a slot clean through the ID card**, and the record goes void: the card gets a rectangular slot (the bar of a real hole punch), dims, kicks back on its clip, and spits a few square paper chips.
+1. **Card clutter** (`staffCard.ts`). Fewer scratches: **one stroke for hit 1, one for hit 2, two for the heavy hit 3 (4 in a full chain, was 7)**. Once the slot is punched the old scratches fall back (38 % alpha, 60 % width, no bright lip), so the slot is the one thing that reads. On the small enemy cards (record scale < 0.9) the hidden-state ink bar is **one lighter pass** (alpha 0.7) instead of two heavy ones that fused into a black smudge, and it fades to 45 % once the card is slotted.
+2. **Noor's own finisher pose** (`noor_finisher`, art-v14). A straight badge press, no spin: she draws the badge hand to her chest (frames 0-1), steps in on a smear (2), **contact** on frame 3 (arm straight at the card, lean in), holds it (4) and recovers (5-8). 9 frames, 8 directions, 192 px, same Blender rig, camera, lights and packer as her other sheets (`art/tools/noor12.py` `PLAN['finisher']`, packed with the new `art/tools/pack14.py`; N/S rows use the CHEAT yaw so the arm reads). Frame times 55/70/28/55/120/60/70/60/60 ms; contact at 150 ms, 580 ms in total. `boot.ts` repeats each frame on a 10 ms tick because Phaser's per-frame duration was not reliable (the anim used to end after about 200 ms). `finisherPunch` plays it with a fallback to the hit-3 sheet if the texture is missing, contact at 150 ms, `swingT` 0.55. No AI art, nothing downloaded, nothing new to credit beyond the CREDITS.md note.
+   - **Related fix.** `combatHold` in `update` now also holds while the sprite is paused for hit stop (before, a hit-stop pause dropped Noor to idle on the contact frame for every attack; the finisher exposed it).
+3. **Stapler card** (`STAFF_RECORDS.e_stapler`): anchor (-1, 27), scale 0.70 (was (3, 8), 0.76). The card now hangs below the stapler like a tag, so the body reads.
+4. **Dash read-out** (`staffCard.ts` `overlay`, `access`). 760 ms (was 520). The band is taller (4.8 px), the sweep takes the first 55 %, then the stripe **stays lit** and fades over the rest, and a small square "accepted" tick lights at the right end of the stripe. Still no circles or text.
+
+**Tests.** `combo4.mjs` has a new check (the fourth J plays `noor_finisher`, 9 distinct frames, not the hit-3 spin): 17 checks. The l33 scratch check now asserts **4** strokes. Full playtest **PLAYCOUNT**.
+
+**Stills and clip** (box only): `/workspace/l33-badge/build/p3/` (01a-c clutter, 02 finisher pose strip, 03 stapler, 04 dash, `finisher_new_pose_clip.mp4`); sheets rendered in `/workspace/l33-badge/render_finisher/`, packed in `/workspace/l33-badge/pack14/`.
+
+**Weak spots left.** Noor is a chunky rig seen from above, so on the N and S rows the arm is mostly hidden and the finisher reads as a lean plus the smear, not a visible reach. The slot still sits over the guard's second print row (part of "GUARD IS" is covered, by design: the record is void). The cue is still only a card edge. The greybox scribble has its own i-frames and can eat the fourth hit. The finisher is not gated to a Caret upgrade. Mobile uses the same attack button (not separately checked). Danishpreet's "next phase of the game/level" was not part of this task and is not started.
+
+
+## 2026-12-15 — l33c: the ENTER finisher
+
+Danishpreet asked for an attack combo (pt226u), previewed it on a branch, approved it, and it is now on main (see l33d above for the fixes). It builds on the l33b commit 8b90886.
+
+**Design.** It builds on the existing 3-hit J combo (1, 1, 2 damage; scratches were 2 + 2 + 3 strokes, now 1 + 1 + 2, see l33d). The new fourth J is the finisher from the old Phase 4 note ("Type gains a 4th hit, Enter"). In story terms Noor presses her badge into the record and **punches a slot clean through the ID card**, and the record goes void: the card gets a rectangular slot (the bar of a real hole punch), dims, kicks back on its clip, and spits a few square paper chips.
 
 **Inputs and timing.**
 - J, J, J, then J again. The third hit must have **landed** (a dodged hit, a miss or an empty swing opens nothing).
 - When the third hit lands, the target's card gets a thin pale edge and a soft tick (`combo_ready`). That is the cue; it goes away when the window closes.
 - Window: opens when the third hit's 0.32 s lockout ends and closes 0.62 s after the third press, so **0.30 s** (hits 1 to 2 and 2 to 3 get 0.33 s). A press inside the lockout is dropped, as for every J hit.
-- Finisher: 0.14 s wind-up to contact (the heavy lunge pose), **0.5 s** recovery, hit stop 0.12 s, shake 130 ms, **3 damage**, knockback 260. The whole chain does 1 + 1 + 2 + 3 = **7** (the STILL guard has 6 HP and dies on the finisher). Same cone and reach as the other hits.
+- Finisher: 0.15 s wind-up to contact (Noor's own finisher pose since l33d), **0.55 s** recovery, hit stop 0.12 s, shake 130 ms, **3 damage**, knockback 260. The whole chain does 1 + 1 + 2 + 3 = **7** (the STILL guard has 6 HP and dies on the finisher). Same cone and reach as the other hits.
 - A QUICK guard dodges the third hit, so no window opens and it is never punched. Late fourth J: it is just hit 1 of a new chain.
 
 **Code.** `game.ts` `typeAttack` (window flag, `comboT` 0.62 on hit 3) and `finisherPunch`; `staffCard.ts` `setCue` and `punch` (slot drawn with destination-out, rim, cut-edge highlight); `enemyCards.ts` (`'punch'` fx, paper chips); `sfx.ts`/`boot.ts` (two sounds). Test state: `combo4` (ready, n, whiff) and `punches`/`cue` per card.
 
 **Sounds (Kenney Interface Sounds, CC0, logged in CREDITS.md l33c).** `sfx_card_punch` (thump from `drop_002` pitched down 0.78x plus a click from `switch_004`, 0.26 s, peak -1 dBFS, game level 0.5 so about -7 dBFS) and `sfx_combo_ready` (0.11 s from `select_006`, level 0.2).
 
-**Tests.** `tests/combo4.mjs` (16 checks): full chain punches once and costs 7 HP in total, cue and ready flags, late fourth J is hit 1, no window on a dodge or a whiff, QUICK guard never punched, no Arc shapes, sounds loaded, greybox chain, zero page errors. The full playtest is **494/494** (478 on main plus 16 combo4 checks).
+**Tests.** `tests/combo4.mjs`: full chain punches once and costs 7 HP in total, cue and ready flags, late fourth J is hit 1, no window on a dodge or a whiff, QUICK guard never punched, no Arc shapes, sounds loaded, greybox chain, zero page errors (17 checks with the l33d pose check).
 
-**Stills and clip** (box only): `/workspace/l33-badge/build/p2/`.
+**Stills and clip** (box only): `/workspace/l33-badge/build/p2/` (the preview with the old hit-3 pose).
 
-**Weak spots.** The slot sits over the print and the seven scratches, so the card is busy at 1x. The greybox scribble has its own i-frames and can eat the fourth hit. There is no new Noor animation (the finisher reuses the hit-3 pose). The cue is a card edge only, so you must look at the card to see it. The finisher is not gated to a Caret upgrade yet. Mobile uses the same attack button (not separately checked).
+**Weak spots (at l33c; see l33d for what is fixed).** The cue is a card edge only. The finisher is not gated to a Caret upgrade.
 
 
 ## 2026-12-15 — l33b: weak-spot pass on the badge build

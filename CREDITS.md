@@ -343,7 +343,7 @@ No new third-party files. Four one-shots are cut and mixed from Kenney's *Interf
 
 The files were mixed with ffmpeg (mono, 44.1 kHz, peak-normalised to -1 dBFS, Vorbis q4); the in-game levels are the one-shot levels in `src/sfx.ts`, chosen so the peaks sit with the other one-shots (-3 to -8 dBFS). The reader plate, the door shutter, the badge and the card marks are drawn in code (canvas), with no asset files. No AI-generated images, video or audio.
 
-## l33c — ENTER finisher sounds (preview branch), 2026-12-15
+## l33c — ENTER finisher sounds, 2026-12-15
 
 No new third-party files. Two one-shots are cut and mixed from Kenney's *Interface Sounds* (CC0 1.0, already credited above; source files on the art box in `_downloads/interface-sounds/Audio/`):
 
@@ -353,3 +353,7 @@ No new third-party files. Two one-shots are cut and mixed from Kenney's *Interfa
 | `select_006` (first 0.11 s, 50 ms fade-out) | Kenney | CC0 1.0 | https://kenney.nl/assets/interface-sounds | `game/public/assets/sfx/sfx_combo_ready.ogg` (the soft tick when the finisher window opens; level 0.2) |
 
 Mixed with ffmpeg (mono, 44.1 kHz, peak at -1 dBFS, Vorbis q4). The slot and the paper chips are drawn in code.
+
+## l33d — Noor finisher pose, 2026-12-15
+
+No new third-party files. `game/public/assets/sprites12/noor_finisher.png/.json` is a new original Blender (Cycles) render of the existing Kenney CC0 Mini Characters rig (already credited above for the art-v12 attack set), made with `art/tools/noor12.py` (`PLAN['finisher']`) and packed with `art/tools/pack14.py`. No AI-generated imagery, video or audio. The card changes are drawn in code.
