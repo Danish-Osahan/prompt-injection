@@ -1,5 +1,9 @@
 # Room 5 audit — The Draft arena
 
+## 2026-12-15 — l33b: Draft card
+
+- The Draft's card gets the bigger footer name, red rule and barcode, the darker scratches and the dash tap like every other card. The card itself is not bigger.
+
 ## 2026-12-15 — l33: the Draft wears an ID card
 
 - The Draft has a small `DRAFT` ID card on its front page (record `e_draft`). Revoke runs out of that card; combo hits scratch it. Damage is unchanged (the Draft's guard still modifies it).

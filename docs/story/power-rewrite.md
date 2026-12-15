@@ -36,6 +36,8 @@ She only holds what the room has already been said to have. She cannot invent â€
 ### Revoke and the badge (l33)
 Noor's badge was never revoked. The AI runs as her, so the badge keeps write access, and every enemy is a record printed on an ID card. Hold-J **Revoke** writes to that record: a thin circuit runs from the enemy's own card into its body. In the hub she takes her badge off the coat stand (hold E) and Fern says "Your card still works. Nobody else's does." The badge opens the reader on the north door (hold E: red, beep, green, door). QUICK guards are not in the record yet, so Revoke slides off them like any other hit.
 
+The dash is the badge brushing the records she passes: each ID card within reach reads out once, a hairline of light along its magstripe. It does nothing; it only says the AI is still logged in as Noor.
+
 ### What can be taken (Phase 1 palette)
 Physical, readable states â€” the ones players already meet as plates:
 

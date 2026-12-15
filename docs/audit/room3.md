@@ -1,5 +1,13 @@
 # Room 3 audit — The Dark Corridor
 
+## 2026-12-15 — l33b: guard card readouts
+
+- Scratches are scored grooves (bare card, dark cut, pale lip), thicker than before. A real 1-2-3 leaves 7 strokes.
+- The Revoke trace is brighter and thicker with a short flickering afterimage; nothing pale is left behind the guard when it fades after a lethal Revoke (the old hit-flash box was removed).
+- Dashing past the guard taps its card: the magstripe reads out cyan, once.
+
+Still weak: the guard stands behind a wall pillar that hides the right edge of its card at 1x.
+
 ## 2026-12-15 — l33: the guard is a record on a card
 
 - On the guard card: combo hits scratch it, backspace wipes it, Fern's root is a sticky note on it, and Revoke (hold J) runs a thin circuit out of it. A QUICK guard slides out of Revoke like a combo hit.

@@ -1,5 +1,23 @@
 # HANDOFF
 
+## 2026-12-15 — l33b: weak-spot pass on the badge build
+
+Danishpreet playtested c7b82f4 and asked for the weak spots to be improved (pt226u). Visual and story fixes only; **difficulty, damage and timings are unchanged**.
+
+1. **Revoke trace** (`enemyCards.ts` `revokeFx`). Wider layers (9 / 5.2 / 3 / 1.5 px: glow, body, bright core), bigger square nodes with a soft halo, a 14 px square landing pad. It stays at full brightness for 190 ms, then a flickering afterimage fades over 430 ms (it used to be gone in 340 ms). Idle Revoke is thicker too. Still square-cornered, no rings (the Arc-count test still passes).
+2. **Combo scratches** (`staffCard.ts` `overlay`). Each stroke is now a scored groove: the print is scraped to bare card (wider), a dark cut (almost black, 80% of the stroke width) runs down the middle, and a pale lip catches the light. Strokes are thicker (1.8 / 2.5 px, were 1.3 / 1.9). The old test fired its three J presses 650 ms apart, which is longer than the 0.55 s combo window, so it never saw a real 1-2-3. It now presses at 330 ms and asserts exactly **7** strokes and 4 damage (6 to 2 HP).
+3. **Cards on scribble, note, redline, stapler.** Scale 0.40–0.50 to 0.72–0.86, anchors moved so the card sits in front of the body without hiding the scribble's eyes. In the greybox the scribble used to spawn at (780,420), right behind the practice dummy's big card, which is what looked like a prop overlapping it. It now spawns at (690,440). The stapler spawn moved from (400,470) to (400,525) because a desk chair covered its card.
+4. **Pale panel.** The guard's white hit-flash rectangle (a 60x190 box inside the fig) is gone. A hit no longer flashes it at all, and a kill sets it to 0 and stops its tween. The card's own mark (scratch, fault, wipe) is the feedback. The STILL-lands flash is untouched.
+5. **Badge detail.** The footer name is bigger (5.9 cap), there is a red rule under it, and the barcode is taller, thicker and darker. It applies to every card.
+6. **Dash tie (access tap).** When Noor dashes within about 96 px of a record, its card gets one hairline of light: the magstripe reads out cyan from left to right over 520 ms and the card takes a faint tint. Once per enemy per dash, one soft tick (`reader_beep` at 0.14), no text, no gameplay effect (`accessN` in the test state). Story: the AI runs as Noor, so her badge still has access, and brushing a record reads it.
+
+**Tests.** Full playtest **478/478 (474 before, 4 new checks, the three l33 combo checks tightened)**. New checks (`l33_cards.mjs`): the dash taps the card once, no hit-flash box is left after a combo, the three greybox cards are scale >= 0.7, and the scribble is more than 110 px from the practice dummy. The "greybox Revoke" check now uses the wave's own scribble.
+
+**Stills** (box only): `/workspace/l33-badge/build/p1/` — 01 Revoke trace, 02 combo scratches, 03 enemy cards, 04 hub badge, 05 dash tap, 06 after a lethal Revoke (each before and after, except 05).
+
+**Weak spots left.** The stapler card now hides most of the stapler. The scratches turn the guard's print unreadable after the third hit (intended, but heavy). The dash tap is subtle by design and easy to miss in motion. The scribble card still has no text bigger than the name. The Draft's card is unchanged.
+
+
 ## 2026-12-15 — l33: Noor's badge, and every enemy is a record on an ID card
 
 Danishpreet picked **option A** from the l33 preview (pt225u). The story: Noor's badge was never revoked, because the AI runs as her, so it still has write access. Every enemy is a record printed on an ID card, and Noor can revoke a record. The preview diff was ported cleanly (no preview-only flags left).

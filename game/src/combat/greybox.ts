@@ -176,9 +176,9 @@ export class CombatGreybox {
   }
 
   private spawnWave() {
-    const sc = this.spawnGB('scribble', 780, 420);
+    const sc = this.spawnGB('scribble', 690, 440);   // l33b: was (780,420), which sat right behind the practice dummy's card
     const rl = this.spawnGB('redline', 520, 560);
-    const st = this.spawnGB('stapler', 400, 470); // near PAPER on printer (west)
+    const st = this.spawnGB('stapler', 400, 525); // near PAPER on printer (west)
     this.spawned = [sc, rl, st];
   }
 

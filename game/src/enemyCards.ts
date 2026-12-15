@@ -7,7 +7,7 @@ import { sfx } from './sfx';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type E = any;
-export type CardFx = 1 | 2 | 3 | 'erase' | 'copy' | 'beam';
+export type CardFx = 1 | 2 | 3 | 'erase' | 'copy' | 'beam' | 'access';
 
 const RECORD: Record<string, string> = { scribble: 'e_scribble', note: 'e_note', draft: 'e_draft', redline: 'e_redline', stapler: 'e_stapler' };
 /** Where the circuit ends on each body: a point on the enemy, relative to its feet (x, y). */
@@ -28,7 +28,7 @@ export function cardOf(e: E): StaffCard | undefined {
 export function cardMark(e: E, fx?: CardFx) {
   const c = cardOf(e); if (!c || fx === undefined) return;
   if (fx === 'beam') return;   // Revoke marks the card itself (revokeFx)
-  if (fx === 'erase' || fx === 'copy') c.pulse(fx, 240); else { c.addScratch(fx); sfx('card_scratch'); }
+  if (fx === 'erase' || fx === 'copy' || fx === 'access') c.pulse(fx, fx === 'access' ? 520 : 240); else { c.addScratch(fx); sfx('card_scratch'); }
 }
 /** The enemy is down: its card goes grey and takes a last, heavy scratch. */
 export function cardDown(e: E) {
@@ -74,7 +74,7 @@ export function revokeFx(s: any, e: E, fizzle = false) {
     const now = s.time.now, el = now - born, dt = (now - last) / 1000; last = now;
     g.clear();
     const head = Math.min(1, el / 110) * reach * tot;                      // the pulse runs out in 110 ms
-    const fade = el < 110 ? 1 : Math.max(0, 1 - (el - 110) / 230) * (Math.floor(el / 32) % 2 === 0 ? 1 : 0.55);
+    const hold = 190, fade = el < hold ? 1 : Math.max(0, 1 - (el - hold) / 430) * (Math.floor(el / 36) % 2 === 0 ? 1 : 0.7);   // bright for 190 ms, then a flickering afterimage
     const line = (w: number, col: number, al: number) => {
       g.lineStyle(w, col, al * fade); g.beginPath(); g.moveTo(path[0].x, path[0].y);
       let run = 0;
@@ -84,18 +84,18 @@ export function revokeFx(s: any, e: E, fizzle = false) {
       }
       g.strokePath();
     };
-    line(4, 0x6fe4f4, 0.2); line(2.4, 0x8ff0fa, 0.5); line(1.2, 0xf6ffff, 1);
+    line(9, 0x56d8ec, 0.14); line(5.2, 0x6fe4f4, 0.34); line(3, 0x9af2fc, 0.85); line(1.5, 0xffffff, 1);   // glow, body, bright core
     // square nodes at the bends the pulse has passed, a square pad where it lands
     let run = 0;
     for (let i = 1; i < path.length; i++) {
       run += seg[i - 1]; if (head + 0.5 < run) break;
       const p = path[i], last = i === path.length - 1;
       if (last && fizzle) break;
-      const sz = last ? 6 : 3; g.fillStyle(0xdaf9ff, (last ? 0.9 : 0.8) * fade).fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz);
-      if (last) g.lineStyle(1, 0x8ff0fa, 0.6 * fade).strokeRect(p.x - 5, p.y - 5, 10, 10);
+      const sz = last ? 8 : 4.5; g.fillStyle(0x56d8ec, 0.3 * fade).fillRect(p.x - sz, p.y - sz, sz * 2, sz * 2); g.fillStyle(0xf2ffff, (last ? 1 : 0.95) * fade).fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz);
+      if (last) g.lineStyle(1.4, 0x9af2fc, 0.8 * fade).strokeRect(p.x - 7, p.y - 7, 14, 14);
     }
     for (const sp of sparks) { sp.life -= dt; if (sp.life <= 0 || el < 100) continue; sp.vy += 260 * dt; sp.x += sp.vx * dt; sp.y += sp.vy * dt; g.fillStyle(0xdaf9ff, Math.min(1, sp.life * 3)).fillRect(sp.x, sp.y, sp.w, sp.w - 1); }
-    if (el > 420) { ev.remove(); g.destroy(); }
+    if (el > 660) { ev.remove(); g.destroy(); }
   } });
   if (!fizzle) { sfx('card_crackle', 0.9); s.cameras.main.shake(60, 0.0014); }
   else sfx('card_crackle', 0.35);
@@ -106,6 +106,6 @@ export function revokeIdle(s: any, from: Pt, dir: Pt) {
   const g = s.add.graphics().setDepth(s.y + 20); s.objs.push(g);
   const a = { x: from.x, y: from.y }, b = { x: from.x + Math.sign(dir.x || 1) * 26, y: from.y }, c = { x: b.x, y: from.y + (dir.y >= 0 ? 10 : -10) };
   const o = { k: 1 };
-  s.tweens.add({ targets: o, k: 0, duration: 220, onUpdate: () => { g.clear(); g.lineStyle(3, 0x6fe4f4, 0.16 * o.k).beginPath().moveTo(a.x, a.y).lineTo(b.x, b.y).lineTo(c.x, c.y).strokePath(); g.lineStyle(1.1, 0xe8ffff, 0.8 * o.k).beginPath().moveTo(a.x, a.y).lineTo(b.x, b.y).lineTo(c.x, c.y).strokePath(); }, onComplete: () => g.destroy() });
+  s.tweens.add({ targets: o, k: 0, duration: 300, onUpdate: () => { g.clear(); g.lineStyle(6, 0x6fe4f4, 0.26 * o.k).beginPath().moveTo(a.x, a.y).lineTo(b.x, b.y).lineTo(c.x, c.y).strokePath(); g.lineStyle(1.8, 0xf2ffff, 0.95 * o.k).beginPath().moveTo(a.x, a.y).lineTo(b.x, b.y).lineTo(c.x, c.y).strokePath(); }, onComplete: () => g.destroy() });
   sfx('card_crackle', 0.25);
 }

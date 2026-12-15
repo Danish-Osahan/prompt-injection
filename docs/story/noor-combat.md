@@ -10,3 +10,4 @@
 - Upgrades: P2 Select can curve; P3 Cut and Paste stores 2 attacks; P4 Type gains a 4th hit, "Enter" finisher.
 - Render later: Noor slash, hold pose, dash and release animations. Everything else (glow lines, cursor marks, highlight) is code effects.
 - l33: HOLD J is REVOKE (the old beam). A short circuit from the enemy's own ID card. Same damage. Combo hits scratch the card, backspace wipes it, paste lays a second sheet on it, Fern's root is a sticky note on it. A QUICK guard dodges Revoke like a combo hit. The dash has no card tie yet.
+- l33b: dash past an enemy's ID card taps it (a hairline reads out along the magstripe, once, no effect). Combo scratches are scored grooves; a full 1-2-3 leaves 7 strokes.

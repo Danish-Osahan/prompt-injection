@@ -39,10 +39,11 @@ export async function l33Cards(browser, { ok, st, pi, waitFor, URL_ }) {
     // ---- STILL: the guard can be hit
     await ev(page, () => { const s = window.__game.scene.getScene('game'); s.flags.still = true; const e = s.enemies.find(n => n.kind === 'dummy'); s.setGuardLine('GUARD IS STILL'); s.setDummyAwake(e, true); });
     await sleep(500); await pi(page, 'teleport', g1.x - 95, g1.y + 6); await sleep(300);
-    for (let i = 1; i <= 3; i++) { await page.keyboard.press('j'); await sleep(i < 3 ? 200 : 450); await sleep(450); }
+    for (let i = 1; i <= 3; i++) { await page.keyboard.press('j'); await sleep(i < 3 ? 330 : 700); }   // inside the 0.55 s combo window: a real 1-2-3
     s = await st(page); const g2 = s.enemies.find(e => e.kind === 'dummy');
-    ok('l33: combo hits scratch the print off the card (2 + 2 + 3 strokes)', cards(s)[0].scratches >= 5 && g2.hp < 6, JSON.stringify({ hp: g2.hp, sc: cards(s)[0].scratches }));
+    ok('l33: combo hits scratch the print off the card (2 + 2 + 3 strokes)', cards(s)[0].scratches === 7 && g2.hp === 2, JSON.stringify({ hp: g2.hp, sc: cards(s)[0].scratches }));
     const sc1 = cards(s)[0].scratches, hp1 = g2.hp;
+    ok('l33b: no pale hit-flash box is left over the guard after the combo', await ev(page, () => { const sc = window.__game.scene.getScene('game'); const e = sc.enemies.find(n => n.kind === 'dummy'); const fl = e.g.getData('fig').getData('flash'); return !fl || fl.alpha < 0.01; }));
     await sleep(700);
     await page.keyboard.down('j'); await sleep(700); await page.keyboard.up('j');
     let seenFault = false; for (let i = 0; i < 12 && !seenFault; i++) { await sleep(25); const t = await st(page); seenFault = cards(t)[0].fx > 0.05 && cards(t)[0].fxKind === 'fault'; }
@@ -65,6 +66,7 @@ export async function l33Cards(browser, { ok, st, pi, waitFor, URL_ }) {
     for (let i = 0; i < 16 && !sawErase; i++) { await sleep(25); if (i === 3) await page.keyboard.press('j'); const t = await st(page); sawErase = cards(t)[0].fxKind === 'erase' && cards(t)[0].fx > 0.05; }
     await page.keyboard.up('d'); await sleep(500); s = await st(page);
     ok('l33: backspace (J during a dash) wipes the print on the guard\u2019s card', sawErase, JSON.stringify(cards(s)[0]));
+    ok('l33b: dashing past the guard taps its card once (the access hairline on the magstripe; no gameplay effect)', (s.accessN ?? 0) >= 1 && (s.accessN ?? 0) <= 2, 'accessN ' + s.accessN);
     await pi(page, 'teleport', g.x - 95, g.y + 6); await sleep(900); await clear(page);
     await page.keyboard.press('g'); await sleep(400); s = await st(page);
     ok('l33: Fern\u2019s root is a sticky note slapped on the card (pinned, no label text)', s.rootN === 1 && cards(s)[0].sticky > 0.9, JSON.stringify({ rootN: s.rootN, c: cards(s)[0] }));
@@ -83,7 +85,9 @@ export async function l33Cards(browser, { ok, st, pi, waitFor, URL_ }) {
     const s = await st(page);
     const rec = cards(s).filter(c => ['scribble', 'redline', 'stapler'].includes(c.kind));
     ok('l33: scribble, redline and stapler each wear a card', rec.length === 3 && rec.every(c => c.hasCard), JSON.stringify(cards(s)));
-    await pi(page, 'combat', 'spawn', 'scribble', '700,440'); await sleep(300);
+    ok('l33b: the scribble, redline and stapler cards are big enough to read (scale >= 0.7)', await ev(page, () => window.__game.scene.getScene('game').enemies.filter(e => ['scribble', 'redline', 'stapler'].includes(e.kind)).every(e => e.g.getData('card').rec.scale >= 0.7)));
+    ok('l33b: the scribble no longer spawns behind the practice dummy\u2019s card', await ev(page, () => { const en = window.__game.scene.getScene('game').enemies; const d = en.find(e => e.practice), sc = en.find(e => e.kind === 'scribble'); return !!d && !!sc && Math.hypot(sc.x - d.x, sc.y - d.y) > 110; }));
+    await sleep(300);
     const s2 = await st(page); const sc = s2.enemies.find(e => e.kind === 'scribble');
     await pi(page, 'teleport', sc.x - 80, sc.y + 6); await sleep(300);
     const hp0 = sc.hp; await page.keyboard.down('j'); await sleep(900); await page.keyboard.up('j'); await sleep(500);

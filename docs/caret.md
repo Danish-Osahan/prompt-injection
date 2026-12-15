@@ -92,3 +92,5 @@ DOOR IS LOCKED AND LOUD
 - The cost (no dash while out) and the recall rule (F empty / Q / Esc) carry over unchanged. In later rooms, recalling to dodge and then re-sending becomes part of the fight rhythm.
 
 **Revoke (l33).** Hold J is Revoke, not a beam: a thin circuit trace runs out of the target's own ID card (see `docs/story/power-rewrite.md`). It is short, square-cornered, with no rings. A QUICK guard slides out of it like a combo hit. Combo hits scratch the card, Fern's root is a sticky note on it, backspace wipes the print and paste lays a second sheet over it.
+
+**l33b.** Scratches are scored grooves, 7 strokes for a full 1-2-3. Dashing past a record taps its card (a hairline reads out along the magstripe once), because her badge still has access. No gameplay effect.

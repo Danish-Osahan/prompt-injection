@@ -1,5 +1,9 @@
 # Room 2 audit — The Mirror Office (hub)
 
+## 2026-12-15 — l33b: badge detail
+
+- The badge's footer is crisper: the name NOOR is larger with a red rule under it, and the barcode is taller and darker. It reads at 1x; earlier the red line was a smudge.
+
 ## 2026-12-15 — l33: badge on the coat stand, reader on the north door
 
 - **Badge.** The `NOOR IS ACTIVE` ID card hangs on the coat stand at the east end of the upper walkway (hook 1164,123). Hold E (0.4 s) takes it, then Fern says "Your card still works. Nobody else's does." in the speaker box; E advances.

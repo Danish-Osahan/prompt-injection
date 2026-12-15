@@ -35,11 +35,11 @@ export const STAFF_RECORDS: Record<string, StaffRecord> = {
   // archive (GB-5): anchors are set by ArchiveRoom from the renders' meta
   a_keeper: { line: 'KEEPER IS AWAKE', anchor: { x: 0, y: 0 }, scale: 1.35, mount: 'lanyard', name: 'KEEPER', tilt: 0.02 },
   // l33: every other enemy wears a small card too (hidden: ink bars only, the name in the footer)
-  e_scribble: { line: 'SCRIBBLE IS WET', anchor: { x: 12, y: -2 }, scale: 0.5, mount: 'clip', name: 'SCRIBBLE', tilt: 0.1 },
-  e_note: { line: 'NOTE IS LOOSE', anchor: { x: 6, y: -2 }, scale: 0.4, mount: 'clip', name: 'NOTE', tilt: -0.08 },
+  e_scribble: { line: 'SCRIBBLE IS WET', anchor: { x: 14, y: 16 }, scale: 0.72, mount: 'clip', name: 'SCRIBBLE', tilt: 0.1 },
+  e_note: { line: 'NOTE IS LOOSE', anchor: { x: 6, y: 2 }, scale: 0.8, mount: 'clip', name: 'NOTE', tilt: -0.08 },
   e_draft: { line: 'DRAFT IS WEAK', anchor: { x: -16, y: -20 }, scale: 0.95, mount: 'clip', name: 'DRAFT', tilt: -0.03 },
-  e_redline: { line: 'REDLINE IS FAST', anchor: { x: 9, y: -30 }, scale: 0.42, mount: 'clip', name: 'REDLINE', tilt: 0.1 },
-  e_stapler: { line: 'STAPLER IS ARMED', anchor: { x: 0, y: -10 }, scale: 0.5, mount: 'clip', name: 'STAPLER', tilt: -0.05 },
+  e_redline: { line: 'REDLINE IS FAST', anchor: { x: 9, y: -26 }, scale: 0.78, mount: 'clip', name: 'REDLINE', tilt: 0.1 },
+  e_stapler: { line: 'STAPLER IS ARMED', anchor: { x: 3, y: 8 }, scale: 0.76, mount: 'clip', name: 'STAPLER', tilt: -0.05 },
   // the hub: Noor's own badge, hung on the coat stand (badge.ts)
   h_badge: { line: 'NOOR IS ACTIVE', anchor: { x: 0, y: 0 }, scale: 0.95, mount: 'lanyard', name: 'NOOR', tilt: -0.05 },
   a_dez: { line: 'DEZ IS ASLEEP', anchor: { x: 0, y: 0 }, scale: 1.35, mount: 'lanyard', name: 'DEZ', tilt: -0.05 },
@@ -320,14 +320,15 @@ export class StaffCard {
       const ow = c.measureText('OPEN').width;
       c.fillStyle = 'rgb(2,22,30)'; c.fillText('OPEN', ox + W / 2 - ow / 2, oy + 6.9 * s); try { (c as unknown as { letterSpacing: string }).letterSpacing = '0px'; } catch { /* */ } }
     // footer: name and a staff-record barcode
-    c.font = `800 ${(4.75 / 0.70) * s}px ${FONT}`;
-    c.fillStyle = this.awake ? RED : GREY; c.fillText(this.rec.name, ox + INNER_L * s, oy + 37.5 * s);
-    c.fillStyle = 'rgba(18,22,32,0.75)';
-    let bx = ox + (CARD_W - 4 - 17) * s; let seed = 7;
+    c.font = `800 ${(5.9 / 0.70) * s}px ${FONT}`;
+    c.fillStyle = this.awake ? RED : GREY; c.fillText(this.rec.name, ox + INNER_L * s, oy + 38 * s);
+    c.fillRect(ox + INNER_L * s, oy + 39.4 * s, Math.min(25, 4 + this.rec.name.length * 3.3) * s, 0.8 * s);   // the red rule under the name
+    c.fillStyle = 'rgba(14,18,26,0.92)';
+    let bx = ox + (CARD_W - 4 - 19) * s; let seed = 7;
     const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
     while (bx < ox + (CARD_W - 4) * s) {
-      const w = [1, 1, 2, 3][Math.floor(rnd() * 4)] * 0.35 * s;
-      c.fillRect(bx, oy + 33 * s, w, 4.5 * s); bx += w + [1, 2][Math.floor(rnd() * 2)] * 0.35 * s;
+      const w = [1, 1, 2, 3][Math.floor(rnd() * 4)] * 0.45 * s;
+      c.fillRect(bx, oy + 32.2 * s, w, 6.2 * s); bx += w + [1, 2][Math.floor(rnd() * 2)] * 0.35 * s;
     }
     // sheen + the corridor's light: cool fill from the left, the warm lamp on the right edge
     const sh = c.createLinearGradient(ox, oy, ox + W * 0.8, oy + H);
@@ -375,7 +376,7 @@ export class StaffCard {
   scratches: { pts: number[][]; w: number }[] = [];
   /** 1 -> 0 transient mark strength, and which mark it is */
   fx = 0;
-  fxKind: 'fault' | 'erase' | 'copy' = 'fault';
+  fxKind: 'fault' | 'erase' | 'copy' | 'access' = 'fault';
   /** -1 no sticky note; 0..1 the slap (note comes in over the face) */
   sticky = -1;
   private fxTw?: Phaser.Tweens.Tween;
@@ -392,12 +393,12 @@ export class StaffCard {
     for (const [a, b] of lines) {
       const n = 6, pts: number[][] = [];
       for (let i = 0; i <= n; i++) { const u = i / n; pts.push([a[0] + (b[0] - a[0]) * u + (rnd() - 0.5) * 1.6, a[1] + (b[1] - a[1]) * u + (rnd() - 0.5) * 1.6]); }
-      this.scratches.push({ pts, w: hit >= 3 ? 1.9 : 1.3 });
+      this.scratches.push({ pts, w: hit >= 3 ? 2.5 : 1.8 });
     }
     this.draw();
   }
   /** A short transient mark: 'fault' (Revoke), 'erase' (backspace) or 'copy' (paste). */
-  pulse(kind: 'fault' | 'erase' | 'copy', ms = 260) {
+  pulse(kind: 'fault' | 'erase' | 'copy' | 'access', ms = 260) {
     this.fxKind = kind; this.fx = 1; this.fxTw?.stop();
     const o = { k: 1 };
     this.fxTw = this.scene.tweens.add({ targets: o, k: 0, duration: ms, ease: 'Linear', onUpdate: () => { this.fx = o.k; this.draw(); }, onComplete: () => { this.fx = 0; this.draw(); } });
@@ -422,9 +423,10 @@ export class StaffCard {
     for (const sc of this.scratches) {
       const path = (dx: number, dy: number) => { c.beginPath(); sc.pts.forEach((p, i) => { const X = ox + (p[0] + dx) * s, Y = oy + (p[1] + dy) * s; if (i) c.lineTo(X, Y); else c.moveTo(X, Y); }); };
       c.lineCap = 'round'; c.lineJoin = 'round';
-      path(0, 0); c.strokeStyle = g; c.lineWidth = sc.w * s; c.stroke();
-      path(0.5, -0.45); c.strokeStyle = 'rgba(244,238,224,0.85)'; c.lineWidth = 0.5 * s; c.stroke();
-      path(-0.4, 0.4); c.strokeStyle = 'rgba(24,24,30,0.65)'; c.lineWidth = 0.45 * s; c.stroke();
+      // a scored groove: the print is scraped to bare card, a dark cut runs down the middle, a pale lip catches the light
+      path(0, 0); c.strokeStyle = g; c.lineWidth = (sc.w + 1.0) * s; c.stroke();
+      path(0.15, 0.2); c.strokeStyle = 'rgba(8,10,16,0.96)'; c.lineWidth = (sc.w * 0.8 + 0.3) * s; c.stroke();
+      path(0.9, -0.95); c.strokeStyle = 'rgba(252,248,236,0.95)'; c.lineWidth = 0.6 * s; c.stroke();
     }
     if (!this.awake && this.scratches.length) { c.fillStyle = 'rgba(34,38,46,0.3)'; c.fillRect(ox, oy, W, H); }
     if (this.fx > 0.01) {
@@ -437,6 +439,13 @@ export class StaffCard {
         const bx = ox + W * f - 8 * s;   // the eraser band runs right to left
         const eg = c.createLinearGradient(bx, 0, bx + 16 * s, 0); eg.addColorStop(0, 'rgba(238,232,218,0)'); eg.addColorStop(0.35, 'rgba(238,232,218,0.95)'); eg.addColorStop(1, 'rgba(238,232,218,0.95)');
         c.fillStyle = eg; c.fillRect(bx, oy + 5 * s, 16 * s, 25 * s);
+      } else if (this.fxKind === 'access') {   // the dash: her badge taps the record, a hairline of light sweeps the magstripe
+        const ax = ox + W * (1 - f);
+        const fa = Math.min(1, f * 1.5);
+        c.fillStyle = `rgba(196,248,255,${0.16 * fa})`; c.fillRect(ox, oy, W, H);
+        c.fillStyle = `rgba(100,236,246,${0.9 * fa})`; c.fillRect(ox, oy + 2.5 * s, Math.max(0, ax - ox), 3.25 * s);   // the stripe reads out, left to right
+        c.fillStyle = `rgba(248,255,255,${fa})`; c.fillRect(ax, oy + 1.6 * s, 1.0 * s, 5.2 * s);
+        c.fillStyle = `rgba(190,250,255,${0.7 * fa})`; c.fillRect(ox + 2 * s, oy + 0.4 * s, Math.max(0, ax - ox - 2 * s), 0.6 * s);
       } else {
         c.fillStyle = `rgba(196,248,255,${0.22 * f})`; c.fillRect(ox, oy, W, H);
       }

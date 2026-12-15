@@ -758,6 +758,8 @@ async function desktop(browser) {
   ok('corridor: the Caret stays parked in the open line until a word lands', s.caret.mode === 'sent' && s.caret.writing === 'c_dummy', JSON.stringify(s.caret));
   const beams0 = s.beamN;
   await pi(page, 'fireBeam', 1); await sleep(450); s = await st(page);
+  // l33b: the QUICK guard darts away from Revoke, and the parked Caret follows its card; give it time to settle
+  for (let i = 0; i < 12 && !(s.card && s.card.spot && Math.hypot(s.caret.x - s.card.spot.x, s.caret.y - s.card.spot.y) < 14); i++) { await sleep(250); s = await st(page); }
   const dummyAim = s.enemies.find(e => e.kind === 'dummy');
   // the Caret stays parked at the guard's ID card, on the selected word's row (staffCard caretSpot)
   const stillOnGuard = !!(dummyAim && s.caret.mode === 'sent' && s.caret.writing === 'c_dummy' && s.card && s.card.spot && Math.hypot(s.caret.x - s.card.spot.x, s.caret.y - s.card.spot.y) < 14);
