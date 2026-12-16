@@ -2,7 +2,9 @@
 // Reply-All's grey letterless copies (they fold and slide back on ONE), the belt words (EAST carries Noor over the chute),
 // UNREAD -> READ opening the Outbox door, the Outbox end card, per-room ambience, soft-locks, and no console errors.
 // Real key presses for the puzzles (F send/write, arrows select, E hold take, Q recall); setup teleports use test hooks.
-import { sleep, DESKTOP } from './helpers.mjs';
+// The puzzle runs (1-7) turn Reply-All's and the Unread Badge's attacks off with mail('calm'); section 8 checks the attacks,
+// the belt-to-belt EAST trade, the stand-still lines, the HUD corner, the Stairwell trolley and a touch run of the Caret.
+import { sleep, DESKTOP, MOBILE, toPage } from './helpers.mjs';
 
 export async function mailroom(browser, { ok, st, pi, waitFor, URL_ }) {
   const SHOTS = process.env.MAIL_SHOTS;   // optional: a folder for review stills
@@ -60,6 +62,7 @@ export async function mailroom(browser, { ok, st, pi, waitFor, URL_ }) {
   await page.mouse.click(640, 600); await sleep(1600);
   s = await waitFor(page, s => s.room === 'stairwell', 4000);
   ok('mailroom: the stairs down lead to the Stairwell (FLOOR 1 — THE MAILROOM)', s.room === 'stairwell', 'room ' + s.room);
+  await pi(page, 'mail', 'calm');
   const roomPath = await page.evaluate(() => { const g = window.__game.scene.getScene('game'); return g.room.path + ' / ' + g.room.heading; });
   ok('mailroom: the Stairwell sits on ~/floor-1/', roomPath.startsWith('~/floor-1/'), roomPath);
   ok('mailroom: the Stairwell plays its own bed', s.ambience === 'stairwell', 'ambience ' + s.ambience);
@@ -173,7 +176,7 @@ export async function mailroom(browser, { ok, st, pi, waitFor, URL_ }) {
   // ---------------------------------------------------------------- 7. soft-lock: leaving the room while carrying
   const errs2 = [];
   const b = await fresh(errs2);
-  await pi(b.page, 'goto', 'sorting'); await sleep(2000); await clear(b.page);
+  await pi(b.page, 'goto', 'sorting'); await sleep(2000); await clear(b.page); await pi(b.page, 'mail', 'calm');
   r = await take(b.page, 'm_slot', [440, 300], 'w');
   await pi(b.page, 'goto', 'stairwell'); await sleep(1500); await pi(b.page, 'goto', 'sorting'); await sleep(1800); await clear(b.page);
   s = await st(b.page);
@@ -185,4 +188,90 @@ export async function mailroom(browser, { ok, st, pi, waitFor, URL_ }) {
   await key(b.page, 'q', 900);
   ok('mailroom: no console errors in the soft-lock run', errs2.length === 0, errs2.slice(0, 4).join(' | '));
   await b.ctx.close();
+
+  // ---------------------------------------------------------------- 8. attacks, belt-to-belt EAST, idle lines, HUD corner, touch
+  const errs3 = [];
+  const c = await fresh(errs3); const P = c.page;
+  await pi(P, 'goto', 'stairwell'); await sleep(1800); await clear(P);
+  ok('mailroom: the Stairwell trolley is solid (Noor walks round it)', !(await pi(P, 'canStand', 694, 256)) && (await pi(P, 'canStand', 694, 330)), '');
+  // stand-still line: no input for ~7 s plays the room's idle line once
+  await tp(P, 600, 420); await sleep(7600);
+  const idle = await P.evaluate(() => window.__game.scene.getScene('game').save.idle);
+  ok('mailroom: standing still in the Stairwell plays its idle line', idle.includes('stairwell:1'), JSON.stringify(idle));
+  await pi(P, 'goto', 'sorting'); await sleep(1800); await clear(P); await pi(P, 'mail', 'calm');
+  // belt-to-belt: EAST from the exit into belt A, then belt A passes EAST on to belt B
+  r = await take(P, 'm_exit', [540, 232], 'd'); if (r.ok) r = await write(P, 'm_beltA', [430, 400], 'w');
+  s = await st(P);
+  const aEast = s.mail.beltA === 1;
+  r = await take(P, 'm_beltA', [430, 400], 'a');
+  ok('mailroom: belt A (EAST) still trades: its EAST can be taken again', aEast && r.ok && r.s.mail.carried === 'EAST', info(r.s));
+  if (r.ok) r = await write(P, 'm_beltB', [440, 650], 'w');
+  s = await st(P);
+  ok('mailroom: belt A passes EAST to belt B (B runs EAST, A back to WEST)', s.mail.beltA === -1 && s.mail.beltB === 1 && words(s, 'm_beltB') === 'BELT RUNS EAST' && words(s, 'm_beltA') === 'BELT RUNS WEST' && words(s, 'm_exit') === 'EXIT IS WEST', info(s) + ' ' + words(s, 'm_beltA') + ' / ' + words(s, 'm_beltB'));
+  await pi(P, 'heal'); await clear(P); await tp(P, 380, 531); await sleep(2800); s = await st(P);
+  ok('mailroom: belt B now carries Noor east', s.player.x > 740, 'Noor x ' + Math.round(s.player.x));
+  // Reply-All's attack: a telegraphed blast down a lane at Noor; standing in it hurts, stepping out of it does not
+  await pi(P, 'mail', 'tidy'); await pi(P, 'heal'); await tp(P, 800, 440); await clear(P); await pi(P, 'mail', 'fierce');   // aim from where she stands
+  let hp0 = (await st(P)).hp;
+  s = await waitFor(P, s => s.mail.atk.raTell >= 0, 5000);
+  const told = s.mail.atk.raTell >= 0 && s.mail.atk.raBlasts === 0;
+  s = await waitFor(P, s => s.mail.atk.raBlasts >= 1, 3000);
+  ok('mailroom attack: Reply-All telegraphs (a lane fills on the floor), then the blast hits Noor standing in it', told && s.mail.atk.raHits >= 1 && s.hp < hp0, 'tell ' + told + ' blasts ' + s.mail.atk.raBlasts + ' hits ' + s.mail.atk.raHits + ' hp ' + hp0 + ' -> ' + s.hp);
+  await sleep(1200); await pi(P, 'mail', 'tidy'); await pi(P, 'heal'); await tp(P, 800, 440); await clear(P);
+  s = await waitFor(P, s => s.mail.atk.raTell >= 0 && s.mail.atk.raTell < 0.65, 8000);
+  const hits0 = s.mail.atk.raHits, bl0 = s.mail.atk.raBlasts;
+  await tp(P, 800, 600);   // out of the lane (it was aimed when the tell started)
+  s = await waitFor(P, s => s.mail.atk.raBlasts > bl0, 3000);
+  ok('mailroom attack: stepping out of the lane dodges the blast', bl0 >= 1 && s.mail.atk.raBlasts === bl0 + 1 && s.mail.atk.raHits === hits0, 'blasts ' + s.mail.atk.raBlasts + ' hits ' + s.mail.atk.raHits);
+  if (SHOTS) { await pi(P, 'heal'); await tp(P, 760, 440); await waitFor(P, s => s.mail.atk.raTell > 0.5, 7000); await shot(P, 'mr_ra_attack'); }
+  // the Unread Badge's attack: square marks where Noor stands, then red squares drop on them
+  await pi(P, 'heal'); await pi(P, 'goto', 'deadletter'); await sleep(1800); await clear(P); await pi(P, 'mail', 'calm');
+  const ub = await P.evaluate(() => { const t = window.__game.textures.get('mr_ub').getSourceImage(); return { w: t.width, h: t.height }; });
+  ok('mailroom: the Unread Badge sheet is shrunk (under 3 megapixels, was 13)', ub.w * ub.h < 3e6 && ub.w <= 4096, ub.w + 'x' + ub.h);
+  // the OUTBOX sign sits clear of the top-right HUD (sign box from rooms3.py: x 2.96, z 0.9, 0.56 x 0.2 units on the back wall)
+  const hud = await P.evaluate(() => { const g = window.__game.scene.getScene('game'); return [g.hud.menu, g.hud.linesHud].filter(o => o.visible).map(o => { const b = o.getBounds(); return { x0: b.x, y0: b.y, x1: b.x + b.width, y1: b.y + b.height }; }); });
+  const sign = { x0: 1048, y0: 76, x1: 1134, y1: 102 };
+  ok('mailroom: the OUTBOX sign no longer sits under the menu / lost-lines counter', hud.length >= 1 && hud.every(b => b.x1 < sign.x0 || b.x0 > sign.x1 || b.y1 < sign.y0 || b.y0 > sign.y1), JSON.stringify(hud));
+  await tp(P, 860, 470); await clear(P); hp0 = (await st(P)).hp; await pi(P, 'mail', 'fierce');
+  s = await waitFor(P, s => s.mail.atk.ubMarks > 0, 5000);
+  const marked = s.mail.atk.ubMarks > 0;
+  if (SHOTS) await shot(P, 'mr_ub_attack');
+  s = await waitFor(P, s => s.mail.atk.ubPings >= 1, 3000);
+  ok('mailroom attack: the Unread Badge marks the floor under Noor, then the squares land and hurt', marked && s.mail.atk.ubHits >= 1 && s.hp < hp0, 'marked ' + marked + ' pings ' + s.mail.atk.ubPings + ' hits ' + s.mail.atk.ubHits + ' hp ' + hp0 + ' -> ' + s.hp);
+  ok('mailroom: no console errors in the attack run', errs3.length === 0, errs3.slice(0, 4).join(' | '));
+  await c.ctx.close();
+
+  // ---------------------------------------------------------------- 9. touch: the Caret by taps (send, pick, take with READ, write)
+  const errs4 = [];
+  const tctx = await browser.newContext(MOBILE); const T = await tctx.newPage();
+  T.on('pageerror', e => errs4.push('[pageerror] ' + e.message)); T.on('console', m => { if (m.type() === 'error') errs4.push('[console] ' + m.text()); });
+  await T.goto(URL_); await T.waitForFunction(() => window.__pi, null, { timeout: 15000 });
+  try { await pi(T, 'skipSplash'); } catch {} await sleep(400);
+  await pi(T, 'newGame'); await T.waitForFunction(() => { try { return window.__pi.state().room === 'office'; } catch { return false; } }, null, { timeout: 15000 });
+  await sleep(500); try { await pi(T, 'skipIntro'); } catch {} await sleep(600);
+  await pi(T, 'goto', 'sorting'); await sleep(2000); await clear(T); await pi(T, 'mail', 'calm');
+  const cdp = await tctx.newCDPSession(T);
+  const touch = async (x, y, ms = 50) => { const p = await toPage(T, x, y); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p.x, y: p.y, id: 7 }] }); await sleep(ms); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(160); };
+  const mid = (b) => [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
+  await tp(T, 540, 232); await touch(1100, 690); await sleep(200);   // a first touch (bottom right, empty floor) switches the HUD to touch
+  s = await st(T);
+  const btns = await T.evaluate(() => window.__game.scene.getScene('game').children.list.filter(o => /^btn-/.test(o.name ?? '') && o.visible).map(o => o.name));
+  ok('mailroom touch: the touch buttons show in the Mailroom (TYPE / DASH / READ)', btns.includes('btn-attack') && btns.includes('btn-interact'), btns.join(','));
+  await touch(...mid(s.mail.cards.m_exit.bounds));
+  s = await waitFor(T, s => s.mail.phase === 'in' && s.mail.inCard === 'm_exit', 3000); await sleep(300);
+  ok('mailroom touch: tapping a card in reach sends the Caret into it', s.mail.phase === 'in' && s.mail.inCard === 'm_exit', info(s));
+  const w2 = s.mail.cards.m_exit.wb[2]; await touch(w2.x, w2.y); s = await st(T);
+  ok('mailroom touch: tapping a word picks it', s.mail.sel === 2, 'sel ' + s.mail.sel);
+  await touch(1178, 392, 700);   // hold READ
+  s = await waitFor(T, s => s.mail.phase === 'carry', 3000);
+  ok('mailroom touch: holding READ takes the word', s.mail.phase === 'carry' && s.mail.carried === 'EAST', info(s));
+  await tp(T, 430, 400); s = await st(T);
+  await touch(...mid(s.mail.cards.m_beltA.bounds));
+  s = await waitFor(T, s => s.mail.phase === 'inW' && s.mail.inCard === 'm_beltA', 3000); await sleep(450);
+  const wa = s.mail.cards.m_beltA.wb[2]; await touch(wa.x, wa.y); await touch(wa.x, wa.y);
+  s = await waitFor(T, s => s.mail.phase === 'idle' && s.mail.beltA === 1, 3000);
+  ok('mailroom touch: tapping the slot twice writes EAST into belt A', s.mail.beltA === 1 && words(s, 'm_exit') === 'EXIT IS WEST', info(s));
+  if (SHOTS) await T.screenshot({ path: SHOTS + '/mr_touch.png' });
+  ok('mailroom touch: no console errors', errs4.length === 0, errs4.slice(0, 4).join(' | '));
+  await tctx.close();
 }

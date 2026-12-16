@@ -38,6 +38,9 @@ const BELT_V = 240;         // px/s: a belt carries a little faster than Noor wa
 const SPIT_EVERY = 4.0, COPY_MAX = 3, COPY_WALK = 64;
 const FOLD_DUR = 0.55, FOLD_STAG = 0.12, SLIDE_DUR = 0.95;
 const UB_STAGE_T = 6.0;
+// real attacks (M0 polish): each has a readable tell, is dodged by stepping out of it or dashing, and stops once the card is solved
+const RA_RANGE = 520, RA_TELL = 0.8, RA_COOL = 4.6, RA_LEN = 470, RA_HALF = 28;   // Reply-All: a "reply all" blast down a lane at Noor
+const UB_RANGE = 600, UB_TELL = 0.9, UB_COOL = 5.4;                               // Unread Badge: notification squares drop where Noor stands
 const CS = 1.2;             // the Mailroom's cards are 1.2x (74 x 50 px)
 
 // ---------------------------------------------------------------- layout (screen px, from the Blender scenes' world coords)
@@ -68,8 +71,12 @@ const CARDS: Partial<Record<RoomId, CardDef[]>> = {
     { id: 'm_badge', rec: rec('BADGE IS UNREAD', 'UNREAD', 'clip', 0.03), at: { x: -8, y: 64 }, rig: 'ub' },
   ],
 };
-/** which cards trade with which (a write is only accepted by a partner whose pair is still open) */
-const PAIRS: [CardId, CardId][] = [['m_slot', 'm_reply'], ['m_exit', 'm_beltA'], ['m_exit', 'm_beltB'], ['m_stamp', 'm_badge']];
+/** which cards trade with which (a write is only accepted by a partner whose pair is still open). The exit gives its
+ *  one EAST once; after that the two belts can pass EAST between themselves (belt A <-> belt B), so either belt can be
+ *  the one that runs east. There is only one EAST in the room, so both never run east at once. */
+const PAIRS: [CardId, CardId][] = [['m_slot', 'm_reply'], ['m_exit', 'm_beltA'], ['m_exit', 'm_beltB'], ['m_stamp', 'm_badge'], ['m_beltA', 'm_beltB']];
+let CALM = false;   // test hook state (mail('calm') / mail('fierce')), module-level so it holds across the floor's rooms
+const SWAP_PAIR = (a: CardId, b: CardId) => (a === 'm_beltA' && b === 'm_beltB') || (a === 'm_beltB' && b === 'm_beltA');
 const DEFAULT: Record<CardId, string> = { m_slot: 'ONE', m_reply: 'ALL', m_beltA: 'WEST', m_beltB: 'WEST', m_exit: 'EAST', m_stamp: 'READ', m_badge: 'UNREAD' };
 
 type Phase = 'idle' | 'to' | 'in' | 'home' | 'carry' | 'toW' | 'inW' | 'bounce';
@@ -105,6 +112,11 @@ export class MailRoom {
   // dead letter office
   private ub?: Phaser.GameObjects.Sprite; private ubRig?: Phaser.GameObjects.Container;
   ubStage = 1; private ubT = 0; private ubReadT = -1;
+  /** test hook ('calm'): attacks off, so the puzzle checks run the same as before the attacks existed (kept across rooms) */
+  get calm() { return CALM; }
+  private atkG?: Phaser.GameObjects.Graphics; private atkTop?: Phaser.GameObjects.Graphics;
+  private raTell = -1; private raCool = 2.0; private raAng = 0; private raFired = false; raBlasts = 0; raHits = 0;
+  private ubTell = -1; private ubCool = 2.5; private ubMarks: { x: number; y: number; landed: boolean }[] = []; ubPings = 0; ubHits = 0;
   // outbox
   private typing?: Phaser.Sound.BaseSound; private termText?: Phaser.GameObjects.Text; private termN = 0; private termT = 0;
   ended = false;
@@ -121,6 +133,7 @@ export class MailRoom {
     s.objs.push(this.chip.root, this.slip);
     const kb = s.input.keyboard;
     if (kb) { this.keyF = kb.addKey('F'); this.keyL = kb.addKey('LEFT'); this.keyR = kb.addKey('RIGHT'); this.keyQ = kb.addKey('Q'); }
+    s.input.on('pointerdown', this.onTap);   // touch: tap a card to send / write, tap a word to pick it, tap away to recall
     if (id === 'sorting') this.buildSorting();
     if (id === 'deadletter') this.buildDeadLetter();
     if (id === 'outbox') this.buildOutbox();
@@ -138,6 +151,7 @@ export class MailRoom {
   }
 
   destroy() {
+    this.s.input.off('pointerdown', this.onTap);
     for (const snd of [this.typing, this.hum]) { try { snd?.stop(); snd?.destroy(); } catch { /* */ } }
     this.typing = undefined; this.hum = undefined;
   }
@@ -147,10 +161,14 @@ export class MailRoom {
   replyOne() { return this.w('m_reply') === 'ONE'; }
   beltDir(b: 'A' | 'B') { return this.w(b === 'A' ? 'm_beltA' : 'm_beltB') === 'EAST' ? 1 : -1; }
   badgeRead() { return this.w('m_badge') === 'READ'; }
-  private pairDone(a: CardId, b: CardId) { return this.w(a) !== DEFAULT[a] || this.w(b) !== DEFAULT[b]; }
+  private pairDone(a: CardId, b: CardId) {
+    if (SWAP_PAIR(a, b)) return this.w(a) === this.w(b) || this.w('m_exit') === DEFAULT.m_exit;   // live once EAST is on a belt
+    return this.w(a) !== DEFAULT[a] || this.w(b) !== DEFAULT[b];
+  }
   private partners(c: CardId): CardId[] { return PAIRS.filter(p => p.includes(c) && !this.pairDone(p[0], p[1])).map(p => p[0] === c ? p[1] : p[0]); }
   private live(c: CardId) { return this.partners(c).length > 0; }
-  private solved(c: CardId) { return this.w(c) !== DEFAULT[c]; }
+  /** a solved card shows its line and goes quiet; a belt that can still pass EAST on stays awake */
+  private solved(c: CardId) { return this.w(c) !== DEFAULT[c] && !((c === 'm_beltA' || c === 'm_beltB') && this.live(c)); }
   inLine() { return this.phase === 'in' || this.phase === 'inW'; }
   busyFlight() { return this.phase === 'to' || this.phase === 'toW' || this.phase === 'home' || this.phase === 'bounce'; }
   holding() { return this.carried !== null; }
@@ -212,6 +230,36 @@ export class MailRoom {
     if (this.phase === 'carry') { const t = this.writeTarget(); if (t) this.sendTo(t, true); else this.tooFar(); return; }
     if (this.phase === 'idle') { const t = this.sendTarget(); if (t) this.sendTo(t, false); }
   }
+  /** Touch (no F / arrows / Q on a phone): tap a card in reach to send the Caret (or, carrying, to write); inside a card, tap
+   *  a word to pick it, and tap the slot again to write into it; tap anywhere else to call the Caret home. Hold READ takes. */
+  taps = 0;
+  private onTap = (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+    const s = this.s;
+    if (!p.wasTouch || over.length || !s.caretOwned || this.ended || s.dying || s.busy || s.transitioning) return;
+    if (this.busyFlight()) return;
+    const hit = (id: CardId) => { const b = this.cards[id]!.bounds(12); return p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1; };
+    const reach = (id: CardId) => this.dist(this.cards[id]!) <= REACH;
+    this.taps++;
+    if (this.inLine() && this.inCard) {
+      if (!hit(this.inCard)) { this.recall(); return; }
+      const c = this.cards[this.inCard]!;
+      // the nearest word to the finger (rows sit ~13 px apart, so nearest, not first-in-tolerance)
+      let best = -1, bd = Infinity;
+      for (let i = 0; i < 3; i++) {
+        const w = c.wordBox(i); if (!w) continue;
+        const dx = Math.max(0, Math.abs(p.x - w.x) - w.w / 2), dy = Math.abs(p.y - w.y), d = dx * dx + dy * dy * 2;
+        if (d < bd && dx < 24 && dy < 22) { bd = d; best = i; }
+      }
+      if (best < 0) return;
+      if (this.phase === 'inW' && best === SLOT && this.sel === SLOT && s.t - this.landedAt > 0.35) this.write(); else this.select(best);
+      return;
+    }
+    if (this.phase === 'idle') { const id = this.defs.map(d => d.id).find(id => this.live(id) && hit(id) && reach(id)); if (id) this.sendTo(id, false); else if (this.defs.some(d => hit(d.id))) this.tooFar(); return; }
+    if (this.phase === 'carry' && this.carried) {
+      const id = this.partners(this.carried.from).find(id => hit(id) && reach(id));
+      if (id) this.sendTo(id, true); else if (hit(this.carried.from)) this.recall(); else if (this.defs.some(d => hit(d.id))) this.tooFar();
+    }
+  };
   private select(i: number) {
     const k = Phaser.Math.Clamp(i, 0, 2);
     if (k !== this.sel) { this.sel = k; sfx('impact_whoosh', 0.2); this.refreshCards(); }
@@ -329,6 +377,7 @@ export class MailRoom {
   private buildStairwell() {
     const s = this.s;
     s.dyn.mrStairs = { x: 236, y: 206, w: 216, h: 128 };
+    s.dyn.mrTrolley = { x: 624, y: 238, w: 140, h: 38 };   // the mail trolley at the back wall (rooms3.py)
     if (!s.save.seen.includes('mr_stairs')) {
       s.save.seen.push('mr_stairs'); writeSave(s.save);
       s.time.delayedCall(700, () => { s.say('fern', 'Floor 1 sorts everything that was ever sent.', 2600, { box: true }); s.say('noor', "Including what I didn't.", 2000, { box: true }); });
@@ -401,7 +450,53 @@ export class MailRoom {
       if (this.spitT <= 0 && alive < COPY_MAX) { this.spitT = SPIT_EVERY; this.spit(); }
       else if (this.spitT <= 0) this.spitT = 1.0;
     }
+    this.updateReplyBlast(dt, !one);
     this.updateCopies(dt);
+  }
+  private g() { if (!this.atkG) { this.atkG = this.s.add.graphics().setDepth(-900); this.s.objs.push(this.atkG); } return this.atkG; }
+  /** the badge's marks and falling squares draw over the actors (a mark under Noor's feet would hide behind her) */
+  private gTop() { if (!this.atkTop) { this.atkTop = this.s.add.graphics().setDepth(3000); this.s.objs.push(this.atkTop); } return this.atkTop; }
+  /** Reply-All's attack: the stack rears up and a lane on the floor fills toward Noor (the tell); then a burst of slips
+   *  blasts down the lane. Step out of the lane or dash through it. Stops once it answers ONE. */
+  private updateReplyBlast(dt: number, armed: boolean) {
+    const s = this.s, M = MR.sorting, o = { x: M.ra.x - 20, y: M.ra.y - 6 };
+    const g = this.g();
+    if (!armed || this.calm || s.dying || this.ended) { if (this.raTell >= 0) { this.raTell = -1; g.clear(); } return; }
+    const dx = s.x - o.x, dy = s.y - o.y, d = Math.hypot(dx, dy);
+    if (this.raTell < 0) {
+      this.raCool -= dt;
+      if (this.raCool <= 0 && d < RA_RANGE && !s.busy && this.phase !== 'carry') {
+        this.raTell = 0; this.raFired = false; this.raAng = Math.atan2(dy, dx); this.spitting = 0; this.play('mr_rustle', 0.5);
+        if (this.ra) s.tweens.add({ targets: this.ra, scaleY: 0.56, duration: 260, yoyo: true });
+      }
+      return;
+    }
+    this.raTell += dt;
+    const ux = Math.cos(this.raAng), uy = Math.sin(this.raAng), nx = -uy, ny = ux;
+    const V = (x: number, y: number) => new Phaser.Math.Vector2(x, y);
+    const lane = (len: number, half: number) => [
+      V(o.x + nx * half, o.y + ny * half), V(o.x + ux * len + nx * half, o.y + uy * len + ny * half),
+      V(o.x + ux * len - nx * half, o.y + uy * len - ny * half), V(o.x - nx * half, o.y - ny * half)];
+    g.clear();
+    if (this.raTell < RA_TELL) {
+      const k = this.raTell / RA_TELL;
+      g.fillStyle(0xe8e2d0, 0.10 + 0.10 * k); g.fillPoints(lane(RA_LEN * Math.min(1, k * 1.4), RA_HALF), true);
+      g.lineStyle(2, 0xe8e2d0, 0.35 + 0.4 * (Math.sin(this.raTell * 28) > 0 ? 1 : 0)); g.strokePoints(lane(RA_LEN, RA_HALF), true);
+      return;
+    }
+    if (!this.raFired) {
+      this.raFired = true; this.raBlasts++; this.play('mr_spit', 0.8); s.cameras.main.shake(90, 0.002);
+      const along = dx * ux + dy * uy, perp = Math.abs(dx * nx + dy * ny);
+      if (along > -10 && along < RA_LEN + 10 && perp < RA_HALF + 10 && s.hurtNoor('reply all')) { this.raHits++; s.slide(ux * 60, uy * 60); }
+      for (let i = 0; i < 6; i++) {   // the slips: small grey sheets, gone in a beat
+        const off = (i - 2.5) * 8, r = s.add.rectangle(o.x + nx * off, o.y + ny * off, 16, 11, 0xcfcbc2, 0.95).setRotation(this.raAng + (i - 2.5) * 0.12).setDepth(3000);
+        s.objs.push(r);
+        s.tweens.add({ targets: r, x: o.x + ux * (RA_LEN - i * 14) + nx * off * 1.6, y: o.y + uy * (RA_LEN - i * 14) + ny * off * 1.6, alpha: 0, duration: 300 + i * 30, ease: 'Quad.easeOut', onComplete: () => r.destroy() });
+      }
+    }
+    const k = Math.min(1, (this.raTell - RA_TELL) / 0.3);
+    g.fillStyle(0xe8e2d0, 0.28 * (1 - k)); g.fillPoints(lane(RA_LEN, RA_HALF), true);
+    if (k >= 1) { this.raTell = -1; this.raCool = RA_COOL; g.clear(); }
   }
   private spit() {
     const s = this.s, M = MR.sorting;
@@ -492,7 +587,7 @@ export class MailRoom {
   private buildDeadLetter() {
     const s = this.s, U = MR.deadletter;
     this.ubRig = s.add.container(U.ub.x, U.ub.y).setDepth(U.ub.y); s.objs.push(this.ubRig);
-    this.ub = s.add.sprite(0, 0, 'mr_ub', 0).setScale(0.5).setOrigin(MRART.mr_ub.ox, MRART.mr_ub.oy);
+    this.ub = s.add.sprite(0, 0, 'mr_ub', 0).setScale(MRART.mr_ub.ds).setOrigin(MRART.mr_ub.ox, MRART.mr_ub.oy);
     this.ubRig.add(this.ub);
     s.dyn.mrDesk = { x: 696, y: 408, w: 194, h: 54 };
     s.dyn.mrStamp = { x: 214, y: 478, w: 152, h: 44 };
@@ -513,9 +608,46 @@ export class MailRoom {
     }
     if (!s.dying && !this.ended && this.ubStage < 3) {
       this.ubT += dt;
-      if (this.ubT >= UB_STAGE_T) { this.ubT = 0; this.ubStage++; this.play('mr_rustle', 0.6); s.tweens.add({ targets: this.ub, scaleX: 0.54, scaleY: 0.56, duration: 110, yoyo: true }); }
+      if (this.ubT >= UB_STAGE_T) { this.ubT = 0; this.ubStage++; this.play('mr_rustle', 0.6); s.tweens.add({ targets: this.ub, scaleX: MRART.mr_ub.ds * 1.08, scaleY: MRART.mr_ub.ds * 1.12, duration: 110, yoyo: true }); }
     }
     this.ub!.setFrame((this.ubStage - 1) * 6 + Math.floor(s.t * 5) % 6);
+    this.updatePing(dt);
+  }
+  /** Unread Badge's attack: one notification square per stage is marked on the floor where Noor stands (the tell: square
+   *  outlines, blinking), then red squares drop onto the marks. Keep moving. Stops once it is READ. */
+  private updatePing(dt: number) {
+    const s = this.s, U = MR.deadletter.ub, g = this.gTop();
+    if (this.calm || s.dying || this.ended || this.badgeRead()) { if (this.ubTell >= 0) { this.ubTell = -1; this.ubMarks = []; g.clear(); } return; }
+    if (this.ubTell < 0) {
+      this.ubCool -= dt;
+      if (this.ubCool <= 0 && Math.hypot(s.x - U.x, s.y - U.y) < UB_RANGE && !s.busy && this.phase !== 'carry') {
+        this.ubTell = 0; this.ubMarks = [];
+        const offs = [[0, 0], [-74, 30], [70, -26]];
+        for (let i = 0; i < this.ubStage; i++) {
+          const x = s.x + offs[i][0], y = s.y + offs[i][1];
+          if (i === 0 || s.canStand(x, y)) this.ubMarks.push({ x, y, landed: false });
+        }
+        this.play('mr_rustle', 0.45);
+      }
+      return;
+    }
+    this.ubTell += dt; g.clear();
+    const blink = Math.sin(this.ubTell * 24) > 0 ? 0.85 : 0.35;
+    for (const m of this.ubMarks) {
+      const fall = Math.max(0, this.ubTell - UB_TELL) / 0.16;
+      if (!m.landed) {
+        g.lineStyle(3, 0xe0463c, blink); g.strokeRect(m.x - 30, m.y - 14, 60, 28); g.fillStyle(0xe0463c, 0.18 * blink); g.fillRect(m.x - 30, m.y - 14, 60, 28);
+        if (this.ubTell > UB_TELL) {   // the square drops from above the mark
+          const yy = m.y - 230 * (1 - Math.min(1, fall));
+          g.fillStyle(0xe0463c, 0.95); g.fillRect(m.x - 14, yy - 30, 28, 28);
+          if (fall >= 1) {
+            m.landed = true; this.ubPings++; sfx('block', 0.4);
+            if (Math.abs(s.x - m.x) < 30 && Math.abs(s.y - m.y) < 20 && s.hurtNoor('unread')) { this.ubHits++; const a = Math.atan2(s.y - U.y, s.x - U.x); s.slide(Math.cos(a) * 40, Math.sin(a) * 40); }
+          }
+        }
+      } else { g.fillStyle(0xe0463c, Math.max(0, 0.6 - (this.ubTell - UB_TELL - 0.16) * 2)); g.fillRect(m.x - 14, m.y - 30, 28, 28); }
+    }
+    if (this.ubTell > UB_TELL + 0.5) { this.ubTell = -1; this.ubMarks = []; this.ubCool = Math.max(2.8, UB_COOL - this.ubStage * 0.7); g.clear(); }
   }
   private onRead() {
     const s = this.s;
@@ -605,11 +737,12 @@ export class MailRoom {
   private updateChip() {
     const s = this.s; let show: [number, number, string, number, string] | null = null;
     const side = (c: StaffCard) => { const b = c.bounds(0); return { x: b.x0 - 34, y: (b.y0 + b.y1) / 2 - 4 }; };
+    const touch = s.ctl.last === 'touch', E = touch ? 'READ' : 'E', F = touch ? 'TAP' : 'F';
     if (!s.dialogue?.busy && !this.ended && s.caretOwned) {
-      if (this.phase === 'in' && this.sel === SLOT && this.inCard) { const p = side(this.cards[this.inCard]!); show = [p.x, p.y, 'take', this.takeT / TAKE_HOLD, 'E']; }
-      else if (this.phase === 'idle' && s.caretMode === 'follow') { const t = this.sendTarget(); if (t) { const p = side(this.cards[t]!); show = [p.x, p.y, 'send', 0, 'F']; } }
-      else if (this.phase === 'carry') { const t = this.writeTarget(); if (t) { const p = side(this.cards[t]!); show = [p.x, p.y, 'send', 0, 'F']; } }
-      else if (this.phase === 'inW' && this.sel === SLOT && this.inCard) { const p = side(this.cards[this.inCard]!); show = [p.x, p.y, 'write', 0, 'F']; }
+      if (this.phase === 'in' && this.sel === SLOT && this.inCard) { const p = side(this.cards[this.inCard]!); show = [p.x, p.y, 'take', this.takeT / TAKE_HOLD, E]; }
+      else if (this.phase === 'idle' && s.caretMode === 'follow') { const t = this.sendTarget(); if (t) { const p = side(this.cards[t]!); show = [p.x, p.y, 'send', 0, F]; } }
+      else if (this.phase === 'carry') { const t = this.writeTarget(); if (t) { const p = side(this.cards[t]!); show = [p.x, p.y, 'send', 0, F]; } }
+      else if (this.phase === 'inW' && this.sel === SLOT && this.inCard) { const p = side(this.cards[this.inCard]!); show = [p.x, p.y, 'write', 0, F]; }
     }
     if (show) this.chip.show(show[0], show[1], show[2], show[3], show[4]); else this.chip.hide();
   }
@@ -621,13 +754,14 @@ export class MailRoom {
   // ---------------------------------------------------------------- tests
   state() {
     const cs: Record<string, unknown> = {};
-    for (const [id, c] of Object.entries(this.cards)) cs[id] = { ...c!.testState(), bounds: c!.bounds(0), words: this.s.plateById(id)?.words.join(' ') };
+    for (const [id, c] of Object.entries(this.cards)) cs[id] = { ...c!.testState(), bounds: c!.bounds(0), words: this.s.plateById(id)?.words.join(' '), wb: [0, 1, 2].map(i => c!.wordBox(i)) };
     return {
       room: this.id, phase: this.phase, carried: this.carried?.word ?? null, from: this.carried?.from ?? null, inCard: this.inCard, sel: this.sel, bounces: this.bounces, trades: this.trades,
       sendTarget: this.phase === 'idle' ? this.sendTarget() : null, writeTarget: this.phase === 'carry' ? this.writeTarget() : null,
       slip: this.slip.visible ? { text: this.slipText.text, x: Math.round(this.slip.x), y: Math.round(this.slip.y) } : null,
       chip: { visible: this.chip.isShown(), key: this.chip.currentKey(), verb: this.chip.currentVerb() },
       replyOne: this.replyOne(), beltA: this.beltDir('A'), beltB: this.beltDir('B'), noorOnBelt: this.noorOnBelt,
+      taps: this.taps, atk: { calm: this.calm, raTell: this.raTell, raBlasts: this.raBlasts, raHits: this.raHits, ubTell: this.ubTell, ubPings: this.ubPings, ubHits: this.ubHits, ubMarks: this.ubMarks.length },
       copies: this.copies.map(c => ({ st: c.st, x: Math.round(c.x), y: Math.round(c.y), belt: c.belt, frame: Number(c.spr.frame.name), ...this.copyLook(c) })),
       copiesMade: this.copiesMade, copiesTorn: this.copiesTorn, copiesFolded: this.copiesFolded,
       raFrame: this.ra ? Number(this.ra.frame.name) : null, ubStage: this.ubStage, ubFrame: this.ub ? Number(this.ub.frame.name) : null, read: this.badgeRead(),
@@ -649,11 +783,15 @@ export class MailRoom {
     }
     return { letters, shadowless: shadows === 0, grey: n > 0 && sat / n < 26, tinted: c.spr.isTinted, cardDrawn: (c.card as unknown as { commandBuffer?: unknown[] }).commandBuffer?.length ?? 0 };
   }
-  /** test hook: 'spit' (a copy now), 'grow' (next Unread stage), 'fast' (spit timer to 0) */
+  /** test hooks: 'spit' (a copy now), 'grow' (next Unread stage), 'fast' (spit timer to 0), 'tidy' (no copies for 12 s),
+   *  'calm' / 'fierce' (Reply-All's and the badge's attacks off / on now) */
   debug(cmd: string) {
     if (cmd === 'spit' && this.id === 'sorting') { this.spit(); return true; }
     if (cmd === 'grow' && this.id === 'deadletter') { this.ubT = UB_STAGE_T; return true; }
     if (cmd === 'fast') { this.spitT = 0; return true; }
+    if (cmd === 'tidy') { for (const c of this.copies) { c.spr.destroy(); c.card.destroy(); } this.copies = []; this.spitT = 12; return true; }   // no loose copies for a while (attack checks)
+    if (cmd === 'calm') { CALM = true; return true; }
+    if (cmd === 'fierce') { CALM = false; this.raCool = 0; this.ubCool = 0; return true; }
     return false;
   }
 }

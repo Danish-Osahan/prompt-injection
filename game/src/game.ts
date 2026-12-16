@@ -291,13 +291,19 @@ export class GameScene extends Phaser.Scene {
     this.endTimer?.remove(false);
     this.endScreen?.destroy(); this.endScreen = undefined; this.endLinesText = undefined;
     this.cutscene = null; this.busy = false; this.paused = false; this.transitioning = false; this.dying = false;
-    this.introPending = false;
+    this.introPending = false; this.devFrozen = false; this.tweens.resumeAll(); this.time.paused = false; this.anims.resumeAll();
     this.devEnd = end;
     this.save = loadSave(); recomputeGrowth(this.save);   // the jump wrote the dev slot
     this.buildRoom(room as RoomId, true);
     return true;
   }
 
+  /** dev level select: the game freezes behind the menu (tweens, timers, sprite anims), unless the pause menu already froze it */
+  private devFrozen = false;
+  devPause(on: boolean) {
+    if (on && !this.devFrozen) { this.devFrozen = true; if (!this.paused) { this.tweens.pauseAll(); this.time.paused = true; } this.anims.pauseAll(); }
+    else if (!on && this.devFrozen) { this.devFrozen = false; if (!this.paused) { this.tweens.resumeAll(); this.time.paused = false; } this.anims.resumeAll(); }
+  }
   stealOn() { return !!(this.impactLab?.on || this.stealPlay?.on); }
   constructor() { super('game'); }
 
@@ -2565,7 +2571,7 @@ export class GameScene extends Phaser.Scene {
       const tag = `${this.room.id}:${v}`;
       if (!this.save.idle.includes(tag)) { this.save.idle.push(tag); writeSave(this.save); }
       this.say('fern', v > 1 ? LINGER.hub.idle[1] : LINGER.hub.idle[0], 3400, { box: true });
-    } else if (this.room.id !== 'hub' && this.idleT > 6 && !this.idleSaid && !this.clar && !isMailRoom(this.room.id)) {
+    } else if (this.room.id !== 'hub' && this.idleT > 6 && !this.idleSaid && !this.clar && !this.mail?.inLine() && !this.mail?.holding()) {
       this.idleSaid = true; const lg = LINGER[this.room.id], v = this.save.visits[this.room.id] ?? 1;
       this.say('floor', v > 1 ? lg.idle[1] : lg.idle[0], 3400);
       const tag = `${this.room.id}:${v}`; if (!this.save.idle.includes(tag)) { this.save.idle.push(tag); writeSave(this.save); }
@@ -3429,10 +3435,11 @@ export class GameScene extends Phaser.Scene {
       endScreen: () => { showEndScreen(this); return true; },
       goDown: () => goDownstairs(this),
       mail: (cmd: string) => this.mail ? this.mail.debug(cmd) : null,
+      heal: () => { this.hp = MAX_HP; this.iframes = 0; return this.hp; },
       toMenu: () => { backToTitle(this); return true; },
       ...(import.meta.env.DEV ? {
         devJump: (id: string) => import('./devlevel').then(m => m.jumpTo(this, id)),
-        devMenu: () => ({ open: devMenuOpen, devSlot: isDevSaveSlot() }),
+        devMenu: () => ({ open: devMenuOpen, devSlot: isDevSaveSlot(), frozen: this.devFrozen, t: this.t, timePaused: this.time.paused }),
         devSave: () => ({ devSlot: isDevSaveSlot(), real: localStorage.getItem('pi.save.v1'), dev: localStorage.getItem('pi.devsave.v1'), save: JSON.parse(JSON.stringify(this.save)), caretOwned: this.caretOwned, greybox: !!this.combat, ended: !!this.mail?.ended }),
       } : {}),
 

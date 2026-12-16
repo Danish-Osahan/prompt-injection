@@ -23,15 +23,17 @@ def wall_back(yb, x0, x1, h=1.8, m=plaster):
     box('wall', ((x0 + x1) / 2, yb + 0.15, h / 2), (x1 - x0, 0.3, h), m)
     box('wain', ((x0 + x1) / 2, yb - 0.012, 0.16), (x1 - x0, 0.03, 0.32), wainM)
     box('wtrim', ((x0 + x1) / 2, yb - 0.02, 0.325), (x1 - x0, 0.04, 0.025), trim, bevel=0.005); box('skirt', ((x0 + x1) / 2, yb - 0.022, 0.025), (x1 - x0, 0.04, 0.05), steelD)
-def door(cx, yb, glow, sign, shut=False):
+def door(cx, yb, glow, sign, shut=False, side=False):
     box('dframe_l', (cx - 0.36, yb - 0.02, 0.5), (0.07, 0.1, 1.0), steelD, bevel=0.01); box('dframe_r', (cx + 0.36, yb - 0.02, 0.5), (0.07, 0.1, 1.0), steelD, bevel=0.01)
     box('dframe_t', (cx, yb - 0.02, 1.0), (0.79, 0.1, 0.07), steelD, bevel=0.01); box('dhole', (cx, yb + 0.02, 0.48), (0.65, 0.04, 0.96), dark)
     if shut:
         box('dpanel', (cx, yb - 0.01, 0.48), (0.64, 0.03, 0.95), doorM, bevel=0.01); box('dwin', (cx, yb - 0.028, 0.72), (0.22, 0.006, 0.22), glassP)
         box('dbar', (cx, yb - 0.04, 0.46), (0.5, 0.03, 0.03), steel, bevel=0.006)
     elif glow: box('dglow', (cx, yb - 0.01, 0.48), (0.6, 0.01, 0.9), exitg)
-    box('sign', (cx, yb - 0.045, 1.2), (0.92, 0.03, 0.2), mat('signm%d' % int(cx * 10), (28, 44, 50), 0.4, 0.2, emit=0.4 if glow else 0.0, emit_rgb=(90, 200, 195)), bevel=0.006)
-    LABELS.append(dict(x=cx, y=yb - 0.062, z=1.2, w=0.84, h=0.12, t=sign, sign=2 if glow else 1))
+    # side=True: the sign hangs on the wall beside the door, lower down (keeps the top-right HUD corner clear)
+    sx, sz, sw = (cx - 0.64, 0.9, 0.56) if side else (cx, 1.2, 0.92)
+    box('sign', (sx, yb - 0.045, sz), (sw, 0.03, 0.2), mat('signm%d' % int(cx * 10), (28, 44, 50), 0.4, 0.2, emit=0.4 if glow else 0.0, emit_rgb=(90, 200, 195)), bevel=0.006)
+    LABELS.append(dict(x=sx, y=yb - 0.062, z=sz, w=sw - 0.08, h=0.12, t=sign, sign=2 if glow else 1))
 def side_walls(x0, x1, yb, yf=-3.9, h=1.8):
     for sx, x in ((-1, x0), (1, x1)):
         box('side', (x + sx * 1.5, (yb + yf) / 2, h / 2), (3.0, yb - yf + 0.3, h), concreteD)
@@ -46,26 +48,61 @@ if ROOM == 'stairwell':
         box('step', (-1.95, y, z / 2), (1.3, 0.24, z), stairM, bevel=0.006); box('nose', (-1.95, y - 0.115, z + 0.004), (1.3, 0.03, 0.012), nosing)
     box('stairhole', (-1.95, YB + 0.02, 1.2), (1.3, 0.04, 0.96), dark)
     for i in range(6): box('stringer', (-1.27, YB - 0.25 - i * 0.24, (0.72 - i * 0.12) / 2 + 0.03), (0.06, 0.24, 0.72 - i * 0.12 + 0.06), steelD)
-    light('AREA', (-1.95, YB - 0.9, 1.6), 9, (0.9, 0.95, 1.0), 1.2, (0, 0, 0), True)
-    # the one light: a bare tube on two chains over the landing
-    box('fix', (0.35, 0.3, 1.32), (1.3, 0.12, 0.05), fixture, bevel=0.01); box('tube', (0.35, 0.3, 1.28), (1.2, 0.05, 0.04), tubeLit)
-    for cx in (-0.2, 0.9): o = cyl('chain', (cx, 0.3, 1.32 + 3.0), 0.006, 6.0, ink, 'z', verts=6); o.visible_shadow = False
-    light('AREA', (0.35, 0.3, 1.25), 32, (0.78, 0.95, 0.9), 2.2, (0, 0, 0), True)
-    # a dead brass pneumatic tube along the wall, into a station with a cold amber lamp
-    cyl('ptube', (0.4, YB - 0.1, 1.0), 0.05, 4.6, brass, 'x')
+    light('AREA', (-1.95, YB - 0.9, 1.6), 5, (0.9, 0.95, 1.0), 1.2, (0, 0, 0), True)
+    box('rail', (-1.22, YB - 0.85, 0.87), (0.035, 1.5, 0.035), brass, (math.radians(26.6), 0, 0), 0.01)   # a brass handrail down the flight
+    for i in (0, 3, 5):
+        yy = YB - 0.25 - i * 0.24; top = 0.72 - i * 0.12; rz = 0.87 + (yy - (YB - 0.85)) * 0.5
+        box('rpost', (-1.22, yy, (top + rz) / 2), (0.025, 0.025, rz - top), steelD)
+    # the old building mail chute: a brass-and-glass shaft down the wall from every floor above into its box (letters caught in it)
+    CX = -0.95
+    box('ch_back', (CX, YB - 0.05, 1.35), (0.2, 0.06, 1.0), brass, bevel=0.01); box('ch_glass', (CX, YB - 0.085, 1.35), (0.14, 0.006, 0.98), glassP)
+    for k, zz in enumerate((1.05, 1.32, 1.62)): box('ch_letter', (CX + (k - 1) * 0.012, YB - 0.075, zz), (0.11, 0.004, 0.075), paper if k != 1 else kraft, (0, math.radians((k - 1) * 9), 0), 0.002)
+    box('ch_box', (CX, YB - 0.1, 0.64), (0.36, 0.17, 0.36), brass, bevel=0.025); box('ch_slot', (CX, YB - 0.186, 0.74), (0.2, 0.004, 0.02), dark)
+    box('ch_plate', (CX, YB - 0.188, 0.58), (0.2, 0.004, 0.11), mat('chplate', (196, 168, 96), 0.35, 0.8), bevel=0.003)
+    # the light: one caged bulkhead lamp over the chute, warm, and a soft pool on the landing
+    box('bh_base', (CX + 0.8, YB - 0.03, 1.5), (0.22, 0.06, 0.16), steelD, bevel=0.02)
+    box('bh_glass', (CX + 0.8, YB - 0.08, 1.5), (0.16, 0.05, 0.11), mat('bhglow', (255, 214, 160), 0.3, emit=6.0, emit_rgb=(255, 200, 140)), bevel=0.02)
+    for dz in (-0.04, 0.0, 0.04): box('bh_cage', (CX + 0.8, YB - 0.11, 1.5 + dz), (0.19, 0.008, 0.008), ink)
+    light('SPOT', (CX + 0.8, YB - 0.2, 1.48), 170, (1.0, 0.74, 0.48), 0.12, (math.radians(-38), 0, 0), True, 100)
+    light('AREA', (0.3, 0.1, 2.6), 26, (0.62, 0.78, 0.86), 3.0, (0, 0, 0), False)   # soft cool fill, no hard pool
+    # a mail trolley left at the foot of the stairs: canvas sack, two parcels, the handle toward the door
+    TX, TY = 0.35, 1.72
+    box('tr_deck', (TX, TY, 0.13), (0.86, 0.46, 0.03), steelD, bevel=0.008)
+    for sx in (-1, 1):
+        for sy in (-1, 1): cyl('tr_wheel', (TX + sx * 0.34, TY + sy * 0.19, 0.055), 0.055, 0.03, ink, 'y', verts=16)
+    for sy in (-1, 1): box('tr_handle', (TX + 0.43, TY + sy * 0.2, 0.42), (0.025, 0.025, 0.6), steel)
+    box('tr_bar', (TX + 0.43, TY, 0.72), (0.025, 0.44, 0.025), steel)
+    canvas = mat('canvas', (104, 96, 80), 0.95, bump=0.2, scale=160)
+    box('tr_sack', (TX - 0.16, TY + 0.02, 0.3), (0.44, 0.38, 0.3), canvas, (0, 0, math.radians(4)), 0.08)
+    box('tr_tie', (TX - 0.16, TY + 0.02, 0.46), (0.12, 0.12, 0.05), twine, bevel=0.02)
+    box('tr_parcel', (TX + 0.2, TY - 0.04, 0.22), (0.26, 0.22, 0.15), kraft, (0, 0, math.radians(-8)), 0.01)
+    box('tr_parcel2', (TX + 0.18, TY - 0.02, 0.35), (0.18, 0.15, 0.1), kraft2, (0, 0, math.radians(10)), 0.01)
+    box('tr_twine', (TX + 0.2, TY - 0.04, 0.297), (0.27, 0.012, 0.004), twine)
+    # one letter on the landing, where it fell out of the sack
+    box('lost', (-0.25, 0.15, 0.004), (0.22, 0.15, 0.004), paper, (0, 0, math.radians(17)), 0.001)
+    # a worn painted lane from the stairs to the Sorting door (the only way on), and its arrow
+    paintY = mat('paintY', (150, 128, 58), 0.85, bump=0.3, scale=200)
+    for i in range(9): box('lane', (-1.05 + i * 0.32, 0.55, 0.003), (0.2, 0.05, 0.004), paintY)
+    box('lane_up', (1.85, 1.1, 0.003), (0.05, 0.9, 0.004), paintY)
+    for sx in (-1, 1): box('arrow', (1.85 + sx * 0.06, 1.62, 0.003), (0.05, 0.2, 0.004), paintY, (0, 0, math.radians(sx * 35)))
+    # a worn rubber mat at the foot of the flight
+    box('mat', (-1.95, 0.82, 0.006), (1.3, 0.5, 0.012), mat('rubber', (34, 36, 38), 0.95, bump=0.4, scale=200), bevel=0.004)
+    # the dead pneumatic tube along the wall into its station (kept; the station's lamp still glows a little)
+    cyl('ptube', (1.1, YB - 0.1, 1.0), 0.05, 3.2, brass, 'x'); cyl('ptube_up', (-0.5, YB - 0.1, 1.45), 0.05, 0.95, brass, 'z')
+    cyl('ptube_elb', (-0.5, YB - 0.1, 1.0), 0.06, 0.12, brass, 'x')
     box('station', (1.0, YB - 0.12, 0.66), (0.42, 0.18, 0.62), steelD, bevel=0.02); box('st_win', (1.0, YB - 0.215, 0.74), (0.26, 0.006, 0.2), glassP)
-    box('st_lamp', (1.16, YB - 0.22, 0.46), (0.05, 0.01, 0.04), amberDead); cyl('st_drop', (1.0, YB - 0.12, 0.98), 0.055, 0.1, brass, 'z')
+    box('st_lamp', (1.16, YB - 0.22, 0.46), (0.05, 0.01, 0.04), mat('stamb', (200, 120, 40), 0.4, emit=2.5, emit_rgb=(255, 150, 50))); cyl('st_drop', (1.0, YB - 0.12, 0.98), 0.055, 0.1, brass, 'z')
     door(2.0, YB, True, 'SORTING')
-    LABELS.append(dict(x=-0.75, y=YB - 0.03, z=0.6, w=0.5, h=0.36, t='1', big=1))
-    light('SUN', (0, 0, 5), 1.4, (0.40, 0.54, 0.74), 30, (math.radians(48), 0, math.radians(-20)), False)
-    light('POINT', (2.0, YB - 0.3, 0.5), 6, (0.35, 0.85, 0.82), 0.1)
+    LABELS.append(dict(x=-0.4, y=YB - 0.03, z=0.62, w=0.5, h=0.36, t='1', big=1))
+    light('SUN', (0, 0, 5), 1.1, (0.40, 0.54, 0.74), 30, (math.radians(48), 0, math.radians(-20)), False)
+    light('POINT', (2.0, YB - 0.3, 0.5), 9, (0.35, 0.85, 0.82), 0.1)
 elif ROOM == 'deadletter':
     YB = 2.4; X0, X1 = -4.4, 4.4
     oakF = wood_mat('oakF', (58, 44, 34), (72, 54, 40), 0.6, 10, (1, 8, 1))
     box('floor', (0, -0.8, -0.15), (X1 - X0, 6.6, 0.3), oakF, bevel=0.01)
     wall_back(YB, X0, X1)
     # shelves of undelivered mail (two banks either side of the middle)
-    for (c0, c1) in ((-2.9, -0.5), (0.5, 2.9)):
+    for (c0, c1) in ((-2.9, -0.5), (0.5, 2.5)):   # the east bank stops short of the OUTBOX sign
         for z in (0.3, 0.62, 0.94, 1.26): box('shelf', ((c0 + c1) / 2, YB - 0.16, z), (c1 - c0, 0.3, 0.025), walnut, bevel=0.004)
         for x in [c0 + i * 0.4 for i in range(int(round((c1 - c0) / 0.4)) + 1)]: box('sdiv', (x, YB - 0.16, 0.78), (0.025, 0.3, 0.98), walnut)
         box('sback', ((c0 + c1) / 2, YB - 0.01, 0.78), (c1 - c0, 0.02, 0.98), cubin)
@@ -76,8 +113,8 @@ elif ROOM == 'deadletter':
                 for k in range(random.choice([3, 5, 7])): box('dl_env', (cx + random.uniform(-0.02, 0.02), YB - 0.17, z + 0.02 + k * 0.012), (0.3, 0.2, 0.011), random.choice([kraft, paper, kraft2, paper, blue_env]), (0, 0, random.uniform(-0.08, 0.08)), 0.002)
                 box('dl_tie', (cx, YB - 0.17, z + 0.03), (0.012, 0.21, 0.05), twine)
     door(-3.6, YB, False, 'SORTING')
-    door(3.6, YB, STATE == 'open', 'OUTBOX', shut=STATE != 'open')
-    box('reader', (3.05, YB - 0.04, 0.62), (0.1, 0.06, 0.16), steelD, bevel=0.008); box('reader_led', (3.05, YB - 0.075, 0.67), (0.04, 0.01, 0.025), teal if STATE == 'open' else amberLed)
+    door(3.6, YB, STATE == 'open', 'OUTBOX', shut=STATE != 'open', side=True)
+    box('reader', (3.12, YB - 0.04, 0.5), (0.1, 0.06, 0.16), steelD, bevel=0.008); box('reader_led', (3.12, YB - 0.075, 0.55), (0.04, 0.01, 0.025), teal if STATE == 'open' else amberLed)
     # Noor's desk, cleared in August: a sealed box on it, the banker's lamp the only warm light
     DK = (1.0, -0.2)
     box('d_top', (DK[0], DK[1], 0.44), (1.3, 0.62, 0.045), oak, bevel=0.008)
@@ -86,8 +123,10 @@ elif ROOM == 'deadletter':
     glb(FK + 'cardboardBoxClosed.glb', (DK[0] - 0.12, DK[1] + 0.02, 0.465), math.radians(-6), 0.9)
     box('bl_base', (DK[0] + 0.45, DK[1] + 0.12, 0.475), (0.17, 0.11, 0.024), brass, bevel=0.008); box('bl_stem', (DK[0] + 0.45, DK[1] + 0.12, 0.57), (0.022, 0.022, 0.2), brass)
     box('bl_shade', (DK[0] + 0.45, DK[1] + 0.10, 0.70), (0.34, 0.15, 0.07), lampGreen, (math.radians(-8), 0, 0), 0.03); box('bl_cap', (DK[0] + 0.45, DK[1] + 0.14, 0.738), (0.34, 0.03, 0.018), brass, bevel=0.005)
-    light('SPOT', (DK[0] + 0.45, DK[1] + 0.08, 0.66), 60, (1.0, 0.72, 0.42), 0.05, (0, 0, 0), True, 110)
-    light('POINT', (DK[0] + 0.45, DK[1] + 0.08, 0.62), 10, (0.5, 0.9, 0.65), 0.05)
+    # the lamp: a broad, soft source under the shade (a small hot spot right over the desk burnt out to white)
+    light('SPOT', (DK[0] + 0.45, DK[1] + 0.08, 0.64), 26, (1.0, 0.74, 0.46), 0.22, (0, 0, 0), True, 120)
+    light('POINT', (DK[0] + 0.45, DK[1] + 0.08, 1.1), 18, (1.0, 0.78, 0.55), 0.5)
+    light('POINT', (DK[0] + 0.45, DK[1] + 0.08, 0.62), 4, (0.5, 0.9, 0.65), 0.05)
     # the Unread pile's spot (pallet, east of the desk) and the clerk's stamp table (west)
     for i in range(6): box('pboard', (2.55, -0.7 - 0.3 + i * 0.12, 0.125), (0.9, 0.095, 0.026), pine, (0, 0, math.radians(random.uniform(-0.4, 0.4))), 0.004)
     for sx in (-0.36, 0, 0.36): box('prun', (2.55 + sx, -0.7, 0.06), (0.1, 0.74, 0.1), pine, bevel=0.004)
@@ -98,9 +137,12 @@ elif ROOM == 'deadletter':
     box('s_rack', (ST[0] + 0.1, ST[1] + 0.1, 0.47), (0.44, 0.14, 0.06), walnut, bevel=0.006)
     for k in range(5): box('s_stamp', (ST[0] - 0.08 + k * 0.09, ST[1] + 0.1, 0.53), (0.04, 0.04, 0.08), oak, bevel=0.006); box('s_knob', (ST[0] - 0.08 + k * 0.09, ST[1] + 0.1, 0.585), (0.05, 0.05, 0.03), ink, bevel=0.01)
     box('s_pad', (ST[0] - 0.25, ST[1] - 0.08, 0.445), (0.16, 0.1, 0.014), mat('padm', (150, 40, 40), 0.6))
-    light('SUN', (0, 0, 5), 1.0, (0.40, 0.54, 0.74), 30, (math.radians(48), 0, math.radians(-20)), False)
-    light('AREA', (0, 0.3, 6), 46, (0.5, 0.65, 0.9), 6, (0, 0, 0), False)
-    light('POINT', (-3.6, YB - 0.3, 0.5), 3, (0.35, 0.85, 0.82), 0.1)
+    light('SUN', (0, 0, 5), 1.7, (0.42, 0.55, 0.74), 30, (math.radians(48), 0, math.radians(-20)), False)
+    light('AREA', (0, 0.3, 6), 120, (0.55, 0.68, 0.9), 7, (0, 0, 0), False)
+    # two shelf lamps: warm wash down the banks of dead letters, so the room reads without the desk lamp doing it all
+    for lx in (-1.7, 1.7): light('AREA', (lx, YB - 0.9, 1.9), 34, (1.0, 0.82, 0.6), 1.6, (math.radians(30), 0, 0), True)
+    light('AREA', (-2.3, -0.9, 1.6), 16, (0.85, 0.85, 0.9), 1.2, (0, 0, 0), True)   # over the stamp table
+    light('POINT', (-3.6, YB - 0.3, 0.5), 5, (0.35, 0.85, 0.82), 0.1)
     if STATE == 'open': light('POINT', (3.6, YB - 0.3, 0.5), 8, (0.35, 0.85, 0.82), 0.1)
 elif ROOM == 'outbox':
     YB = 1.7; X0, X1 = -4.4, 4.4; YF = -3.9

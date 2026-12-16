@@ -57,26 +57,39 @@ export async function devLevel(browser, { ok, URL_ }) {
   ok('dev level select: a real save exists before jumping', !!real0 && JSON.parse(real0).room === 'office', String(real0).slice(0, 80));
 
   const jumps = [
-    ['boss', 'arena', (d) => d.save.defeated.includes('dummy') && !d.save.defeated.includes('draft') && d.caretOwned && d.save.plates.a_keeper === 'ASLEEP'],
+    // Fern as a player who looked around arrives: the office + corridor lore read, lamp / dummy / water helped
+    ['boss', 'arena', (d) => d.save.defeated.includes('dummy') && !d.save.defeated.includes('draft') && d.caretOwned && d.save.plates.a_keeper === 'ASLEEP' && d.save.lore.length >= 5 && d.save.fernGrowth >= 8],
     ['sorting_ra', 'sorting', (d) => d.save.phaseComplete && d.save.plates.m_reply === 'ONE' && d.save.plates.m_slot === 'ALL' && d.caretOwned],
-    ['deadletter', 'deadletter', (d) => d.save.plates.m_beltA === 'EAST' && d.save.plates.m_badge !== 'READ'],
-    ['badge', 'hub', (d) => d.save.plates.h_rift === 'FLOOR' && !d.save.seen.includes('caret')],
+    // a jump is not a first visit: the room's arrival lines have played (no 'Your desk was cleared' again)
+    ['deadletter', 'deadletter', (d) => d.save.plates.m_beltA === 'EAST' && d.save.plates.m_beltB !== 'EAST' && d.save.plates.m_badge !== 'READ' && d.save.seen.includes('mr_desk') && !d.talking],
+    // the hub with the gap crossed: Noor on the far side by the coat stand, the badge still on it, the reader door shut
+    ['badge', 'hub', (d) => d.save.plates.h_rift === 'FLOOR' && !d.save.seen.includes('caret') && d.badge && !d.badge.taken && !d.badge.open && d.x > 1000],
+    ['mailend', 'outbox', (d) => d.ended && d.save.plates.m_badge === 'READ'],
     ['greybox', 'office', (d) => d.greybox],
     ['l1end', 'message', (d) => d.save.phaseComplete],
   ];
   for (const [id, want, cond] of jumps) {
     await page.evaluate((id) => window.__pi.devJump(id), id); await sleep(3200);
     const r = await room(page); const d = await info(page);
+    Object.assign(d, await page.evaluate(() => { const g = window.__game.scene.getScene('game'); return { talking: !!g.dialogue?.busy, x: g.x, badge: g.hubBadge ? { taken: g.hubBadge.taken, open: g.hubBadge.open } : null }; }));
     const endShown = await page.evaluate(() => !!window.__game.scene.getScene('game').endScreen);
-    ok('dev level select: jump "' + id + '" lands in ' + want + (id === 'l1end' ? ' on the Level 1 complete card' : ''),
-      r === want && d.devSlot && cond(d) && (id !== 'l1end' || endShown),
-      'room ' + r + ' devSlot ' + d.devSlot + ' caret ' + d.caretOwned + ' defeated ' + d.save.defeated + ' plates ' + JSON.stringify(d.save.plates) + ' greybox ' + d.greybox + ' end ' + endShown);
+    ok('dev level select: jump "' + id + '" lands in ' + want + (id === 'l1end' ? ' on the Level 1 complete card' : id === 'mailend' ? ' on the Mailroom end card' : ''),
+      r === want && d.devSlot && cond(d) && ((id !== 'l1end' && id !== 'mailend') || endShown),
+      'room ' + r + ' devSlot ' + d.devSlot + ' caret ' + d.caretOwned + ' defeated ' + d.save.defeated + ' plates ' + JSON.stringify(d.save.plates) + ' greybox ' + d.greybox + ' end ' + endShown + ' lore ' + d.save.lore.length + ' fern ' + d.save.fernGrowth + ' talking ' + d.talking + ' x ' + Math.round(d.x) + ' badge ' + JSON.stringify(d.badge) + ' ended ' + d.ended);
     if (id === 'boss' || id === 'sorting_ra') {
       await page.keyboard.press('F1'); await sleep(400); m = await menu(page);
       ok('dev level select: F1 opens it in game (' + want + ')', !!m && m.open, JSON.stringify(m));
-      await page.keyboard.press('F1'); await sleep(300);
+      // the game freezes behind the menu: game time, tweens and timers stop; they run again once it closes
+      const m1 = await menu(page); await sleep(600); const m2 = await menu(page);
+      ok('dev level select: the game is paused behind the menu (' + want + ')', m1.frozen && m1.timePaused && m1.t === m2.t, JSON.stringify(m1) + ' -> ' + JSON.stringify(m2));
+      await page.keyboard.press('F1'); await sleep(500); const m3 = await menu(page); await sleep(300); const m4 = await menu(page);
+      ok('dev level select: closing the menu resumes the game (' + want + ')', !m3.frozen && !m3.timePaused && m4.t > m3.t, JSON.stringify(m3) + ' -> ' + JSON.stringify(m4));
     }
   }
+  // the office with its intro: a New Game in the dev slot, so the opening cutscene plays
+  await page.evaluate(() => window.__pi.devJump('office_intro')); await sleep(2500);
+  { const r = await room(page); const d = await info(page); const intro = await page.evaluate(() => { const g = window.__game.scene.getScene('game'); return { playing: !!g.intro?.playing, pending: g.introPending }; });
+    ok('dev level select: "office + intro" starts the office with the intro cutscene (dev slot)', r === 'office' && d.devSlot && (intro.playing || intro.pending) && !d.save.seen.includes('sc1'), 'room ' + r + ' ' + JSON.stringify(intro) + ' devSlot ' + d.devSlot); }
   const real1 = await page.evaluate(() => localStorage.getItem('pi.save.v1'));
   ok('dev level select: the real save is untouched by the jumps', real1 === real0, real1 === real0 ? '' : 'real save changed');
   // back to the title, New Game uses the real slot again

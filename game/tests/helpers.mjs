@@ -28,7 +28,7 @@ export async function open(browser, opts, url, log) {
 
 export const state = (page) => page.evaluate(() => window.__game.scene.getScene('game').getTestState());
 
-async function toPage(page, x, y) {
+export async function toPage(page, x, y) {
   return page.evaluate(([x, y]) => { const s = window.__game.scale; const b = s.canvasBounds; return { x: b.left + x / s.displayScale.x, y: b.top + y / s.displayScale.y }; }, [x, y]);
 }
 

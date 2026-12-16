@@ -103,3 +103,7 @@ The same card rules, with two new things (PROPOSAL.md 2.2):
 - **A clearer holding indicator.** While a word is carried it rides on a paper slip above the Caret, joined by a short cyan stem, with a cyan foot bar under the Caret, and the Caret turns pale cyan. No circles or rings.
 - Soft-lock rules are the archive's: Q / F recall, death and leaving the room all put a carried word back; input during the Caret's flight is held.
 Code: `game/src/mailroom.ts`; checks: `game/tests/mailroom.mjs`.
+
+### Mailroom M1 (2026-12-16)
+- **Belt-to-belt trades.** Once the exit's EAST sits on a belt, belt A and belt B pair with each other: take EAST from one and write it into the other. A belt that can still pass EAST on stays awake (its line is shown).
+- **Touch.** Tap a card in reach to send the Caret (carrying: to write into it). Inside a card, tap a word to pick it; tap the slot again to write. Tap anywhere else to call the Caret home. Holding READ takes the picked slot word.

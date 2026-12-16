@@ -1,5 +1,33 @@
 # HANDOFF
 
+## 2026-12-16 — Mailroom M1 + level select fixes; Inbox boss preview (not built)
+
+Danishpreet: "ok you can proceed with rest of the tasks" (pt237u): the weak spots of Mailroom M0 (73b8d30) and the dev level select (c3f2122), plus a preview of the Inbox boss. The boss is **not built**; see **docs/story/inbox-boss.md**.
+
+**Mailroom fixes.**
+- *Stairwell.* Still calm and uncluttered. The bare tube light is gone; one caged bulkhead lamp on the back wall throws a warm pool onto the landing. New props, all part of the building: a brass handrail down the flight, the old building mail chute with letters caught in its glass and a brass collection box, a mail trolley with a canvas sack and parcels against the back wall (solid), a worn painted lane with an arrow to the SORTING door, one dropped letter, a rubber mat at the foot of the stairs. The pneumatic tube now runs up the wall to the floors above. The "1" moved clear of the chute.
+- *Dead Letter Office.* Brighter: stronger cool fill and sun, two warm shelf lamps over the banks of dead letters, a soft fill over the stamp table. The desk lamp is a broad, soft source now (spot size 0.22 instead of 0.05, plus a soft fill), so the desk top stays warm instead of burning out to white.
+- *OUTBOX sign vs HUD.* The OUTBOX sign now hangs on the wall beside its door, lower down (rooms3.py door(..., side=True)), and the east shelf bank stops short of it. The top-right "esc menu" and "lines x/15" no longer overlap it (checked).
+- *Reply-All attack.* While it answers ALL, Reply-All rears up and a lane on the floor fills toward Noor (0.8 s tell), then a burst of grey slips blasts down the lane. Standing in the lane costs 1 hp; stepping out or dashing dodges it. Stops on ONE.
+- *Unread Badge attack.* One notification square per growth stage is marked on the floor where Noor stands (blinking red outlines, 0.9 s), then red squares drop onto the marks. It comes sooner as the badge grows. Stops on READ.
+- *Belts.* The exit still gives its one EAST only once. After that, belt A and belt B can trade EAST between themselves, so either belt can be the east one. There is only one EAST, so both never run east at once.
+- *Idle lines.* Each Mailroom room has two stand-still lines (linger.ts).
+- *Unread Badge sheet.* Packed at 1x (the game now draws it at scale 1): 3913 x 718 instead of 3612 x 3590 (about 2.8 instead of 13 megapixels); the file went from 2.18 MB to 0.63 MB. mailroomart.ts gained ds (display scale).
+- *Noor's side head.* The side frames were re-rendered (art/tools/mailroom/noor_side.py: the preview's side setup, with the boxy Kenney head cast part-way to a sphere), then processed by noor_ew.py as before. The profile is rounder and closer to the N/S head.
+- *Touch.* On touch, tapping a card in reach sends the Caret (or, while carrying, writes); inside a card, tapping a word picks it and tapping the slot again writes; tapping away recalls. Holding READ takes, as before. On touch the chips say TAP / READ instead of F / E.
+
+**Level select fixes.**
+- Optional extras: the lore plates and looked-at objects of rooms already passed are filled in, and toy rooms are marked played, so Fern's growth matches a player who looked around (boss jump: lore 5, Fern 8).
+- Hub "badge + reader door": Noor arrives on the far side by the coat stand (x 1060); the badge is still on the stand and the reader door is shut.
+- New point "The real office + intro": a New Game in the dev slot, so the opening cutscene plays.
+- A jump into a room marks that room's arrival lines / cutscene as seen, so first-visit lines do not replay.
+- The game freezes behind the menu (tweens, timers, sprite animations) and resumes when it closes; a jump also clears the freeze.
+- New point "Mailroom end card" (Outbox hall with the end card shown). The menu rows are a little tighter to fit 18 points.
+
+**Tests.** Mailroom checks: 40 -> 57 (attacks, belt-to-belt EAST, idle line, HUD corner, trolley solid, UB sheet size, touch run). The puzzle runs turn the attacks off with mail('calm'). Dev level checks: 17 -> 23.
+
+**Full playtest.** 575/575 (552 + 17 Mailroom + 6 dev level). Built first; the box load was about 5 during the run.
+
 ## 2026-12-16 — Dev-only level select (jump menu)
 
 Danishpreet asked for a way to play a specific level directly without replaying the whole game (pt236u).

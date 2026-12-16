@@ -31,6 +31,8 @@ Unfinished work that was never sent. 3 health bars, ~25–30 Caret hits.
 
 > Mailroom M0 (2026-12-16) ships a first cut of both: Reply-All's card is REPLY IS ALL (ALL→ONE folds its grey copies back), Unread Badge's is BADGE IS UNREAD (UNREAD→READ, from the stamp). See docs/audit/mailroom.md.
 
+> M1 (2026-12-16): both have real attacks. Reply-All blasts a telegraphed lane of slips at Noor; the Unread Badge marks squares on the floor where she stands and drops red squares on them. The Inbox boss is a design preview only: docs/story/inbox-boss.md.
+
 | 2 | BOSS: The Inbox | flood of letters, waves | FULL→EMPTY | floor tilts, letters slide |
 | 3 | Meeting Clock | time attacks, slows Noor | LATE→EARLY | rewinds its own damage once |
 | 3 | Calendar Block | walls that close in | BUSY→FREE | blocks gain spikes |

@@ -11,3 +11,9 @@ Level 1 now happens on **FLOOR 2** (the office intro already said so; the Draft'
 4. *Outbox.* The terminal is typing by itself: "> Love you too, Papa." It stops when she comes near. At the reader gate: "That's my name on it." — FLOOR 1 — THE MAILROOM / THE OUTBOX / To be continued.
 
 Not in M0 (proposal, later milestones): The Inbox boss behind the Outbox, Reply-All's own attacks and Revoke, new lost lines (the total stays 15), copies mimicking Noor (enemies.md).
+
+## M1 (2026-12-16)
+- Reply-All now attacks on its own: a telegraphed lane blast of slips. The Unread Badge attacks too: notification squares marked on the floor, then dropped on Noor. Both stop when their card is solved.
+- The Stairwell is dressed as the building's own landing (mail chute, trolley, painted lane); the Dead Letter Office is brighter.
+- Each room has stand-still lines.
+- The Inbox boss is designed but not built: docs/story/inbox-boss.md (preview).

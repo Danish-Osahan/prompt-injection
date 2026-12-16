@@ -43,3 +43,12 @@
 
 ## Known gaps (M0)
 See docs/HANDOFF.md (2026-12-16, Mailroom M0) "Weak spots".
+
+## M1 polish (2026-12-16)
+- Stairwell re-dressed (bulkhead lamp and warm pool, handrail, building mail chute, mail trolley, painted lane, dropped letter). Dead Letter Office brighter; desk lamp soft, no white burn-out. OUTBOX sign moved beside its door, clear of the top-right HUD.
+- Reply-All attack: telegraphed lane blast (0.8 s), 1 hp, dodged by stepping out or dashing; stops on ONE.
+- Unread Badge attack: marked squares on the floor (0.9 s), one per growth stage, then red squares drop; stops on READ.
+- Belts: after the exit's EAST is used once, belt A and belt B can pass EAST between them.
+- Idle lines for all four rooms. UB sheet packed at 1x (3913 x 718). Noor's side head rounded (noor_side.py).
+- Touch controls for the Caret: tap card = send / write, tap word = pick, tap slot again = write, tap away = recall; hold READ = take.
+- Checks: game/tests/mailroom.mjs now 57 (the puzzle runs use mail('calm') so the attacks do not interfere).

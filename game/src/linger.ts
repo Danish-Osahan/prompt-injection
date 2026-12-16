@@ -127,9 +127,9 @@ export const LINGER: Record<RoomId, Linger> = {
     all: { say: 'Somebody read every word in this room. The receipt says so.', code: 'kabir.read', val: 'TRUE', sx: 640, sy: 150 },
     toy: 'Kabir is typing. Kabir has been typing for three years.', toyBack: 'Kabir is away again. Papa picks the dots back up.',
   },
-  // Level 2 (Mailroom M0): no story objects or idle lines yet; the rooms speak through Fern and Noor (game/src/mailroom.ts)
-  stairwell: { plates: [], idle: ['', ''], all: { say: '', code: '', val: '', sx: 0, sy: 0 }, toy: '', toyBack: '' },
-  sorting: { plates: [], idle: ['', ''], all: { say: '', code: '', val: '', sx: 0, sy: 0 }, toy: '', toyBack: '' },
-  deadletter: { plates: [], idle: ['', ''], all: { say: '', code: '', val: '', sx: 0, sy: 0 }, toy: '', toyBack: '' },
-  outbox: { plates: [], idle: ['', ''], all: { say: '', code: '', val: '', sx: 0, sy: 0 }, toy: '', toyBack: '' },
+  // Level 2 (Mailroom M0): no story objects yet; stand-still lines only (the rooms speak through Fern and Noor, game/src/mailroom.ts)
+  stairwell: { plates: [], idle: ['Every step down is a step you didn\u2019t have to take. You take it anyway.', 'The light on the landing waits for you. It\u2019s the only thing down here that does.'], all: { say: '', code: '', val: '', sx: 0, sy: 0 }, toy: '', toyBack: '' },
+  sorting: { plates: [], idle: ['The belts don\u2019t care where it\u2019s going. They care that it goes.', 'Somewhere in the stack, a letter with your name on it is still deciding.'], all: { say: '', code: '', val: '', sx: 0, sy: 0 }, toy: '', toyBack: '' },
+  deadletter: { plates: [], idle: ['Nobody comes down here on purpose. The letters know.', 'The stamp hasn\u2019t moved. It\u2019s waiting to be asked.'], all: { say: '', code: '', val: '', sx: 0, sy: 0 }, toy: '', toyBack: '' },
+  outbox: { plates: [], idle: ['Everything in this hall is ready to leave. Almost everything.', 'The terminal holds its breath while you\u2019re near.'], all: { say: '', code: '', val: '', sx: 0, sy: 0 }, toy: '', toyBack: '' },
 };

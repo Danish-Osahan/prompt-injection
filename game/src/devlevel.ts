@@ -6,7 +6,7 @@ import { setDevMenuOpen, setDevGreybox, devGreyboxOn } from './devflag';
 import Phaser from 'phaser';
 import tokens from './tokens.json';
 import { type Save, type RoomId, freshSave, writeSave, recomputeGrowth, setDevSaveSlot, isDevSaveSlot } from './save';
-import { LINES } from './linger';
+import { LINES, LINGER } from './linger';
 import { ROOMS } from './rooms';
 import { sfx } from './sfx';
 import type { GameScene } from './game';
@@ -22,10 +22,17 @@ export interface JumpPoint {
   plates?: Record<string, string>;
   end?: 'l1' | 'mail';
   greybox?: boolean;
+  /** start as New Game would: the office intro cutscene plays (fresh dev save) */
+  intro?: boolean;
+  /** where Noor stands on arrival (default: the room's spawn) */
+  at?: { x: number; y: number };
 }
 type Step = 'office' | 'hub' | 'corridor' | 'archive' | 'draft' | 'l1' | 'stairwell' | 'sorting' | 'ra' | 'belts' | 'deadletter' | 'read';
 
-const SORTING_DONE = { m_reply: 'ONE', m_slot: 'ALL', m_beltA: 'EAST', m_beltB: 'EAST', m_exit: 'WEST' };
+// the Sorting Hall as a player leaves it: Reply-All answers ONE, and the exit's one EAST turned belt A
+const SORTING_DONE = { m_reply: 'ONE', m_slot: 'ALL', m_beltA: 'EAST', m_exit: 'WEST' };
+/** each room's arrival lines / cutscene flags (game.ts setupRoom, mailroom.ts build*) */
+const ENTRY_SEEN: Partial<Record<RoomId, string[]>> = { office: ['sc1'], hub: ['sc3', 'gap_pan'], archive: ['a13intro'], stairwell: ['mr_stairs'], deadletter: ['mr_desk'] };
 const F2 = 'FLOOR 2  ·  LEVEL 1', F1 = 'FLOOR 1  ·  THE MAILROOM';
 const UPTO_HUB: Step[] = ['office'];
 const UPTO_CORRIDOR: Step[] = ['office', 'hub'];
@@ -35,9 +42,10 @@ const L1_DONE: Step[] = [...UPTO_DRAFT, 'draft', 'l1'];
 const MAIL_IN: Step[] = [...L1_DONE, 'stairwell'];
 
 export const JUMPS: JumpPoint[] = [
+  { id: 'office_intro', group: F2, label: 'The real office + intro', room: 'office', done: [], intro: true },
   { id: 'office', group: F2, label: 'The real office', room: 'office', done: [] },
   { id: 'hub', group: F2, label: 'Mirror office (the hub)', room: 'hub', done: UPTO_HUB },
-  { id: 'badge', group: F2, label: 'Hub: badge + reader door', room: 'hub', done: UPTO_HUB, plates: { h_rift: 'FLOOR', h_lamp: 'FLOOR' } },
+  { id: 'badge', group: F2, label: 'Hub: badge + reader door', room: 'hub', done: UPTO_HUB, plates: { h_rift: 'FLOOR', h_lamp: 'FLOOR' }, at: { x: 1060, y: 300 } },
   { id: 'corridor', group: F2, label: 'Dark corridor (the guard)', room: 'corridor', done: UPTO_CORRIDOR },
   { id: 'greybox', group: F2, label: 'Combat greybox arena', room: 'office', done: [], greybox: true },
   { id: 'archive', group: F2, label: 'Flooded archive (the Keeper)', room: 'archive', done: UPTO_ARCHIVE },
@@ -47,10 +55,11 @@ export const JUMPS: JumpPoint[] = [
   { id: 'stairwell', group: F1, label: 'Stairwell', room: 'stairwell', done: L1_DONE },
   { id: 'sorting', group: F1, label: 'Sorting hall', room: 'sorting', done: MAIL_IN },
   { id: 'sorting_ra', group: F1, label: 'Sorting hall: Reply-All solved', room: 'sorting', done: [...MAIL_IN, 'ra'], plates: { m_reply: 'ONE', m_slot: 'ALL' } },
-  { id: 'sorting_east', group: F1, label: 'Sorting hall: Reply-All solved, belts EAST', room: 'sorting', done: [...MAIL_IN, 'ra', 'belts'], plates: { m_reply: 'ONE', m_slot: 'ALL', m_beltA: 'EAST', m_beltB: 'EAST', m_exit: 'WEST' } },
+  { id: 'sorting_east', group: F1, label: 'Sorting hall: Reply-All solved, belt EAST', room: 'sorting', done: [...MAIL_IN, 'ra', 'belts'], plates: SORTING_DONE },
   { id: 'deadletter', group: F1, label: 'Dead letter office', room: 'deadletter', done: [...MAIL_IN, 'ra', 'belts'], plates: SORTING_DONE },
   { id: 'deadletter_read', group: F1, label: 'Dead letter office: badge READ', room: 'deadletter', done: [...MAIL_IN, 'ra', 'belts', 'read'], plates: { ...SORTING_DONE, m_badge: 'READ', m_stamp: 'UNREAD' } },
   { id: 'outbox', group: F1, label: 'Outbox hall', room: 'outbox', done: [...MAIL_IN, 'ra', 'belts', 'read'], plates: { ...SORTING_DONE, m_badge: 'READ', m_stamp: 'UNREAD' } },
+  { id: 'mailend', group: F1, label: 'Mailroom end card', room: 'outbox', done: [...MAIL_IN, 'ra', 'belts', 'read'], plates: { ...SORTING_DONE, m_badge: 'READ', m_stamp: 'UNREAD' }, end: 'mail' },
 ];
 
 /** A save as if everything before the jump point had been played (and nothing after it). */
@@ -69,13 +78,23 @@ export function buildSave(j: JumpPoint): Save {
   if (d.has('sorting')) { seen.add('mr_reach'); seen.add('mr_copies'); seen.add('mr_east'); rooms.push('deadletter'); }
   if (d.has('deadletter')) { seen.add('mr_desk'); rooms.push('outbox'); }
   if (d.has('read')) seen.add('mr_end');
+  // the optional extras a player who looks around picks up on the way (Fern grows from them): every lore plate and
+  // story object in a room already left behind, plus the toy rooms played with
+  const passed = rooms.filter(r => r !== j.room);
+  for (const r of passed) for (const p of [...ROOMS[r].plates, ...(LINGER[r]?.plates ?? [])]) {
+    if (p.kind === 'lore' && !s.lore.includes(p.id)) s.lore.push(p.id);
+    if ((p.kind === 'lore' || p.kind === 'look' || p.toy) && !s.looked.includes(p.id)) s.looked.push(p.id);
+  }
+  for (const r of passed) { s.visits[r] = 1; if (LINGER[r]?.toy) s.toys.push(r); }
+  // first-visit lines of the room you land in already played (a jump is not a first visit)
+  for (const f of ENTRY_SEEN[j.room] ?? []) seen.add(f);
   Object.assign(s.plates, j.plates ?? {});
   s.seen = [...seen];
   // lost lines: every line of a room already left behind
   s.lines = LINES.filter(l => rooms.includes(l.room) && l.room !== j.room).map(l => l.id);
   s.tutorials = j.room === 'office' && !j.greybox ? [] : ['take', 'pause'];
   s.room = j.room;
-  s.checkpoint = { room: j.room, x: ROOMS[j.room].spawn.x, y: ROOMS[j.room].spawn.y, plate: null };
+  s.checkpoint = { room: j.room, x: j.at?.x ?? ROOMS[j.room].spawn.x, y: j.at?.y ?? ROOMS[j.room].spawn.y, plate: null };
   recomputeGrowth(s);
   return s;
 }
@@ -86,6 +105,12 @@ export function buildSave(j: JumpPoint): Save {
 export function jumpTo(scene: Phaser.Scene, id: string): boolean {
   const j = JUMPS.find(x => x.id === id); if (!j) return false;
   setDevSaveSlot(true);
+  if (j.intro) {   // New Game in the dev slot: a fresh save and the game scene restarted in 'new' mode, so the intro plays
+    writeSave(freshSave()); setDevGreybox(false);
+    try { sessionStorage.setItem('pi.devjump', JSON.stringify({ id, greybox: false })); } catch { /* */ }
+    scene.scene.start('game', { fromTitle: true, mode: 'new' });
+    return true;
+  }
   writeSave(buildSave(j));
   setDevGreybox(!!j.greybox);
   try { sessionStorage.setItem('pi.devjump', JSON.stringify({ id, greybox: !!j.greybox })); } catch { /* */ }
@@ -118,6 +143,7 @@ export function closeMenu() {
   if (!open) return;
   for (const k of keys) k.removeAllListeners();
   keys = [];
+  (host as { devPause?: (on: boolean) => void } | null)?.devPause?.(false);
   open.destroy(); open = null; host = null;
   setDevMenuOpen(false);
 }
@@ -126,6 +152,7 @@ export function showMenu(scene: Phaser.Scene) {
   if (open) return;
   host = scene;
   setDevMenuOpen(true);
+  (scene as { devPause?: (on: boolean) => void }).devPause?.(true);   // the game freezes behind the menu: tweens, timers, anims
   const c = scene.add.container(0, 0).setScrollFactor(0).setDepth(9500);
   open = c;
   c.add(scene.add.rectangle(640, 360, 1280, 720, 0x04080c, 0.985).setInteractive());
@@ -138,8 +165,8 @@ export function showMenu(scene: Phaser.Scene) {
     const x = xs[gi];
     c.add(scene.add.text(x - 250, 140, g, { fontFamily: UI, fontSize: '15px', color: C.lamp, letterSpacing: 2 } as Phaser.Types.GameObjects.Text.TextStyle).setOrigin(0, 0.5));
     JUMPS.filter(j => j.group === g).forEach((j, i) => {
-      const y = 180 + i * 50;
-      const box = scene.add.rectangle(x, y, 520, 44, 0x78e4e8, 0.0).setStrokeStyle(1, 0x78e4e8, 0.25).setInteractive({ useHandCursor: true });
+      const y = 176 + i * 45;
+      const box = scene.add.rectangle(x, y, 520, 39, 0x78e4e8, 0.0).setStrokeStyle(1, 0x78e4e8, 0.25).setInteractive({ useHandCursor: true });
       const car = scene.add.text(x - 244, y, ' ', { fontFamily: FONT, fontSize: '18px', color: C.cyan }).setOrigin(0, 0.5);
       const lab = scene.add.text(x - 222, y, j.label, { fontFamily: FONT, fontSize: '18px', color: C.ink }).setOrigin(0, 0.5);
       c.add([box, car, lab]);
@@ -150,7 +177,7 @@ export function showMenu(scene: Phaser.Scene) {
     });
   });
   if (isDevSaveSlot()) {
-    const back = scene.add.text(640, 648, 'Leave dev session (back to your real save)', { fontFamily: FONT, fontSize: '16px', color: C.dim }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    const back = scene.add.text(640, 652, 'Leave dev session (back to your real save)', { fontFamily: FONT, fontSize: '16px', color: C.dim }).setOrigin(0.5).setInteractive({ useHandCursor: true });
     back.on('pointerdown', () => { leaveDevSession(); closeMenu(); scene.scene.start('title'); });
     c.add(back);
   }
