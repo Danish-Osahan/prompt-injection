@@ -361,3 +361,12 @@ No new third-party files. `game/public/assets/sprites12/noor_finisher.png/.json`
 ## l33e — finisher N/S rows re-rendered, 2026-12-16
 
 No new third-party files. The N and S rows of `game/public/assets/sprites12/noor_finisher.png` were re-rendered with the same original Blender (Cycles) setup on the Kenney CC0 Mini Characters rig (credited above); `art/tools/noor12.py` gained an N/S arm offset for the finisher. No AI-generated imagery, video or audio.
+
+## Mailroom M0 (Level 2, Floor 1) — 2026-12-16
+
+| Asset | Author | License | Source | Shipped as |
+|---|---|---|---|---|
+| `cardboardBoxClosed.glb` (rendered into the Dead Letter Office plate, on Noor's desk) | Kenney | CC0 1.0 | Furniture Kit 2.0, `_downloads/furniture-kit/License.txt` (credited above) | `game/public/assets/mailroom/deadletter_*.jpg` |
+| Mini Characters 1.0 rig (Noor's new E/W frames, from the v2 preview's Blender side renders) | Kenney | CC0 1.0 | credited above | E and W rows of `game/public/assets/sprites/noor_idle.png` / `noor_walk.png` (+ `_wire`) |
+
+Everything else on this floor is original: the room plates, Reply-All / copy / Unread Badge / belt-rider sprites are Blender 4.2 (Cycles) renders of primitives built in `art/tools/mailroom/*.py` (from the approved preview's scripts); the wall lettering, cubby letters A–P, signs and cards are drawn in code or in post with fonts already shipped in the repo (Barlow Condensed ExtraBold, SIL OFL 1.1, commercial OK, licence at `game/public/assets/fonts/BarlowCondensed-OFL.txt`; IBM Plex Mono and JetBrains Mono, OFL 1.1); the four ambience beds (`game/public/assets/ambience/{stairwell,sorting,deadletter,outbox}.ogg`) and six one-shots (`game/public/assets/mailroom/mr_*.ogg`) are synthesised in numpy by `art/tools/mailroom/mailroom_sound.py` and encoded with ffmpeg (Vorbis). Nothing was downloaded for this milestone. No AI-generated imagery, video or audio.

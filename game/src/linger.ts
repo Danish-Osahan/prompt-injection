@@ -127,4 +127,9 @@ export const LINGER: Record<RoomId, Linger> = {
     all: { say: 'Somebody read every word in this room. The receipt says so.', code: 'kabir.read', val: 'TRUE', sx: 640, sy: 150 },
     toy: 'Kabir is typing. Kabir has been typing for three years.', toyBack: 'Kabir is away again. Papa picks the dots back up.',
   },
+  // Level 2 (Mailroom M0): no story objects or idle lines yet; the rooms speak through Fern and Noor (game/src/mailroom.ts)
+  stairwell: { plates: [], idle: ['', ''], all: { say: '', code: '', val: '', sx: 0, sy: 0 }, toy: '', toyBack: '' },
+  sorting: { plates: [], idle: ['', ''], all: { say: '', code: '', val: '', sx: 0, sy: 0 }, toy: '', toyBack: '' },
+  deadletter: { plates: [], idle: ['', ''], all: { say: '', code: '', val: '', sx: 0, sy: 0 }, toy: '', toyBack: '' },
+  outbox: { plates: [], idle: ['', ''], all: { say: '', code: '', val: '', sx: 0, sy: 0 }, toy: '', toyBack: '' },
 };

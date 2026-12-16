@@ -533,5 +533,46 @@ export const ROOMART: Record<string, RoomArt> = {
     "key": "amb_message_base_line"
    }
   ]
+ },
+ "stairwell": {
+  "images": {
+   "base": "mailroom/stairwell_bleed.jpg"
+  },
+  "code": {
+   "base": "mailroom/stairwell_code.jpg"
+  },
+  "fg": [],
+  "amb": []
+ },
+ "sorting": {
+  "images": {
+   "base": "mailroom/sorting_bleed.jpg"
+  },
+  "code": {
+   "base": "mailroom/sorting_code.jpg"
+  },
+  "fg": [],
+  "amb": []
+ },
+ "deadletter": {
+  "images": {
+   "base": "mailroom/deadletter_bleed.jpg",
+   "open": "mailroom/deadletter_open.jpg"
+  },
+  "code": {
+   "base": "mailroom/deadletter_code.jpg"
+  },
+  "fg": [],
+  "amb": []
+ },
+ "outbox": {
+  "images": {
+   "base": "mailroom/outbox_bleed.jpg"
+  },
+  "code": {
+   "base": "mailroom/outbox_code.jpg"
+  },
+  "fg": [],
+  "amb": []
  }
 };

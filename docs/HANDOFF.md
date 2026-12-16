@@ -1,5 +1,37 @@
 # HANDOFF
 
+## 2026-12-16 — Mailroom M0: Level 2, FLOOR 1 — THE MAILROOM
+
+Danishpreet approved the v2 preview: "trim the clutter and build it into the game" (pt230u). Built from /workspace/next-level/PROPOSAL.md (Option 1) and the v2 preview. Nothing was added that is not in the preview or the proposal. Full detail: **docs/audit/mailroom.md**; story: **docs/story/level-2-mailroom.md**; Caret rules: **docs/caret.md** (new Mailroom section).
+
+**Floors.** Level 1 is now FLOOR 2: the Draft is "INT. FLOOR 2, ROOM 1", paths `~/floor-2/r1/` and `~/floor-2/messages/`. Level 2 is FLOOR 1 — THE MAILROOM (`~/floor-1/...`). The LEVEL 1 COMPLETE card is unchanged (lost lines still x/15, Back to menu still at 640, 530) and gains **Take the stairs down** (640, 600; `goDownstairs` in flow.ts, test hook `__pi.goDown`). Once Level 1 is complete, the Message Room's stairs also lead down (`exitGate` in game.ts).
+
+**Rooms.** Stairwell → Sorting Hall → Dead Letter Office → Outbox hall, ending at the Outbox reader gate with its own end card (`showMailEnd`). New code: `game/src/mailroom.ts` (rooms, cards, Reply-All and its copies, belts, Unread Badge, outbox), `game/src/mailroomart.ts` (generated sheet metadata). Hooks: rooms.ts (4 rooms + 7 hidden rule plates + the message room exit), save.ts (RoomId / ROOM_ORDER), flow.ts, linger.ts (empty entries, no idle lines on this floor), ambience.ts (4 beds), roomart.ts, boot.ts, game.ts (`mail` field beside `archive`, input / caret / recall / hint keep-out / death snap / J hits on copies / state / pi hooks).
+
+**The trim and polish (Sorting Hall vs the preview).** Most props, loose papers and floor stencils are cut; the mood comes from the two pendants, the lit cubby and the chute light. Pendants are glowing opal shades with the bulb visible (not umbrellas). Cubby labels are one large cream letter per column (A–P). The Sorting Hall bed's bass is down (about 80% → 44% of its energy under 150 Hz). Noor's new E/W frames are matched to her N/S sheets (`art/tools/mailroom/noor_ew.py`: shadow removed, 1x, baseline 172, colour matched; it always reads the untouched originals in `/workspace/mailroom-m0/noor_before` = commit a820d81, so re-runs never process Noor twice). The Caret's holding indicator is a slip with the word on a cyan stem plus a foot bar and a pale cyan tint, no circles or rings.
+
+**Puzzles.** REPLY IS ALL ↔ SLOT IS ONE (the copies fold and slide back along the belts into the stack). BELT RUNS WEST ↔ EXIT IS EAST, taken across the chute (the belt carries Noor over). BADGE IS UNREAD ↔ STAMP IS READ (the pile opens, the Outbox door unlocks). The Caret reaches 620 px. Each room has its own bed.
+
+**Assets.** Blender 4.2 Cycles plates and sprites (`art/tools/mailroom/`: `_mk_hall3.py` → `hall3.py`, `rooms3.py`, `run_sorting.sh`, `run_rooms2.sh`, `post_mailroom.py`), numpy-synthesised sound (`mailroom_sound.py`), Kenney CC0 box and rig, no AI art or audio (CREDITS.md). The raw renders in `art/render/mailroom/` are not committed; re-render them with the run scripts. The sprite renders were copied from the preview (`/workspace/next-level/preview/v2/render/spr`, made by `art/tools/mailroom/sprites2.py`, which still has the preview's output paths).
+
+**Tests.** `game/tests/mailroom.mjs`: 40 checks, `ONLY_MAILROOM=1`, also in the full run. No existing check was changed. Full playtest **535/535** (495 + 40). The box was idle when the run started (load 0.7). The playtest's own Chromium pushed the load to about 5–6 during the run.
+
+**Stills and clip** (box only): `/workspace/mailroom-m0/review/`: 01 Sorting Hall before (preview) / after (in game), 02 stairwell, 03 holding EAST across the chute, 04 copies folding back, 05 Dead Letter Office opened, 06 outbox, 07 end card, `08_mailroom_clip_with_sound.mp4` (67 s). The clip is the test run recorded by Playwright. Its sound is rebuilt from the game's own beds and one-shots at the logged event times, because Playwright does not capture WebAudio.
+
+**Weak spots.**
+- The Stairwell is plain: a big empty concrete floor with flat-looking steps.
+- The Dead Letter Office is very dark, and the desk lamp burns out to white.
+- The top-right HUD (esc menu / lines) overlaps the OUTBOX door sign.
+- Pendants and props are baked into the plates. In the Outbox, Noor's walk band was moved in front of the lamps to avoid wrong depth.
+- Reply-All has no attack of its own and no Revoke; only its copies hurt.
+- Only one belt can be turned: the EXIT card's pair closes after the first trade.
+- Unread Badge does nothing but grow.
+- The Inbox boss and new lost lines are not started.
+- The new rooms have no idle lines and no lookables.
+- The UB sprite sheet is large (3612 x 3590).
+- Noor's E/W frames come from the preview's renders. They match the N/S frames in size and colour, but the side head reads a little blocky.
+- Mobile was not checked on the new floor.
+
 ## 2026-12-16 — l33e: the three remaining combo weak spots
 
 Danishpreet said "fix all the things you mentioned" (pt228u). **Difficulty, damage and timings are unchanged.**

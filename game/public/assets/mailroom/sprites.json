@@ -1,0 +1,95 @@
+{
+ "mr_ra": {
+  "fw": 364,
+  "fh": 406,
+  "n": 14,
+  "ox": 0.544,
+  "oy": 0.5734,
+  "names": [
+   "ra_real_idle0",
+   "ra_real_idle1",
+   "ra_real_idle2",
+   "ra_real_idle3",
+   "ra_real_idle4",
+   "ra_real_idle5",
+   "ra_real_spit0",
+   "ra_real_spit1",
+   "ra_real_spit2",
+   "ra_real_spit3",
+   "ra_real_spit4",
+   "ra_real_spit5",
+   "ra_real_spit6",
+   "ra_real_spit7"
+  ]
+ },
+ "mr_copy": {
+  "fw": 128,
+  "fh": 124,
+  "n": 14,
+  "ox": 0.5,
+  "oy": 0.6129,
+  "names": [
+   "ra_copy_idle0",
+   "ra_copy_idle1",
+   "ra_copy_idle2",
+   "ra_copy_idle3",
+   "ra_copy_idle4",
+   "ra_copy_idle5",
+   "ra_copy_fold0",
+   "ra_copy_fold1",
+   "ra_copy_fold2",
+   "ra_copy_fold3",
+   "ra_copy_fold4",
+   "ra_copy_fold5",
+   "ra_copy_fold6",
+   "ra_copy_fold7"
+  ]
+ },
+ "mr_ub": {
+  "fw": 602,
+  "fh": 718,
+  "n": 26,
+  "ox": 0.3289,
+  "oy": 0.7886,
+  "names": [
+   "ub_s1_0",
+   "ub_s1_1",
+   "ub_s1_2",
+   "ub_s1_3",
+   "ub_s1_4",
+   "ub_s1_5",
+   "ub_s2_0",
+   "ub_s2_1",
+   "ub_s2_2",
+   "ub_s2_3",
+   "ub_s2_4",
+   "ub_s2_5",
+   "ub_s3_0",
+   "ub_s3_1",
+   "ub_s3_2",
+   "ub_s3_3",
+   "ub_s3_4",
+   "ub_s3_5",
+   "ub_read3_0",
+   "ub_read3_1",
+   "ub_read3_2",
+   "ub_read3_3",
+   "ub_read3_4",
+   "ub_read3_5",
+   "ub_read3_6",
+   "ub_read3_7"
+  ]
+ },
+ "mr_rider": {
+  "fw": 96,
+  "fh": 56,
+  "n": 3,
+  "ox": 0.5,
+  "oy": 0.5143,
+  "names": [
+   "rd0",
+   "rd1",
+   "rd2"
+  ]
+ }
+}

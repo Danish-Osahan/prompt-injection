@@ -1,4 +1,6 @@
 # Phase 1: Levels, Controls, Puzzles, Checkpoints (locked)
+
+> **2026-12-16 (Mailroom M0):** Level 1 is on FLOOR 2 (the Draft is "FLOOR 2, ROOM 1", paths `~/floor-2/`). After the LEVEL 1 COMPLETE card, "Take the stairs down" (or the Message Room's stairs once Level 1 is complete) leads to Level 2, FLOOR 1 — THE MAILROOM: see level-2-mailroom.md.
 Style: clean, calm, few props, atmosphere from lighting. Each room is short (1-3 min).
 
 ## Room flow

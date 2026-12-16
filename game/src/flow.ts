@@ -19,6 +19,10 @@ export const ROOM_CARD: Record<RoomId, string> = {
   archive: 'THE FLOODED ARCHIVE',
   arena: 'THE DRAFT',
   message: 'THE MESSAGE ROOM',
+  stairwell: 'THE STAIRWELL',
+  sorting: 'THE SORTING HALL',
+  deadletter: 'THE DEAD LETTER OFFICE',
+  outbox: 'THE OUTBOX',
 };
 
 export function formatPlayTime(ms: number) {
@@ -112,7 +116,11 @@ export function showEndScreen(s: GameScene) {
   const tbc = s.add.text(640, 442, 'To be continued.', { fontFamily: UI, fontSize: '18px', color: C.dim }).setOrigin(0.5);
   const btn = s.add.rectangle(640, 530, 320, 56, 0x78e4e8, 0.08).setStrokeStyle(1.5, 0x78e4e8, 0.8).setInteractive({ useHandCursor: true });
   const lab = s.add.text(640, 530, 'Back to menu', { fontFamily: FONT, fontSize: '18px', color: C.inkBright }).setOrigin(0.5);
-  c.add([dim, kicker, title, clock, lines, thanks, tbc, btn, lab]);
+  // Level 2: the stairs down to FLOOR 1 — THE MAILROOM
+  const down = s.add.rectangle(640, 600, 320, 48, 0x78e4e8, 0.04).setStrokeStyle(1, 0x78e4e8, 0.5).setInteractive({ useHandCursor: true });
+  const downLab = s.add.text(640, 600, 'Take the stairs down', { fontFamily: FONT, fontSize: '16px', color: C.ink }).setOrigin(0.5);
+  down.on('pointerdown', () => goDownstairs(s));
+  c.add([dim, kicker, title, clock, lines, thanks, tbc, btn, lab, down, downLab]);
   c.setAlpha(0);
   s.endScreen = c;
   s.tweens.add({ targets: c, alpha: 1, duration: 400 });
@@ -120,6 +128,40 @@ export function showEndScreen(s: GameScene) {
   const go = () => backToTitle(s);
   btn.on('pointerdown', go);
   dim.on('pointerdown', go);
+}
+
+/** Level 2: leave the Level 1 end screen and take the stairs down to the Mailroom. */
+export function goDownstairs(s: GameScene) {
+  if (!s.endScreen || s.ending || s.transitioning) return false;
+  try { sfx('key'); } catch { /* */ }
+  s.endScreen.destroy(); s.endScreen = undefined; s.endLinesText = undefined;
+  s.busy = false; s.cutscene = null;
+  s.goRoom('stairwell');
+  return true;
+}
+
+/** Level 2's end card, at the Outbox reader gate (Mailroom M0). */
+export function showMailEnd(s: GameScene) {
+  if (s.endScreen || s.room?.id !== 'outbox' || s.transitioning || s.ending) return;
+  flushPlay(s);
+  if (!s.save.seen.includes('mr_done')) s.save.seen.push('mr_done');
+  writeSave(s.save);
+  s.busy = true;
+  s.cutscene = { id: 'end', skip: () => backToTitle(s) };
+  const c = s.add.container(0, 0).setScrollFactor(0).setDepth(8600);
+  const dim = s.add.rectangle(640, 360, 1280, 720, 0x04080c, 0.96).setInteractive();
+  const kicker = s.add.text(640, 210, 'FLOOR 1 \u2014 THE MAILROOM', { fontFamily: FONT, fontSize: '16px', color: C.cyan, letterSpacing: 6 } as Phaser.Types.GameObjects.Text.TextStyle).setOrigin(0.5);
+  const title = s.add.text(640, 262, 'THE OUTBOX', { fontFamily: FONT, fontSize: '48px', fontStyle: 'bold', color: C.inkBright, letterSpacing: 8 } as Phaser.Types.GameObjects.Text.TextStyle).setOrigin(0.5);
+  const time = s.add.text(640, 336, `Time  ${formatPlayTime(s.save.playMs ?? 0)}`, { fontFamily: UI, fontSize: '20px', color: C.ink }).setOrigin(0.5);
+  const tbc = s.add.text(640, 400, 'To be continued.', { fontFamily: UI, fontSize: '18px', color: C.dim }).setOrigin(0.5);
+  const btn = s.add.rectangle(640, 530, 320, 56, 0x78e4e8, 0.08).setStrokeStyle(1.5, 0x78e4e8, 0.8).setInteractive({ useHandCursor: true });
+  const lab = s.add.text(640, 530, 'Back to menu', { fontFamily: FONT, fontSize: '18px', color: C.inkBright }).setOrigin(0.5);
+  c.add([dim, kicker, title, time, tbc, btn, lab]);
+  c.setAlpha(0);
+  s.endScreen = c; s.endLinesText = 'mail';
+  s.tweens.add({ targets: c, alpha: 1, duration: 600 });
+  const go = () => backToTitle(s);
+  btn.on('pointerdown', go); dim.on('pointerdown', go);
 }
 
 export function backToTitle(s: GameScene) {

@@ -115,7 +115,7 @@ export const ROOMS: Record<RoomId, RoomDef> = {
     exit: { rect: R(1205, 380, 15, 90), to: 'arena' },
   },
   arena: {
-    id: 'arena', title: 'draft_arena', path: '~/floor-1/r1/', heading: 'INT. FLOOR 1, ROOM 1 \u2014 THE DRAFT',
+    id: 'arena', title: 'draft_arena', path: '~/floor-2/r1/', heading: 'INT. FLOOR 2, ROOM 1 \u2014 THE DRAFT',
     floor: { base: 0x0a0e14, line: 0x141c26, tile: 64 },
     // GB-11: the wide rectangular floor (l21/l24): Noor walks nearly the full width; the pillar stays left so the middle is open
     walk: [R(60, 150, 1160, 540)], walls: [],
@@ -131,7 +131,7 @@ export const ROOMS: Record<RoomId, RoomDef> = {
     exit: { rect: R(590, 150, 100, 14), to: 'message' },
   },
   message: {
-    id: 'message', title: 'message_room', path: '~/floor-1/messages/', heading: 'INT. MESSAGE ROOM \u2014 STILL NIGHT',
+    id: 'message', title: 'message_room', path: '~/floor-2/messages/', heading: 'INT. MESSAGE ROOM \u2014 STILL NIGHT',
     floor: { base: 0x0c1218, line: 0x161f28, tile: 48 },
     walk: [R(360, 260, 560, 400)], walls: [],
     props: [
@@ -141,5 +141,46 @@ export const ROOMS: Record<RoomId, RoomDef> = {
     ],
     plates: [{ id: 'm_stairs', words: ['FLOOR', '1:', 'DOWN'], slot: -1, x: 800, y: 430, sx: 890, sy: 222, kind: 'fixed', hidden: true, cap: 'The stairwell hums. Floor 1 goes DOWN.', code: 'stairs.floor1', val: 'DOWN' }],
     spawn: { x: 640, y: 620 },
+    exit: { rect: R(866, 290, 54, 90), to: 'stairwell' },   // Level 2: the stairs down (open once Level 1 is complete)
+  },
+
+  // Level 2 — FLOOR 1, THE MAILROOM (Mailroom M0, game/src/mailroom.ts). Walk areas from the Blender plates (art/tools/mailroom).
+  stairwell: {
+    id: 'stairwell', title: 'stairwell', path: '~/floor-1/stairwell/', heading: 'INT. FLOOR 1 \u2014 THE MAILROOM, STAIRWELL',
+    floor: { base: 0x10161c, line: 0x18222a, tile: 64 },
+    walk: [R(222, 214, 836, 470)], walls: [], props: [], plates: [],
+    spawn: { x: 560, y: 420 },
+    exit: { rect: R(905, 214, 80, 22), to: 'sorting' },
+  },
+  sorting: {
+    id: 'sorting', title: 'sorting_hall', path: '~/floor-1/sorting/', heading: 'INT. FLOOR 1 \u2014 THE MAILROOM, SORTING HALL',
+    floor: { base: 0x14100c, line: 0x1e1812, tile: 64 },
+    walk: [R(40, 190, 515, 510), R(350, 262, 580, 50), R(350, 506, 580, 50), R(725, 190, 515, 510)], walls: [], props: [],
+    plates: [
+      { id: 'm_slot', words: ['SLOT','IS','ONE'], slot: 2, x: 434, y: 162, sx: 434, sy: 162, kind: 'rule', hidden: true, cap: 'The lit cubby, D2. Its slot is {}.', code: 'cubby.d2' },
+      { id: 'm_reply', words: ['REPLY','IS','ALL'], slot: 2, x: 984, y: 493, sx: 984, sy: 493, kind: 'rule', hidden: true, cap: 'Reply-All, answering everyone. The reply is {}.', code: 'reply.to' },
+      { id: 'm_beltA', words: ['BELT','RUNS','WEST'], slot: 2, x: 392, y: 352, sx: 392, sy: 352, kind: 'rule', hidden: true, cap: 'The top belt. It runs {}.', code: 'belt.a' },
+      { id: 'm_beltB', words: ['BELT','RUNS','WEST'], slot: 2, x: 412, y: 598, sx: 412, sy: 598, kind: 'rule', hidden: true, cap: 'The bottom belt. It runs {}.', code: 'belt.b' },
+      { id: 'm_exit', words: ['EXIT','IS','EAST'], slot: 2, x: 1108, y: 168, sx: 1108, sy: 168, kind: 'rule', hidden: true, cap: 'The door out of the hall. The exit is {}.', code: 'exit.side' },
+    ],
+    spawn: { x: 100, y: 250 },
+    exit: { rect: R(1150, 190, 84, 18), to: 'deadletter' },
+  },
+  deadletter: {
+    id: 'deadletter', title: 'dead_letter_office', path: '~/floor-1/dead-letters/', heading: 'INT. FLOOR 1 \u2014 THE MAILROOM, DEAD LETTER OFFICE',
+    floor: { base: 0x120e0a, line: 0x1c1610, tile: 64 },
+    walk: [R(40, 205, 1200, 495)], walls: [], props: [],
+    plates: [
+      { id: 'm_stamp', words: ['STAMP','IS','READ'], slot: 2, x: 290, y: 556, sx: 290, sy: 556, kind: 'rule', hidden: true, cap: 'The clerk\u2019s stamp rack. The stamp is {}.', code: 'stamp.word' },
+      { id: 'm_badge', words: ['BADGE','IS','UNREAD'], slot: 2, x: 1020, y: 529, sx: 1020, sy: 529, kind: 'rule', hidden: true, cap: 'The pile with your name on it. It is {}.', code: 'badge.state' },
+    ],
+    spawn: { x: 110, y: 250 },
+    exit: { rect: R(1146, 205, 90, 16), to: 'outbox' },
+  },
+  outbox: {
+    id: 'outbox', title: 'outbox', path: '~/floor-1/outbox/', heading: 'INT. FLOOR 1 \u2014 THE MAILROOM, OUTBOX',
+    floor: { base: 0x0c1216, line: 0x141c22, tile: 64 },
+    walk: [R(30, 442, 960, 250)], walls: [], props: [], plates: [],   // in front of the two pendants' floor line (y 435)
+    spawn: { x: 90, y: 480 },
   },
 };

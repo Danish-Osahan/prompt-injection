@@ -96,3 +96,10 @@ DOOR IS LOCKED AND LOUD
 **l33b.** Scratches are scored grooves (7 strokes for a full 1-2-3 at l33b; 4 since l33d: 1 + 1 + 2). Dashing past a record taps its card (a hairline reads out along the magstripe once), because her badge still has access. No gameplay effect.
 
 **l33c.** J, J, J, J: the fourth press after a landed third hit punches a slot through the card (3 damage). The card shows a pale edge while the window is open.
+
+## Floor 1 — the Mailroom (M0, 2026-12-16)
+The same card rules, with two new things (PROPOSAL.md 2.2):
+- **The Caret reaches across gaps.** Reach is 620 px to a card's centre (the Sorting Hall chute is 152 px). F with empty hands goes to the live card Noor faces: a card within about 25° of her facing wins at any reach, otherwise the nearest one counts her facing. Holding E on the slot word takes it at that range; F carries it to a card that pairs with it (that card shows the open-line sign), and F on the slot writes it. A write is one atomic trade. A card that does not pair says "WON'T FIT THERE" and the word goes home; with no partner in reach the floor says "NO LINE TAKES IT HERE".
+- **A clearer holding indicator.** While a word is carried it rides on a paper slip above the Caret, joined by a short cyan stem, with a cyan foot bar under the Caret, and the Caret turns pale cyan. No circles or rings.
+- Soft-lock rules are the archive's: Q / F recall, death and leaving the room all put a carried word back; input during the Caret's flight is held.
+Code: `game/src/mailroom.ts`; checks: `game/tests/mailroom.mjs`.

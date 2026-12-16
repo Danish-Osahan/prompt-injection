@@ -28,6 +28,9 @@ Unfinished work that was never sent. 3 health bars, ~25–30 Caret hits.
 |---|---|---|---|---|
 | 2 | Reply-All | spams copies of itself | ALL→ONE | copies start mimicking Noor's moves |
 | 2 | Unread Badge | grows the longer ignored | MANY→ZERO | splits into red dots |
+
+> Mailroom M0 (2026-12-16) ships a first cut of both: Reply-All's card is REPLY IS ALL (ALL→ONE folds its grey copies back), Unread Badge's is BADGE IS UNREAD (UNREAD→READ, from the stamp). See docs/audit/mailroom.md.
+
 | 2 | BOSS: The Inbox | flood of letters, waves | FULL→EMPTY | floor tilts, letters slide |
 | 3 | Meeting Clock | time attacks, slows Noor | LATE→EARLY | rewinds its own damage once |
 | 3 | Calendar Block | walls that close in | BUSY→FREE | blocks gain spikes |

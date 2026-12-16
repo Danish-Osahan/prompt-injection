@@ -1,6 +1,6 @@
 // Save data (localStorage). Word memory + Fern growth per docs/story/phase-1-systems.md.
-export type RoomId = 'office' | 'hub' | 'corridor' | 'archive' | 'arena' | 'message';
-export const ROOM_ORDER: RoomId[] = ['office', 'hub', 'corridor', 'archive', 'arena', 'message'];
+export type RoomId = 'office' | 'hub' | 'corridor' | 'archive' | 'arena' | 'message' | 'stairwell' | 'sorting' | 'deadletter' | 'outbox';
+export const ROOM_ORDER: RoomId[] = ['office', 'hub', 'corridor', 'archive', 'arena', 'message', 'stairwell', 'sorting', 'deadletter', 'outbox'];
 
 export interface SwapEntry { placed: string; removed: string; room: RoomId; plate: string; t: number }
 export interface Save {
