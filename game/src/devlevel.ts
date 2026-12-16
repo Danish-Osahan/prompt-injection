@@ -1,0 +1,192 @@
+import { setDevMenuOpen, setDevGreybox, devGreyboxOn } from './devflag';
+// Dev-only level select / jump menu (a testing aid, in the title menu's style: boxes, a '>' cursor, no circles).
+// Included only in dev builds: every caller reaches this module through a dynamic import behind `import.meta.env.DEV`,
+// so `vite build` drops the chunk. Jumps use a separate dev save slot (pi.devsave.v1, see save.ts); the real save
+// (pi.save.v1) is never written by a jump.
+import Phaser from 'phaser';
+import tokens from './tokens.json';
+import { type Save, type RoomId, freshSave, writeSave, recomputeGrowth, setDevSaveSlot, isDevSaveSlot } from './save';
+import { LINES } from './linger';
+import { ROOMS } from './rooms';
+import { sfx } from './sfx';
+import type { GameScene } from './game';
+
+const C = tokens.color;
+const FONT = 'JetBrains Mono';
+const UI = 'IBM Plex Mono';
+
+export interface JumpPoint {
+  id: string; group: string; label: string; room: RoomId;
+  /** progress steps already done when you arrive (see STEP) */
+  done: Step[];
+  plates?: Record<string, string>;
+  end?: 'l1' | 'mail';
+  greybox?: boolean;
+}
+type Step = 'office' | 'hub' | 'corridor' | 'archive' | 'draft' | 'l1' | 'stairwell' | 'sorting' | 'ra' | 'belts' | 'deadletter' | 'read';
+
+const SORTING_DONE = { m_reply: 'ONE', m_slot: 'ALL', m_beltA: 'EAST', m_beltB: 'EAST', m_exit: 'WEST' };
+const F2 = 'FLOOR 2  ·  LEVEL 1', F1 = 'FLOOR 1  ·  THE MAILROOM';
+const UPTO_HUB: Step[] = ['office'];
+const UPTO_CORRIDOR: Step[] = ['office', 'hub'];
+const UPTO_ARCHIVE: Step[] = ['office', 'hub', 'corridor'];
+const UPTO_DRAFT: Step[] = ['office', 'hub', 'corridor', 'archive'];
+const L1_DONE: Step[] = [...UPTO_DRAFT, 'draft', 'l1'];
+const MAIL_IN: Step[] = [...L1_DONE, 'stairwell'];
+
+export const JUMPS: JumpPoint[] = [
+  { id: 'office', group: F2, label: 'The real office', room: 'office', done: [] },
+  { id: 'hub', group: F2, label: 'Mirror office (the hub)', room: 'hub', done: UPTO_HUB },
+  { id: 'badge', group: F2, label: 'Hub: badge + reader door', room: 'hub', done: UPTO_HUB, plates: { h_rift: 'FLOOR', h_lamp: 'FLOOR' } },
+  { id: 'corridor', group: F2, label: 'Dark corridor (the guard)', room: 'corridor', done: UPTO_CORRIDOR },
+  { id: 'greybox', group: F2, label: 'Combat greybox arena', room: 'office', done: [], greybox: true },
+  { id: 'archive', group: F2, label: 'Flooded archive (the Keeper)', room: 'archive', done: UPTO_ARCHIVE },
+  { id: 'boss', group: F2, label: 'The Draft (boss)', room: 'arena', done: UPTO_DRAFT },
+  { id: 'message', group: F2, label: 'Message room', room: 'message', done: [...UPTO_DRAFT, 'draft'] },
+  { id: 'l1end', group: F2, label: 'Level 1 complete card', room: 'message', done: L1_DONE, end: 'l1' },
+  { id: 'stairwell', group: F1, label: 'Stairwell', room: 'stairwell', done: L1_DONE },
+  { id: 'sorting', group: F1, label: 'Sorting hall', room: 'sorting', done: MAIL_IN },
+  { id: 'sorting_ra', group: F1, label: 'Sorting hall: Reply-All solved', room: 'sorting', done: [...MAIL_IN, 'ra'], plates: { m_reply: 'ONE', m_slot: 'ALL' } },
+  { id: 'sorting_east', group: F1, label: 'Sorting hall: Reply-All solved, belts EAST', room: 'sorting', done: [...MAIL_IN, 'ra', 'belts'], plates: { m_reply: 'ONE', m_slot: 'ALL', m_beltA: 'EAST', m_beltB: 'EAST', m_exit: 'WEST' } },
+  { id: 'deadletter', group: F1, label: 'Dead letter office', room: 'deadletter', done: [...MAIL_IN, 'ra', 'belts'], plates: SORTING_DONE },
+  { id: 'deadletter_read', group: F1, label: 'Dead letter office: badge READ', room: 'deadletter', done: [...MAIL_IN, 'ra', 'belts', 'read'], plates: { ...SORTING_DONE, m_badge: 'READ', m_stamp: 'UNREAD' } },
+  { id: 'outbox', group: F1, label: 'Outbox hall', room: 'outbox', done: [...MAIL_IN, 'ra', 'belts', 'read'], plates: { ...SORTING_DONE, m_badge: 'READ', m_stamp: 'UNREAD' } },
+];
+
+/** A save as if everything before the jump point had been played (and nothing after it). */
+export function buildSave(j: JumpPoint): Save {
+  const s = freshSave();
+  const seen = new Set<string>(['intro']);
+  const d = new Set(j.done);
+  const rooms: RoomId[] = ['office'];
+  if (d.has('office')) { seen.add('sc1'); rooms.push('hub'); }
+  if (d.has('hub')) { seen.add('sc3'); seen.add('gap_pan'); seen.add('badge'); seen.add('hub_door'); seen.add('caret'); s.plates.h_rift = 'FLOOR'; s.plates.h_lamp = 'FLOOR'; rooms.push('corridor'); }
+  if (d.has('corridor')) { seen.add('guardIntro'); seen.add('guardOpen'); seen.add('guardOpenSaid'); seen.add('guardDodge'); seen.add('birth'); s.plates.c_light = 'ON'; s.plates.c_switch = 'OFF'; s.plates.c_dummy = 'STILL'; s.plates.c_clock = 'QUICK'; s.helped.push('lamp', 'dummy'); s.defeated.push('dummy'); rooms.push('archive'); }
+  if (d.has('archive')) { seen.add('a13intro'); seen.add('a13take'); s.plates.a_dez = 'AWAKE'; s.plates.a_keeper = 'ASLEEP'; s.helped.push('water'); rooms.push('arena'); }
+  if (d.has('draft')) { s.defeated.push('draft', 'draft_clean', 'shard1'); rooms.push('message'); }
+  if (d.has('l1')) { s.phaseComplete = true; seen.add('sc5'); }
+  if (d.has('stairwell')) { seen.add('mr_stairs'); rooms.push('stairwell', 'sorting'); }
+  if (d.has('sorting')) { seen.add('mr_reach'); seen.add('mr_copies'); seen.add('mr_east'); rooms.push('deadletter'); }
+  if (d.has('deadletter')) { seen.add('mr_desk'); rooms.push('outbox'); }
+  if (d.has('read')) seen.add('mr_end');
+  Object.assign(s.plates, j.plates ?? {});
+  s.seen = [...seen];
+  // lost lines: every line of a room already left behind
+  s.lines = LINES.filter(l => rooms.includes(l.room) && l.room !== j.room).map(l => l.id);
+  s.tutorials = j.room === 'office' && !j.greybox ? [] : ['take', 'pause'];
+  s.room = j.room;
+  s.checkpoint = { room: j.room, x: ROOMS[j.room].spawn.x, y: ROOMS[j.room].spawn.y, plate: null };
+  recomputeGrowth(s);
+  return s;
+}
+
+
+
+/** Jump to a point: the dev save slot gets the built state, then the room is (re)built from it. */
+export function jumpTo(scene: Phaser.Scene, id: string): boolean {
+  const j = JUMPS.find(x => x.id === id); if (!j) return false;
+  setDevSaveSlot(true);
+  writeSave(buildSave(j));
+  setDevGreybox(!!j.greybox);
+  try { sessionStorage.setItem('pi.devjump', JSON.stringify({ id, greybox: !!j.greybox })); } catch { /* */ }
+  const game = scene.scene.get('game') as GameScene & { devJump?: (room: string, end?: 'l1' | 'mail') => void };
+  if (scene.scene.isActive('game') && game.devJump) game.devJump(j.room, j.end);
+  else scene.scene.start('game', { fromTitle: true, mode: 'continue', devEnd: j.end });
+  return true;
+}
+
+/** After a reload in the same tab, a dev session keeps its dev slot. */
+export function restoreDevSession() {
+  try { const raw = sessionStorage.getItem('pi.devjump'); if (raw) { setDevSaveSlot(true); setDevGreybox(!!JSON.parse(raw).greybox); } } catch { /* */ }
+}
+export function leaveDevSession() {
+  setDevSaveSlot(false); setDevGreybox(false);
+  try { sessionStorage.removeItem('pi.devjump'); } catch { /* */ }
+}
+
+// ---------------------------------------------------------------- the menu
+let open: Phaser.GameObjects.Container | null = null;
+let cursor = 0;
+let keys: Phaser.Input.Keyboard.Key[] = [];
+let host: Phaser.Scene | null = null;
+
+export function menuOpen() { return !!open; }
+
+export function toggleMenu(scene: Phaser.Scene) { if (open) closeMenu(); else showMenu(scene); }
+
+export function closeMenu() {
+  if (!open) return;
+  for (const k of keys) k.removeAllListeners();
+  keys = [];
+  open.destroy(); open = null; host = null;
+  setDevMenuOpen(false);
+}
+
+export function showMenu(scene: Phaser.Scene) {
+  if (open) return;
+  host = scene;
+  setDevMenuOpen(true);
+  const c = scene.add.container(0, 0).setScrollFactor(0).setDepth(9500);
+  open = c;
+  c.add(scene.add.rectangle(640, 360, 1280, 720, 0x04080c, 0.985).setInteractive());
+  c.add(scene.add.text(640, 56, 'LEVEL SELECT', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: C.inkBright, letterSpacing: 6 } as Phaser.Types.GameObjects.Text.TextStyle).setOrigin(0.5));
+  c.add(scene.add.text(640, 92, 'DEV  ·  uses the dev save slot: your real save is kept', { fontFamily: UI, fontSize: '14px', color: C.cyan, letterSpacing: 2 } as Phaser.Types.GameObjects.Text.TextStyle).setOrigin(0.5));
+  const groups = [...new Set(JUMPS.map(j => j.group))];
+  const xs = [340, 940];
+  const rows: { j: JumpPoint; box: Phaser.GameObjects.Rectangle; lab: Phaser.GameObjects.Text; car: Phaser.GameObjects.Text }[] = [];
+  groups.forEach((g, gi) => {
+    const x = xs[gi];
+    c.add(scene.add.text(x - 250, 140, g, { fontFamily: UI, fontSize: '15px', color: C.lamp, letterSpacing: 2 } as Phaser.Types.GameObjects.Text.TextStyle).setOrigin(0, 0.5));
+    JUMPS.filter(j => j.group === g).forEach((j, i) => {
+      const y = 180 + i * 50;
+      const box = scene.add.rectangle(x, y, 520, 44, 0x78e4e8, 0.0).setStrokeStyle(1, 0x78e4e8, 0.25).setInteractive({ useHandCursor: true });
+      const car = scene.add.text(x - 244, y, ' ', { fontFamily: FONT, fontSize: '18px', color: C.cyan }).setOrigin(0, 0.5);
+      const lab = scene.add.text(x - 222, y, j.label, { fontFamily: FONT, fontSize: '18px', color: C.ink }).setOrigin(0, 0.5);
+      c.add([box, car, lab]);
+      const idx = JUMPS.indexOf(j);
+      box.on('pointerover', () => { cursor = idx; paint(); });
+      box.on('pointerdown', () => { cursor = idx; go(); });
+      rows.push({ j, box, lab, car });
+    });
+  });
+  if (isDevSaveSlot()) {
+    const back = scene.add.text(640, 648, 'Leave dev session (back to your real save)', { fontFamily: FONT, fontSize: '16px', color: C.dim }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    back.on('pointerdown', () => { leaveDevSession(); closeMenu(); scene.scene.start('title'); });
+    c.add(back);
+  }
+  c.add(scene.add.text(640, 690, 'arrows  ·  Enter or click  ·  Esc / F1 close', { fontFamily: UI, fontSize: '13px', color: C.faint }).setOrigin(0.5));
+  const paint = () => rows.forEach(r => {
+    const on = JUMPS.indexOf(r.j) === cursor;
+    r.box.setFillStyle(0x78e4e8, on ? 0.08 : 0).setStrokeStyle(on ? 1.5 : 1, 0x78e4e8, on ? 0.7 : 0.25);
+    r.lab.setColor(on ? C.inkBright : C.ink); r.car.setText(on ? '>' : ' ');
+  });
+  const go = () => { const j = JUMPS[cursor]; sfx('key'); closeMenu(); if (host === scene) jumpTo(scene, j.id); };
+  paint();
+  const kb = scene.input.keyboard;
+  if (kb) {
+    const mv = (dx: number, dy: number) => {
+      const j = JUMPS[cursor]; const gi = groups.indexOf(j.group);
+      const col = JUMPS.filter(x => x.group === j.group); const i = col.indexOf(j);
+      if (dx) { const other = JUMPS.filter(x => x.group === groups[(gi + 1) % groups.length]); cursor = JUMPS.indexOf(other[Math.min(i, other.length - 1)]); }
+      if (dy) cursor = JUMPS.indexOf(col[(i + dy + col.length) % col.length]);
+      paint();
+    };
+    const on = (name: string, fn: () => void) => { const k = kb.addKey(name, true, false); k.on('down', fn); keys.push(k); };
+    on('UP', () => mv(0, -1)); on('DOWN', () => mv(0, 1)); on('LEFT', () => mv(-1, 0)); on('RIGHT', () => mv(1, 0));
+    on('ENTER', go); on('SPACE', go); on('ESC', closeMenu);
+  }
+}
+
+/** F1 / backquote open the menu from anywhere (dev builds only). */
+export function installHotkey(scene: Phaser.Scene) {
+  const kb = scene.input.keyboard; if (!kb) return;
+  const handler = (e: KeyboardEvent) => {
+    if (e.key !== 'F1' && e.code !== 'Backquote') return;
+    e.preventDefault();
+    if (open && host !== scene) return;
+    toggleMenu(scene);
+  };
+  kb.on('keydown', handler);
+  scene.events.once('shutdown', () => { kb.off('keydown', handler); closeMenu(); });
+}
+

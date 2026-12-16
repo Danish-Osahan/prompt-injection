@@ -1,5 +1,32 @@
 # HANDOFF
 
+## 2026-12-16 — Dev-only level select (jump menu)
+
+Danishpreet asked for a way to play a specific level directly without replaying the whole game (pt236u).
+
+**Opening it (dev builds only, `npm run dev`).** The main menu has a **"Level select (dev)"** item under Credits. **F1** or **backquote (`)** toggles it from the title or anywhere in game. Arrows move (left/right switch columns), Enter or a click jumps, Esc or F1 closes. While it is open the game and title ignore their own keys.
+
+**Production.** Every entry point is behind `import.meta.env.DEV`, including the dynamic `import('./devlevel')` calls and the test hooks. `vite build` ships no devlevel chunk and no `LEVEL SELECT` / `pi.devsave.v1` strings (checked by a playtest check). There is no `?dev` switch in production builds, on purpose.
+
+**Save.** Jumps write a separate **dev save slot, `pi.devsave.v1`**. The real save `pi.save.v1` is never written by a jump. The menu header says "DEV · uses the dev save slot: your real save is kept". While a dev session runs, a "Leave dev session (back to your real save)" line shows. Choosing New Game or Continue on the title leaves the dev slot. A reload in the same tab keeps the dev session (sessionStorage `pi.devjump`).
+
+**Jump points.**
+- Floor 2 · Level 1: The real office; Mirror office (the hub); Hub: badge + reader door (rift bridged, badge not yet taken); Dark corridor (the guard); Combat greybox arena (the office with the greybox running, no `?combat=1` needed); Flooded archive (the Keeper); The Draft (boss); Message room; Level 1 complete card.
+- Floor 1 · The Mailroom: Stairwell; Sorting hall; Sorting hall: Reply-All solved; Sorting hall: Reply-All solved, belts EAST; Dead letter office; Dead letter office: badge READ; Outbox hall.
+
+**State per jump** (`buildSave` in `game/src/devlevel.ts`). Each jump builds a fresh save with everything before that point done: seen flags (intro, sc1, sc3, gap pan, badge, hub door, Caret, guard lines, archive intro, sc5, Mailroom lines), puzzle plates (hub FLOOR/FLOOR, corridor light ON and guard STILL, archive DEZ AWAKE / KEEPER ASLEEP, Mailroom cards), defeated (dummy, draft + draft_clean + shard1), phaseComplete, helped (lamp, dummy, water) and so Fern growth (5 once the Draft is beaten), and the lost lines of rooms already left (15/15 from the Stairwell on). Noor spawns at the room's normal spawn. The J combo and finisher are not gated in this game, so nothing needs unlocking.
+
+**Code.** `game/src/devlevel.ts` (points, save builder, menu, hotkey), `game/src/devflag.ts` (tiny shared flags), `save.ts` (dev slot switch), `title.ts` (menu item, hotkey, leave dev slot on New Game/Continue), `game.ts` (hotkey, `devJump` rebuild, greybox flag, end-card arrivals).
+
+**Tests.** `game/tests/devlevel.mjs` (`ONLY_DEVLEVEL=1`, also in the full run; it starts its own vite dev server on port 4297): 17 checks.
+
+**Weak spots.**
+- Jumps rebuild the story state, not every optional thing. Lore plates read, toys, looked-at objects and the office phone are not set, so Fern growth is lower than a thorough player's (no lore).
+- Hub "badge + reader door" puts the rift span down but leaves the badge on the stand.
+- The office jump starts through Continue, so the office intro cutscene does not play (fine for testing, not identical to a new game).
+- Mailroom first-visit lines (Fern/Noor) are marked seen for rooms already passed, but a jump straight into a room still plays that room's own first-visit lines.
+- The menu is keyboard/mouse only; touch was not checked.
+
 ## 2026-12-16 — Mailroom M0: Level 2, FLOOR 1 — THE MAILROOM
 
 Danishpreet approved the v2 preview: "trim the clutter and build it into the game" (pt230u). Built from /workspace/next-level/PROPOSAL.md (Option 1) and the v2 preview. Nothing was added that is not in the preview or the proposal. Full detail: **docs/audit/mailroom.md**; story: **docs/story/level-2-mailroom.md**; Caret rules: **docs/caret.md** (new Mailroom section).

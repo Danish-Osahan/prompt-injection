@@ -31,6 +31,8 @@ import { StealPlay, STEAL_ROOMS } from './impact/StealPlay';
 import { ArenaWalls } from './arenaWalls';
 import { ArchiveRoom } from './archive';
 import { MailRoom, isMailRoom } from './mailroom';
+import { devGreyboxOn, devMenuOpen } from './devflag';
+import { isDevSaveSlot } from './save';
 import { InteractChip, placeChip, splitHint } from './ui/InteractChip';
 import { RIFT, LANE, LAMP, RiftWord, RiftSpan, HubLamp, drawRiftDetail, startRiftDebris } from './hubRift';
 import { playChargeHold, playThrowAttack, tickWindupFx } from './impact/qualityShot';
@@ -279,6 +281,21 @@ export class GameScene extends Phaser.Scene {
   init(data?: TitleStartData) {
     this.fromTitle = !!data?.fromTitle;
     this.startMode = data?.mode ?? '';
+    this.devEnd = (data as { devEnd?: 'l1' | 'mail' } | undefined)?.devEnd;
+  }
+
+  /** dev level select: the end card to show on arrival (Level 1 complete / the Mailroom end), once */
+  devEnd?: 'l1' | 'mail';
+  /** dev level select: rebuild the room from the dev save slot */
+  devJump(room: string, end?: 'l1' | 'mail') {
+    this.endTimer?.remove(false);
+    this.endScreen?.destroy(); this.endScreen = undefined; this.endLinesText = undefined;
+    this.cutscene = null; this.busy = false; this.paused = false; this.transitioning = false; this.dying = false;
+    this.introPending = false;
+    this.devEnd = end;
+    this.save = loadSave(); recomputeGrowth(this.save);   // the jump wrote the dev slot
+    this.buildRoom(room as RoomId, true);
+    return true;
   }
 
   stealOn() { return !!(this.impactLab?.on || this.stealPlay?.on); }
@@ -287,6 +304,7 @@ export class GameScene extends Phaser.Scene {
   create() {
     const q = new URLSearchParams(location.search);
     this.labMode = q.has('impact');
+    if (import.meta.env.DEV) void import('./devlevel').then(m => { m.installHotkey(this); m.restoreDevSession(); });
     this.swapMode = q.has('swap') || q.has('v9');
     const _st = loadSettings(); setSfxVolume(_st.sfx); setMusicVolume(_st.music);
     this.introPending = this.startMode === 'new' && !this.labMode && !this.swapMode && !q.has('combat') && !q.has('skipIntro');
@@ -1032,10 +1050,16 @@ export class GameScene extends Phaser.Scene {
       this.words.chipG.setVisible(false);
     }
     this.setupRoom(id);
+    if (import.meta.env.DEV && this.devEnd) {
+      const e = this.devEnd; this.devEnd = undefined;
+      this.endTimer?.remove(false);
+      if (e === 'l1') { this.plateById('m_stairs')?.setVisibleState(true); this.endTimer = this.time.delayedCall(700, () => showEndScreen(this)); }
+      else { if (this.mail) this.mail.ended = true; this.endTimer = this.time.delayedCall(700, () => showMailEnd(this)); }
+    }
     this.clar?.start();
     // combat greybox: office only, behind ?combat=1
     this.combat?.destroy(); this.combat = null;
-    if (id === 'office' && this.clar && new URLSearchParams(location.search).has('combat')) {
+    if (id === 'office' && this.clar && (new URLSearchParams(location.search).has('combat') || (import.meta.env.DEV && devGreyboxOn))) {
       this.combat = new CombatGreybox(this, new URLSearchParams(location.search).get('tune') === '1');
       this.combatHoldBeam = this.combat.tune.holdBeam;
     }
@@ -1175,7 +1199,12 @@ export class GameScene extends Phaser.Scene {
       } else { this.plateById('r_guard')?.setVisibleState(false); this.plateById('r_weak')?.setVisibleState(false); }
     }
     if (id === 'office') { this.glassRain?.destroy(); this.glassRain = new GlassRain(this); }
-    if (id === 'message') {
+    if (id === 'message' && import.meta.env.DEV && this.devEnd === 'l1') {
+      // dev level select, "Level 1 complete card": the chat is already over
+      this.plateById('m_stairs')?.setVisibleState(true);
+      const lines: [string, string, number][] = [['papa', 'Beta, did the claim go through?', 0], ['ai', `Still processing, don't worry. It's ${topWord(this.save)}.`, 1], ['papa', 'Okay. Eat properly. Love you.', 0], ['ai', 'Love you too, Papa.', 1]];
+      lines.forEach(([who, l, side], i) => { const b = this.add.text(side ? 880 : 400, 90 + i * 40, l, { fontFamily: 'IBM Plex Mono', fontSize: '16px', fontStyle: '500', color: who === 'ai' ? C.fern : '#F6E6C8', backgroundColor: 'rgba(10,16,24,0.9)', padding: { x: 10, y: 5 } }).setOrigin(side ? 1 : 0, 0).setDepth(-840); this.objs.push(b); });
+    } else if (id === 'message') {
       const wall = this.add.container(640, 60).setDepth(-850).setVisible(!this.art); this.objs.push(wall);
       const shard = this.add.text(640, 520, 'FILED: \u2588\u2588/\u2588\u2588', { fontFamily: 'JetBrains Mono', fontSize: '18px', fontStyle: 'bold', color: C.lamp }).setOrigin(0.5).setDepth(2000).setAlpha(0); this.objs.push(shard);
       const lines: [string, string, number][] = [['papa', 'Beta, did the claim go through?', 0], ['ai', `Still processing, don't worry. It's ${topWord(this.save)}.`, 1], ['papa', 'Okay. Eat properly. Love you.', 0], ['ai', 'Love you too, Papa.', 1]];
@@ -2849,6 +2878,7 @@ export class GameScene extends Phaser.Scene {
   setReduceMotion(on: boolean) { this.save.settings = { ...(this.save.settings ?? {}), reduceMotion: on }; writeSave(this.save); }
   // ---------- main loop ----------
   update(_t: number, dms: number) {
+    if (import.meta.env.DEV && devMenuOpen) return;   // the dev level select owns the keys while it is open
     const dt = Math.min(dms / 1000, 0.05);
     this.ctl.steerArrows = this.caretInLine();
     const f: Frame = this.ctl.read();
@@ -3400,6 +3430,11 @@ export class GameScene extends Phaser.Scene {
       goDown: () => goDownstairs(this),
       mail: (cmd: string) => this.mail ? this.mail.debug(cmd) : null,
       toMenu: () => { backToTitle(this); return true; },
+      ...(import.meta.env.DEV ? {
+        devJump: (id: string) => import('./devlevel').then(m => m.jumpTo(this, id)),
+        devMenu: () => ({ open: devMenuOpen, devSlot: isDevSaveSlot() }),
+        devSave: () => ({ devSlot: isDevSaveSlot(), real: localStorage.getItem('pi.save.v1'), dev: localStorage.getItem('pi.devsave.v1'), save: JSON.parse(JSON.stringify(this.save)), caretOwned: this.caretOwned, greybox: !!this.combat, ended: !!this.mail?.ended }),
+      } : {}),
 
       readAll: () => { this.inspectOff = true; setTimeout(() => { this.inspectOff = false; }, 0); for (const p of this.plates) if (p.visible && (p.def.kind === 'look' || p.def.kind === 'lore' || p.def.toy) && !(p.def.id === 'o_monitor')) { this.read(p); if (this.hand) { this.plateById(this.hand.from)?.setOpts({ selected: false }); this.hand = null; } } return this.save.tutorials.includes('all:' + this.room.id); },
       idle: (s: number) => { this.idleT = s; },

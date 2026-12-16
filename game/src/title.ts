@@ -2,11 +2,12 @@
 // Typographic UI, existing rain amb + a code-drawn lamp flicker. No new renders.
 import Phaser from 'phaser';
 import tokens from './tokens.json';
-import { hasSave, wipeSave } from './save';
+import { hasSave, wipeSave, setDevSaveSlot, isDevSaveSlot } from './save';
 import { loadSettings, writeSettings, shouldSkipTitle } from './settings';
 import { bindSfxScene, sfx, setSfxVolume } from './sfx';
 import { bindMusicScene, playMusic, setMusicVolume } from './music';
 import { setAmbience } from './ambience';
+import { devMenuOpen, greyboxOff, devGreyboxOn } from './devflag';
 
 const C = tokens.color;
 const FONT = 'JetBrains Mono';
@@ -73,6 +74,8 @@ export class TitleScene extends Phaser.Scene {
 
     this.input.on('pointerdown', () => { if (this.pane === 'splash') { this.tweens.killAll(); this.showMenu(); } });
     this.installHooks();
+    if (import.meta.env.DEV) this.installDevHooks();
+    if (import.meta.env.DEV) void import('./devlevel').then(m => { m.installHotkey(this); m.restoreDevSession(); });
     if (shouldSkipTitle()) { this.startGame(hasSave() ? 'continue' : 'new'); return; }
     this.showSplash();
   }
@@ -99,6 +102,7 @@ export class TitleScene extends Phaser.Scene {
       { id: 'settings', label: () => 'Settings', run: () => this.showSettings() },
       { id: 'credits', label: () => 'Credits', run: () => this.showCredits() },
     ];
+    if (import.meta.env.DEV) this.items.push({ id: 'devlevels', label: () => 'Level select (dev)', run: () => { void import('./devlevel').then(m => m.showMenu(this)); } });
     if (this.items[this.cursor]?.disabled?.()) this.cursor = 0;
     const title = this.add.text(640, 188, 'PROMPT INJECTION', {
       fontFamily: FONT, fontSize: '52px', fontStyle: 'bold', color: C.inkBright, letterSpacing: 6,
@@ -208,12 +212,14 @@ export class TitleScene extends Phaser.Scene {
 
   startGame(mode: 'new' | 'continue') {
     if (mode === 'continue' && !hasSave()) { sfx('block'); return; }
+    if (import.meta.env.DEV) { setDevSaveSlot(false); greyboxOff(); try { sessionStorage.removeItem('pi.devjump'); } catch { /* */ } }
     if (mode === 'new') wipeSave();
     this.scene.start('game', { fromTitle: true, mode });
   }
 
   update(_t: number, d: number) {
     const dt = d / 1000;
+    if (import.meta.env.DEV && devMenuOpen) return;   // the dev level select owns the keys while it is open
     if (this.pane === 'splash') {
       this.splashT += dt;
       // Click / Enter skips the splash into the menu
@@ -244,6 +250,17 @@ export class TitleScene extends Phaser.Scene {
     for (let n = 0; n < this.items.length; n++) {
       i = (i + dir + this.items.length) % this.items.length;
       if (!this.items[i].disabled?.()) { this.cursor = i; sfx('tell'); this.refresh(); return; }
+    }
+  }
+
+  /** dev builds only: test hooks for the level select checks */
+  installDevHooks() {
+    const q = new URLSearchParams(location.search);
+    if (!(q.has('test') || q.has('impact'))) return;
+    const pi = (window as unknown as { __pi: Record<string, unknown> }).__pi;
+    if (import.meta.env.DEV) {
+      pi.devMenu = () => ({ open: devMenuOpen, items: this.items.map(i => i.id), devSlot: isDevSaveSlot(), greybox: devGreyboxOn });
+      pi.devJump = (id: string) => import('./devlevel').then(m => m.jumpTo(this, id));
     }
   }
 

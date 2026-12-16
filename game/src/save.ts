@@ -32,6 +32,12 @@ export interface Save {
 }
 
 const KEY = 'pi.save.v1';
+/** Dev-only level select: jumps play in their own slot, so the real save is never overwritten. */
+const DEV_KEY = 'pi.devsave.v1';
+let devSlot = false;
+export function setDevSaveSlot(on: boolean) { devSlot = on; }
+export function isDevSaveSlot() { return devSlot; }
+const slot = () => (devSlot ? DEV_KEY : KEY);
 /** When true (Impact Lab / ?impact), never read or write localStorage — in-memory only. */
 let ephemeralSave = false;
 export function setEphemeralSave(on: boolean) { ephemeralSave = on; }
@@ -42,17 +48,17 @@ export function freshSave(): Save {
 }
 export function loadSave(): Save {
   if (ephemeralSave) return freshSave();
-  try { const raw = localStorage.getItem(KEY); if (raw) { const s = JSON.parse(raw); if (s && s.v === 1) return { ...freshSave(), ...s }; } } catch { /* corrupt or private mode */ }
+  try { const raw = localStorage.getItem(slot()); if (raw) { const s = JSON.parse(raw); if (s && s.v === 1) return { ...freshSave(), ...s }; } } catch { /* corrupt or private mode */ }
   return freshSave();
 }
 export function writeSave(s: Save) {
   if (ephemeralSave) return; // leave the player's real save untouched
-  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode */ }
+  try { localStorage.setItem(slot(), JSON.stringify(s)); } catch { /* private mode */ }
 }
 export function hasSave(): boolean {
   if (ephemeralSave) return false;
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(slot());
     if (!raw) return false;
     const s = JSON.parse(raw);
     if (!s || s.v !== 1) return false;
@@ -62,7 +68,7 @@ export function hasSave(): boolean {
 }
 export function wipeSave() {
   if (ephemeralSave) return; // never wipe real save from the lab
-  try { localStorage.removeItem(KEY); } catch { /* */ }
+  try { localStorage.removeItem(slot()); } catch { /* */ }
 }
 
 /** Recompute growth from the logged events, so it can never drift. Phase 1 max 10. */
