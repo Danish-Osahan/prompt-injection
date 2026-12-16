@@ -107,3 +107,6 @@ Code: `game/src/mailroom.ts`; checks: `game/tests/mailroom.mjs`.
 ### Mailroom M1 (2026-12-16)
 - **Belt-to-belt trades.** Once the exit's EAST sits on a belt, belt A and belt B pair with each other: take EAST from one and write it into the other. A belt that can still pass EAST on stays awake (its line is shown).
 - **Touch.** Tap a card in reach to send the Caret (carrying: to write into it). Inside a card, tap a word to pick it; tap the slot again to write. Tap anywhere else to call the Caret home. Holding READ takes the picked slot word.
+
+### The Inbox boss (2026-12-16)
+The boss is three trades on the same rules. A card can belong to a phase: it is only out (seen, reachable, live, tappable) while its phase is current, so each phase shows exactly two cards. The kept envelope's card changes between phases (ENVELOPE SAYS PAPA, then ENVELOPE IS READ) because each phase has its own card on that spot. Code: mailroom.ts (CardDef.phase, cardOn) and inboxboss.ts.

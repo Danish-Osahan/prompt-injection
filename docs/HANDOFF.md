@@ -1,5 +1,26 @@
 # HANDOFF
 
+## 2026-12-16 — The Inbox boss (Level 2's boss, built); five levels locked
+
+Danishpreet approved building the Inbox boss ("go ahead", pt240u) with three decisions: READ in phase 3 comes from the partner card; the minions are smaller "mail" versions; Papa's message stays implied (a marked placeholder in docs/story/inbox-boss.md for him to write). The level count is locked at **five**: Level 1 = FLOOR 2 (done), Level 2 = FLOOR 1, the Mailroom, ending with the Inbox boss (done), Levels 3-5 = basements B1, B2, B3 (recorded in phase-1-after-hours.md, level-2-mailroom.md, phase-1-levels.md, inbox-boss.md, enemies.md).
+
+**Flow.** The Outbox reader gate no longer ends the level: Noor says "That's my name on it." (first time only), the gate opens and she walks into the Inbox (new RoomId 'inbox', `~/floor-1/inbox/`, no way back). After the fight: FLOOR 1 — THE MAILROOM / THE INBOX / Time / The stairs lead down to B1. / To be continued. / Back to menu.
+
+**The fight** (game/src/inboxboss.ts; cards in mailroom.ts, CardDef.phase so only the current phase's two cards are out; the phase is read from the plates):
+- Phase 1, INBOX IS FULL: heaped trays, a spill of mail, the counter ticking up from 1,284. Volleys: three lanes fan out from the spill toward Noor, fill for 0.9 s, then envelopes fly (1 hp). EMPTY from the shred bin (BIN IS EMPTY) over FULL: the plate crossfades to the emptied room, counter 37.
+- Phase 2, SENDER IS UNKNOWN: three mail minions drop from the feed (two small grey letter stacks with a short lane blast, one sealed envelope with a red tab that drops a square). Two J hits tear one; one is resent 8 s later while the phase lasts. PAPA from the kept envelope (ENVELOPE SAYS PAPA) over UNKNOWN: every minion folds, counter 1.
+- Phase 3, MESSAGE IS UNREAD: no attacks. READ from the kept envelope's next card (ENVELOPE IS READ) over UNREAD: the room dims, Noor reads it off-screen ("Okay. I read it."), Fern: "It's quiet now.", then the end card.
+
+**Art.** art/tools/mailroom/inbox.py (+ run_inbox.sh) renders the full and emptied plates in the Mailroom's materials and camera; post_mailroom.py inbox grades them. The feed is now an open chute mouth tipped toward the camera (dark inside, steel lip), not a brass dome. The unread counter sits left of the HUD and is drawn by the game. Minions and the kept envelope reuse the floor's own sprites (mr_copy, mr_rider). No new third-party assets, no AI art (CREDITS.md).
+
+**Dev level select.** FLOOR 1 column: The Inbox (boss), phase 2, phase 3, Level 2 end card (replaces "Mailroom end card"); the column's rows are 40 px apart to fit 11 points.
+
+**Tests.** Mailroom checks 57 -> 77 (gate into the Inbox, each phase's cards, trades, solid trays and bin, minions and tear, fold on PAPA, no attacks in phase 3, no letter text on screen, end card with B1, volley hit/dodge, minion tells, death mid-fight keeps the phase). Dev level checks 23 -> 26.
+
+**Full playtest.** 598/598. Built first; the box was idle before the run (the run itself brings the load to about 6).
+
+**Weak spots.** The feed chute still sits at the top edge of the frame, so only its mouth shows; minions are reused sprites (they read as mail, but have no walk or fold animation of their own beyond a squash); the phase 3 ending is a dim and two lines, with no new art for Noor reading; the room has no new sound of its own (the Dead Letter Office bed).
+
 ## 2026-12-16 — Mailroom M1 + level select fixes; Inbox boss preview (not built)
 
 Danishpreet: "ok you can proceed with rest of the tasks" (pt237u): the weak spots of Mailroom M0 (73b8d30) and the dev level select (c3f2122), plus a preview of the Inbox boss. The boss is **not built**; see **docs/story/inbox-boss.md**.

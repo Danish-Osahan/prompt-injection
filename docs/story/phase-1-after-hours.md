@@ -31,6 +31,7 @@ Combat rule: dodge → read → strike. Dash with i-frames (~1s cooldown), Caret
 ## Beat 5 — Phase end
 - She finds the first shard of the claim file. Its timestamp is corrupted (the date pays off in Phase 3).
 - Goal set: the AI has split the claim across five floors, so she goes down.
+- **Level count (locked 2026-12-16, pt240u):** the five floors are Phase 1's five levels. Level 1 = FLOOR 2 (the office, the Draft; done). Level 2 = FLOOR 1, the Mailroom, ending with the Inbox boss (done). Levels 3, 4 and 5 = basements B1, B2 and B3. Level 2's end card says the stairs lead down to B1.
 
 ## Dialogue and sound (locked)
 - No voice acting. Noor speaks as white floor text typed by her feet with soft key clicks. The AI uses the same font in magenta, appears instantly and makes no sound. Fern speaks on sticky-note popups with a paper rustle. Enemies speak only through their rule plates.

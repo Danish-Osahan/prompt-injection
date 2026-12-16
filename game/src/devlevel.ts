@@ -27,12 +27,12 @@ export interface JumpPoint {
   /** where Noor stands on arrival (default: the room's spawn) */
   at?: { x: number; y: number };
 }
-type Step = 'office' | 'hub' | 'corridor' | 'archive' | 'draft' | 'l1' | 'stairwell' | 'sorting' | 'ra' | 'belts' | 'deadletter' | 'read';
+type Step = 'office' | 'hub' | 'corridor' | 'archive' | 'draft' | 'l1' | 'stairwell' | 'sorting' | 'ra' | 'belts' | 'deadletter' | 'read' | 'gate' | 'ib1' | 'ib2';
 
 // the Sorting Hall as a player leaves it: Reply-All answers ONE, and the exit's one EAST turned belt A
 const SORTING_DONE = { m_reply: 'ONE', m_slot: 'ALL', m_beltA: 'EAST', m_exit: 'WEST' };
 /** each room's arrival lines / cutscene flags (game.ts setupRoom, mailroom.ts build*) */
-const ENTRY_SEEN: Partial<Record<RoomId, string[]>> = { office: ['sc1'], hub: ['sc3', 'gap_pan'], archive: ['a13intro'], stairwell: ['mr_stairs'], deadletter: ['mr_desk'] };
+const ENTRY_SEEN: Partial<Record<RoomId, string[]>> = { office: ['sc1'], hub: ['sc3', 'gap_pan'], archive: ['a13intro'], stairwell: ['mr_stairs'], deadletter: ['mr_desk'], inbox: ['ib_in'] };
 const F2 = 'FLOOR 2  ·  LEVEL 1', F1 = 'FLOOR 1  ·  THE MAILROOM';
 const UPTO_HUB: Step[] = ['office'];
 const UPTO_CORRIDOR: Step[] = ['office', 'hub'];
@@ -40,6 +40,10 @@ const UPTO_ARCHIVE: Step[] = ['office', 'hub', 'corridor'];
 const UPTO_DRAFT: Step[] = ['office', 'hub', 'corridor', 'archive'];
 const L1_DONE: Step[] = [...UPTO_DRAFT, 'draft', 'l1'];
 const MAIL_IN: Step[] = [...L1_DONE, 'stairwell'];
+
+const OUTBOX_DONE = { ...SORTING_DONE, m_badge: 'READ', m_stamp: 'UNREAD' };
+const INBOX_IN: Step[] = [...MAIL_IN, 'ra', 'belts', 'read', 'gate'];
+const IB1 = { m_inbox: 'EMPTY', m_bin: 'FULL' }, IB2 = { m_sender: 'PAPA', m_env: 'UNKNOWN' };
 
 export const JUMPS: JumpPoint[] = [
   { id: 'office_intro', group: F2, label: 'The real office + intro', room: 'office', done: [], intro: true },
@@ -59,7 +63,10 @@ export const JUMPS: JumpPoint[] = [
   { id: 'deadletter', group: F1, label: 'Dead letter office', room: 'deadletter', done: [...MAIL_IN, 'ra', 'belts'], plates: SORTING_DONE },
   { id: 'deadletter_read', group: F1, label: 'Dead letter office: badge READ', room: 'deadletter', done: [...MAIL_IN, 'ra', 'belts', 'read'], plates: { ...SORTING_DONE, m_badge: 'READ', m_stamp: 'UNREAD' } },
   { id: 'outbox', group: F1, label: 'Outbox hall', room: 'outbox', done: [...MAIL_IN, 'ra', 'belts', 'read'], plates: { ...SORTING_DONE, m_badge: 'READ', m_stamp: 'UNREAD' } },
-  { id: 'mailend', group: F1, label: 'Mailroom end card', room: 'outbox', done: [...MAIL_IN, 'ra', 'belts', 'read'], plates: { ...SORTING_DONE, m_badge: 'READ', m_stamp: 'UNREAD' }, end: 'mail' },
+  { id: 'inbox', group: F1, label: 'The Inbox (boss)', room: 'inbox', done: INBOX_IN, plates: OUTBOX_DONE },
+  { id: 'inbox_p2', group: F1, label: 'The Inbox: phase 2 (sender)', room: 'inbox', done: [...INBOX_IN, 'ib1'], plates: { ...OUTBOX_DONE, ...IB1 } },
+  { id: 'inbox_p3', group: F1, label: 'The Inbox: phase 3 (the letter)', room: 'inbox', done: [...INBOX_IN, 'ib1', 'ib2'], plates: { ...OUTBOX_DONE, ...IB1, ...IB2 } },
+  { id: 'mailend', group: F1, label: 'Level 2 end card', room: 'inbox', done: [...INBOX_IN, 'ib1', 'ib2'], plates: { ...OUTBOX_DONE, ...IB1, ...IB2, m_message: 'READ', m_kept: 'UNREAD' }, end: 'mail' },
 ];
 
 /** A save as if everything before the jump point had been played (and nothing after it). */
@@ -78,6 +85,7 @@ export function buildSave(j: JumpPoint): Save {
   if (d.has('sorting')) { seen.add('mr_reach'); seen.add('mr_copies'); seen.add('mr_east'); rooms.push('deadletter'); }
   if (d.has('deadletter')) { seen.add('mr_desk'); rooms.push('outbox'); }
   if (d.has('read')) seen.add('mr_end');
+  if (d.has('gate')) { seen.add('ib_in'); rooms.push('inbox'); }
   // the optional extras a player who looks around picks up on the way (Fern grows from them): every lore plate and
   // story object in a room already left behind, plus the toy rooms played with
   const passed = rooms.filter(r => r !== j.room);
@@ -164,9 +172,10 @@ export function showMenu(scene: Phaser.Scene) {
   groups.forEach((g, gi) => {
     const x = xs[gi];
     c.add(scene.add.text(x - 250, 140, g, { fontFamily: UI, fontSize: '15px', color: C.lamp, letterSpacing: 2 } as Phaser.Types.GameObjects.Text.TextStyle).setOrigin(0, 0.5));
+    const rowH = JUMPS.filter(j => j.group === g).length > 10 ? 40 : 45;   // the Mailroom column is longer (the boss jumps)
     JUMPS.filter(j => j.group === g).forEach((j, i) => {
-      const y = 176 + i * 45;
-      const box = scene.add.rectangle(x, y, 520, 39, 0x78e4e8, 0.0).setStrokeStyle(1, 0x78e4e8, 0.25).setInteractive({ useHandCursor: true });
+      const y = 176 + i * rowH;
+      const box = scene.add.rectangle(x, y, 520, rowH - 6, 0x78e4e8, 0.0).setStrokeStyle(1, 0x78e4e8, 0.25).setInteractive({ useHandCursor: true });
       const car = scene.add.text(x - 244, y, ' ', { fontFamily: FONT, fontSize: '18px', color: C.cyan }).setOrigin(0, 0.5);
       const lab = scene.add.text(x - 222, y, j.label, { fontFamily: FONT, fontSize: '18px', color: C.ink }).setOrigin(0, 0.5);
       c.add([box, car, lab]);

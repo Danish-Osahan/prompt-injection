@@ -52,3 +52,12 @@ See docs/HANDOFF.md (2026-12-16, Mailroom M0) "Weak spots".
 - Idle lines for all four rooms. UB sheet packed at 1x (3913 x 718). Noor's side head rounded (noor_side.py).
 - Touch controls for the Caret: tap card = send / write, tap word = pick, tap slot again = write, tap away = recall; hold READ = take.
 - Checks: game/tests/mailroom.mjs now 57 (the puzzle runs use mail('calm') so the attacks do not interfere).
+
+## The Inbox boss (2026-12-16)
+- The Outbox reader gate opens onto a new room, the Inbox (`~/floor-1/inbox/`), instead of ending the level. No way back.
+- Cards (only the current phase's are out): m_inbox INBOX IS **FULL** <-> m_bin BIN IS **EMPTY** (phase 1); m_sender SENDER IS **UNKNOWN** <-> m_env ENVELOPE SAYS **PAPA** (phase 2); m_message MESSAGE IS **UNREAD** <-> m_kept ENVELOPE IS **READ** (phase 3). The phase is read from the plates.
+- Attacks: phase 1 volley (three lanes from the spill, 0.9 s tell, 1 hp, cool 3.4 s); phase 2 minions (letter stacks: 0.75 s lane tell, 330 px; envelope: 0.9 s square mark). Minions take two J hits; one is resent 8 s after a tear while the phase lasts. Phase 3: none. mail('calm') turns all of it off for the puzzle checks.
+- Plates: art/tools/mailroom/inbox.py (base = full, open = emptied; the feed chute's open mouth tipped toward the camera, dark inside, steel lip), post_mailroom.py inbox. The unread counter is drawn by the game and ticks with the fight.
+- End: Noor reads the letter (text off-screen), then the Level 2 end card: FLOOR 1 — THE MAILROOM / THE INBOX / Time / The stairs lead down to B1. / To be continued.
+- Dev level select: The Inbox (boss), phase 2, phase 3, Level 2 end card.
+- Checks: game/tests/mailroom.mjs gained the boss run (phases, trades, minions, tear, fold, no letter text, end card) and an attack run (volley hit/dodge, minion tells, death mid-fight keeps the phase).

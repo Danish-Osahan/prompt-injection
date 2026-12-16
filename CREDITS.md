@@ -374,3 +374,7 @@ Everything else on this floor is original: the room plates, Reply-All / copy / U
 ## Mailroom M1 — 2026-12-16
 
 No new third-party files. The Stairwell and Dead Letter Office plates were re-rendered in Blender 4.2 (Cycles) from primitives in art/tools/mailroom/rooms3.py. Noor's rounded side frames were re-rendered on the same Kenney CC0 Mini Characters rig (art/tools/mailroom/noor_side.py). The Inbox boss preview stills use the same pipeline and are not shipped. No AI-generated art or audio.
+
+## The Inbox boss — 2026-12-16
+
+No new third-party files. The Inbox plates (full and emptied) are Blender 4.2 (Cycles) renders of primitives built in art/tools/mailroom/inbox.py, graded by post_mailroom.py. The minions and the kept envelope reuse the floor's own original sprites (mr_copy, mr_rider) at smaller sizes, with a red tab drawn in code. The room's bed reuses the original synthesised Dead Letter Office bed. No AI-generated assets.

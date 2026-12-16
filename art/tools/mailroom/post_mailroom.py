@@ -50,6 +50,7 @@ POOLS = {
     'stairwell': [(-0.45, 1.1, 1.5, 0.12)],
     'deadletter': [(1.45, -0.2, 1.7, 0.14)],
     'outbox': [(3.4, 0.25, 1.6, 0.10)],
+    'inbox': [(-3.4, 1.9, 1.3, 0.10), (0.6, 0.9, 1.7, 0.08)],
 }
 WARM = {'stairwell': (0.55, 0.85, 0.80), 'outbox': (0.50, 0.90, 0.88)}
 def plate(room, state='base', src=None):
@@ -65,6 +66,9 @@ for room in ('stairwell', 'outbox'):
 if 'deadletter' in which:
     im = plate('deadletter', 'base'); im.save(OUT + 'deadletter_bleed.jpg', quality=90); code_view(im).save(OUT + 'deadletter_code.jpg', quality=85)
     plate('deadletter', 'open').save(OUT + 'deadletter_open.jpg', quality=90)
+if 'inbox' in which:   # the boss room (inbox.py): base = INBOX IS FULL, open = emptied
+    im = plate('inbox', 'base'); im.save(OUT + 'inbox_bleed.jpg', quality=90); code_view(im).save(OUT + 'inbox_code.jpg', quality=85)
+    plate('inbox', 'open').save(OUT + 'inbox_open.jpg', quality=90)
 if 'belts' in which:
     # border box of the belt renders (1x): x 300..980, y 240..600
     sheet = Image.new('RGBA', (680 * 2, 360 * 4), (0, 0, 0, 0))

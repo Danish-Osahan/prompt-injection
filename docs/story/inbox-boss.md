@@ -1,49 +1,54 @@
-# The Inbox — Level 2 boss (design preview, not built)
+# The Inbox — Level 2 boss (built)
 
-Status: **preview only**. Nothing here is in the game. Danishpreet asked to see the design before any new design goes in (pt237u). Preview stills (box only, not committed):
-- /workspace/inbox-preview/out/inbox_01_phase1_full.png
-- /workspace/inbox-preview/out/inbox_02_phase2_sender.png
-- /workspace/inbox-preview/out/inbox_03_phase3_read.png
+Status: **built** (2026-12-16, pt240u: Danishpreet approved it, "go ahead"). It is the last room of Level 2 (FLOOR 1 — THE MAILROOM), behind the Outbox reader gate. Code: game/src/inboxboss.ts (the room's behaviour) and game/src/mailroom.ts (the cards). Plates: art/tools/mailroom/inbox.py (Blender, the Mailroom's materials and the game's sprite camera) and post_mailroom.py. No AI art.
 
-The stills come from art/tools/inbox/inbox_preview.py (Blender, the Mailroom's materials and camera) and art/tools/inbox/inbox_compose.py (grading, Noor, cards and overlays drawn in code). No AI art.
+The earlier preview tools (art/tools/inbox/inbox_preview.py, inbox_compose.py) are kept as the record of the design preview; the game does not use them.
 
 ## Where it sits in the story
 
-M0 ends at the Outbox reader gate. The terminal behind the glass has typed "> Love you too, Papa." by itself, and Noor says "That's my name on it." The Inbox is the room behind that gate. Everything that ever arrived for Noor under her own name is here, including the one message she never opened: Papa's. The floor has been sorting her mail *for* her; the boss is the pile of mail she has not read.
+The Outbox terminal has typed "> Love you too, Papa." by itself, and at the reader gate Noor says "That's my name on it." The gate reads her badge and opens onto the Inbox. Everything that ever arrived for Noor under her own name is here, including the one message she never opened: Papa's. The floor has been sorting her mail *for* her; the boss is the pile of mail she has not read.
 
-The boss is not a monster. It is three stacked wire trays, wider than a desk, under a brass feed tube that never stops dropping mail, with an unread counter on the wall (UNREAD 1,284). It fights by doing what an inbox does: it throws things at her, it hides who sent them, and it waits.
+The boss is not a monster. It is three stacked wire trays, wider than a desk, under a brass feed chute whose open mouth hangs over them, with an unread counter on the wall. It fights by doing what an inbox does: it throws things at her, it hides who sent them, and it waits.
 
-## Concept
+## The level count (locked, pt240u)
 
-- **Boss card:** the Inbox's own staff card, clipped to the front tray. Its line changes with each phase.
-- **The floor's rule still holds:** Noor does not destroy mail; she changes what it says. Each phase ends with a trade, as in the rest of the Mailroom (docs/caret.md).
-- **Look:** the Dead Letter Office palette, colder. Red is used only for unread things (the counter, the badge marks), so a red mark always means "this hurts".
+Phase 1 has **five levels**, one floor each, going down:
+1. Level 1 — FLOOR 2 (the office, the Draft). Done.
+2. Level 2 — FLOOR 1, the Mailroom, ending with the Inbox boss. Done.
+3. Level 3 — B1 (basement 1).
+4. Level 4 — B2.
+5. Level 5 — B3.
 
-## Phases
+After the Inbox, the Level 2 end card says the stairs lead down to B1, then "To be continued."
 
-**Phase 1 — INBOX IS FULL** (still 01)
-- Attack: volleys of unopened envelopes down three lanes on the floor. Each lane fills for about 0.8 s before the mail flies (the same tell as Reply-All's blast in M1). Step out of a lane or dash through it.
-- The trays are heaped and the slope of mail in front of them is deep.
-- Solution: a shred bin on the west wall reads BIN IS EMPTY. Take EMPTY and write it over FULL: INBOX IS EMPTY. The feed stops, the trays empty one by one, and the pile slides away.
+## Decisions (pt240u)
 
-**Phase 2 — SENDER IS UNKNOWN** (still 02)
-- With the pile gone, what is left defends itself. The trays shake out the floor's own enemies as minions: a Reply-All stack (its lane blast) and an Unread Badge (its dropping squares). Both use their M1 attacks, so the player already knows the tells.
-- The card reads SENDER IS UNKNOWN: nothing here will say who it is from.
-- Solution: among the spilled mail is the envelope Noor kept. It gives PAPA. Write PAPA over UNKNOWN: SENDER IS PAPA. The minions fold, and the counter drops to 1.
+1. READ in phase 3 comes from the partner card (option a): after phase 2 the kept envelope's card reads ENVELOPE IS READ, and READ is taken and written with the same take-and-write rule as every other card.
+2. The minions are smaller "mail" versions, not the full Reply-All and Unread Badge sprites: a small fanned stack of the floor's grey letters (it blasts a short lane, Reply-All's tell) and one sealed envelope with a red unread tab (it drops one red square where Noor stands, the badge's tell).
+3. Papa's message stays implied. Noor reads it; its text is never on screen.
 
-**Phase 3 — MESSAGE IS UNREAD, then READ** (still 03)
-- No attacks. One letter is left on the top tray, under its own light. Its card reads MESSAGE IS UNREAD.
-- Writing READ gives MESSAGE IS READ. Noor finally reads Papa's message, and the Level 2 end card follows.
-- Where READ comes from is open (see below).
+## Papa's message (placeholder)
 
-## Fit with what exists
+> **PLACEHOLDER — Danishpreet to write.** Papa's message: `[TO BE WRITTEN BY DANISHPREET]`
+>
+> It is not shown in the game. It is written down here so the story stays consistent when later floors refer back to it.
 
-- Uses the M1 attack language (telegraphed lanes, marked squares; step out or dash) and the M0 Caret rules (reach, take, write, snap home on death).
-- Fern growth, lost lines and the Mailroom end card stay as they are until the boss is approved.
-- The dev level select would get an "Inbox boss" point and one jump per phase.
+## How the fight plays
 
-## Open questions for Danishpreet
+**Phase 1 — INBOX IS FULL.** The trays are heaped and a slope of unopened mail spills toward the door; the feed keeps dropping mail and the counter ticks up (UNREAD 1,284 and climbing). The Inbox fires volleys: three lanes fan out from the spill toward Noor and fill for 0.9 s (the tell), then envelopes fly down them. Step out of the fan or dash through. The shred bin on the west wall reads BIN IS EMPTY: take EMPTY and write it over FULL. INBOX IS EMPTY: the spill clears (the plate crossfades to the emptied room), the counter falls to 37.
 
-1. Where READ comes from in phase 3. Option (a): after phase 2 the partner card keeps READ, so it can be taken and written. Option (b): the last letter opens when Noor walks up, and the Caret reads it with her.
-2. Whether the minions use the real Reply-All and Unread Badge sprites or smaller "mail" versions.
-3. What Papa's message says, and whether it is shown or only implied.
+**Phase 2 — SENDER IS UNKNOWN.** Three mail minions drop out of the feed: two letter stacks and one sealed envelope. The stacks edge toward Noor and blast a short lane; the envelope hovers and marks a square under her, then drops a red square on it. J tears a minion in two hits; while the phase lasts the feed sends another after a while. The envelope Noor kept lies on the floor, its card reading ENVELOPE SAYS PAPA. Take PAPA and write it over UNKNOWN. SENDER IS PAPA: every minion folds like a letter, and the counter drops to 1.
+
+**Phase 3 — MESSAGE IS UNREAD.** No attacks. One letter is left on the top tray under its own light; its card reads MESSAGE IS UNREAD. The kept envelope's card now reads ENVELOPE IS READ. Take READ and write it over UNREAD. MESSAGE IS READ: the room dims, Noor reads it (off-screen), "Okay. I read it.", Fern: "It's quiet now." Then the Level 2 end card: FLOOR 1 — THE MAILROOM / THE INBOX / Time / The stairs lead down to B1. / To be continued.
+
+## Rules it keeps
+
+- The floor's rule holds: Noor does not destroy mail; she changes what it says. Each phase ends with one atomic trade (docs/caret.md). Only the current phase's cards are out.
+- The phase is read from the plates, so death, a reload or a dev jump always lands in the right phase. A carried word snaps home on death.
+- The M1 attack language: telegraphed lanes and marked squares; step out or dash.
+- Red is used only for unread things (the counter, the envelope's tab, the marks), so a red mark always means "this hurts".
+- Ambience: the Dead Letter Office's clock-and-paper bed.
+
+## Dev level select
+
+FLOOR 1 column: "The Inbox (boss)", "The Inbox: phase 2 (sender)", "The Inbox: phase 3 (the letter)", and "Level 2 end card" (the Inbox with the end card shown).

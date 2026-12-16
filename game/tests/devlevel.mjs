@@ -64,16 +64,20 @@ export async function devLevel(browser, { ok, URL_ }) {
     ['deadletter', 'deadletter', (d) => d.save.plates.m_beltA === 'EAST' && d.save.plates.m_beltB !== 'EAST' && d.save.plates.m_badge !== 'READ' && d.save.seen.includes('mr_desk') && !d.talking],
     // the hub with the gap crossed: Noor on the far side by the coat stand, the badge still on it, the reader door shut
     ['badge', 'hub', (d) => d.save.plates.h_rift === 'FLOOR' && !d.save.seen.includes('caret') && d.badge && !d.badge.taken && !d.badge.open && d.x > 1000],
-    ['mailend', 'outbox', (d) => d.ended && d.save.plates.m_badge === 'READ'],
+    ['mailend', 'inbox', (d) => d.ended && d.save.plates.m_badge === 'READ' && d.save.plates.m_message === 'READ' && d.bossPhase === 4],
+    // the Inbox boss: phase 1 by the door, the gate already passed (no arrival lines again); phase 2 with its minions out
+    ['inbox', 'inbox', (d) => d.save.plates.m_badge === 'READ' && d.save.seen.includes('mr_end') && d.save.seen.includes('ib_in') && !d.talking && d.bossPhase === 1 && d.x < 300],
+    ['inbox_p2', 'inbox', (d) => d.save.plates.m_inbox === 'EMPTY' && d.bossPhase === 2 && d.minis === 3],
+    ['inbox_p3', 'inbox', (d) => d.save.plates.m_sender === 'PAPA' && d.bossPhase === 3 && d.minis === 0],
     ['greybox', 'office', (d) => d.greybox],
     ['l1end', 'message', (d) => d.save.phaseComplete],
   ];
   for (const [id, want, cond] of jumps) {
     await page.evaluate((id) => window.__pi.devJump(id), id); await sleep(3200);
     const r = await room(page); const d = await info(page);
-    Object.assign(d, await page.evaluate(() => { const g = window.__game.scene.getScene('game'); return { talking: !!g.dialogue?.busy, x: g.x, badge: g.hubBadge ? { taken: g.hubBadge.taken, open: g.hubBadge.open } : null }; }));
+    Object.assign(d, await page.evaluate(() => { const g = window.__game.scene.getScene('game'); return { bossPhase: g.mail?.boss?.phase ?? null, minis: (g.mail?.boss?.minis ?? []).filter(m => m.st === 'live' || m.st === 'in').length, talking: !!g.dialogue?.busy, x: g.x, badge: g.hubBadge ? { taken: g.hubBadge.taken, open: g.hubBadge.open } : null }; }));
     const endShown = await page.evaluate(() => !!window.__game.scene.getScene('game').endScreen);
-    ok('dev level select: jump "' + id + '" lands in ' + want + (id === 'l1end' ? ' on the Level 1 complete card' : id === 'mailend' ? ' on the Mailroom end card' : ''),
+    ok('dev level select: jump "' + id + '" lands in ' + want + (id === 'l1end' ? ' on the Level 1 complete card' : id === 'mailend' ? ' on the Level 2 end card (after the Inbox)' : ''),
       r === want && d.devSlot && cond(d) && ((id !== 'l1end' && id !== 'mailend') || endShown),
       'room ' + r + ' devSlot ' + d.devSlot + ' caret ' + d.caretOwned + ' defeated ' + d.save.defeated + ' plates ' + JSON.stringify(d.save.plates) + ' greybox ' + d.greybox + ' end ' + endShown + ' lore ' + d.save.lore.length + ' fern ' + d.save.fernGrowth + ' talking ' + d.talking + ' x ' + Math.round(d.x) + ' badge ' + JSON.stringify(d.badge) + ' ended ' + d.ended);
     if (id === 'boss' || id === 'sorting_ra') {

@@ -1,6 +1,7 @@
 // Mailroom M0 (Level 2, FLOOR 1 — THE MAILROOM) checks: the stairs down from Level 1, the Caret's reach across the chute,
 // Reply-All's grey letterless copies (they fold and slide back on ONE), the belt words (EAST carries Noor over the chute),
-// UNREAD -> READ opening the Outbox door, the Outbox end card, per-room ambience, soft-locks, and no console errors.
+// UNREAD -> READ opening the Outbox door, the reader gate into the Inbox (the boss: three phases, each a trade), the Level 2
+// end card (the stairs down to B1), per-room ambience, soft-locks, and no console errors.
 // Real key presses for the puzzles (F send/write, arrows select, E hold take, Q recall); setup teleports use test hooks.
 // The puzzle runs (1-7) turn Reply-All's and the Unread Badge's attacks off with mail('calm'); section 8 checks the attacks,
 // the belt-to-belt EAST trade, the stand-still lines, the HUD corner, the Stairwell trolley and a touch run of the Caret.
@@ -164,11 +165,50 @@ export async function mailroom(browser, { ok, st, pi, waitFor, URL_ }) {
   await tp(page, 820, 500); await sleep(1600); s = await st(page);
   ok('mailroom: the typing stops when Noor comes near', s.mail.typingVol < 0.02 && (s.mail.term ?? '').length > 0, 'vol ' + s.mail.typingVol + ' term "' + s.mail.term + '"');
   await shot(page, 'mr_outbox');
-  await page.keyboard.down('d'); s = await waitFor(page, s => s.mail.ended, 3000); await page.keyboard.up('d');
-  ok('mailroom: the reader gate ends the part', s.mail.ended, info(s));
-  await sleep(3800);
+  await page.keyboard.down('d'); s = await waitFor(page, s => s.room === 'inbox', 6000); await page.keyboard.up('d');
+  ok('mailroom: the reader gate opens onto the Inbox (no end card at the gate)', s.room === 'inbox' && s.mail?.boss?.phase === 1 && !(await page.evaluate(() => !!window.__game.scene.getScene('game').endScreen)), info(s));
+  await sleep(1800); await clear(page); await pi(page, 'mail', 'calm'); s = await st(page);
+  const out = (s) => Object.entries(s.mail.cards).filter(([, c]) => c.out).map(([id]) => id).sort().join(',');
+  ok('inbox: phase 1 — INBOX IS FULL, only the Inbox and shred bin cards are out, the counter counts', words(s, 'm_inbox') === 'INBOX IS FULL' && out(s) === 'm_bin,m_inbox' && /^UNREAD  1,2\d\d$/.test(s.mail.boss.counter) && s.mail.boss.trays && s.ambience === 'inbox', out(s) + ' ' + s.mail.boss.counter + ' amb ' + s.ambience);
+  ok('inbox: the trays and the shred bin are solid', !(await pi(page, 'canStand', 731, 300)) && !(await pi(page, 'canStand', 250, 225)) && (await pi(page, 'canStand', 731, 420)), '');
+  await shot(page, 'ib_phase1');
+  r = await take(page, 'm_bin', [253, 360], 'w');
+  ok('inbox: the shred bin gives EMPTY', r.ok && r.s.mail.carried === 'EMPTY', info(r.s));
+  r = await write(page, 'm_inbox', [930, 470], 'w');
+  s = await waitFor(page, s => s.mail.boss.phase === 2 && s.mail.boss.minis.filter(m => m.st === 'live').length === 3 && s.mail.boss.openAlpha > 0.95, 5000);
+  ok('inbox: EMPTY over FULL (INBOX IS EMPTY) ends phase 1: the spill clears, three mail minions come out', words(s, 'm_inbox') === 'INBOX IS EMPTY' && words(s, 'm_bin') === 'BIN IS FULL' && s.mail.boss.phase === 2 && s.mail.boss.minis.filter(m => m.st === 'live').length === 3 && s.mail.boss.openAlpha > 0.95, info(s) + ' ' + JSON.stringify(s.mail.boss.minis));
+  ok('inbox: phase 2 — SENDER IS UNKNOWN and the kept envelope are the cards out now', out(s) === 'm_env,m_sender' && words(s, 'm_sender') === 'SENDER IS UNKNOWN', out(s));
+  ok('inbox: the minions are the small mail versions (letter stacks and a sealed envelope)', s.mail.boss.minis.filter(m => m.kind === 'ra').length === 2 && s.mail.boss.minis.filter(m => m.kind === 'ub').length === 1, JSON.stringify(s.mail.boss.minis));
+  await sleep(1200); await clear(page); await shot(page, 'ib_phase2');
+  // two hits tear a minion
+  const tornB = s.mail.boss.torn;
+  for (let i = 0; i < 10 && s.mail.boss.torn === tornB; i++) {
+    const m = s.mail.boss.minis.find(m => m.st === 'live' && m.kind === 'ra'); if (!m) break;
+    await tp(page, m.x - 54, m.y + 4); await face(page, 'd'); await key(page, 'j', 420); s = await st(page);
+  }
+  ok('inbox: J tears a minion in two hits', s.mail.boss.torn === tornB + 1, 'torn ' + s.mail.boss.torn);
+  r = await take(page, 'm_env', [330, 660], 'w');
+  ok('inbox: the kept envelope gives PAPA', r.ok && r.s.mail.carried === 'PAPA', info(r.s));
+  r = await write(page, 'm_sender', [930, 470], 'w');
+  s = await waitFor(page, s => s.mail.boss.phase === 3 && s.mail.boss.minis.length === 0 && s.mail.boss.counter === 'UNREAD  1', 4000);
+  ok('inbox: PAPA over UNKNOWN (SENDER IS PAPA) folds every minion; the counter drops to 1', words(s, 'm_sender') === 'SENDER IS PAPA' && s.mail.boss.phase === 3 && s.mail.boss.minis.length === 0 && s.mail.boss.folded >= 2 && s.mail.boss.counter === 'UNREAD  1', info(s) + ' ' + s.mail.boss.counter + ' folded ' + s.mail.boss.folded);
+  ok('inbox: phase 3 — MESSAGE IS UNREAD, and the envelope now reads ENVELOPE IS READ (READ comes from the partner card)', out(s) === 'm_kept,m_message' && words(s, 'm_message') === 'MESSAGE IS UNREAD' && words(s, 'm_kept') === 'ENVELOPE IS READ', out(s));
+  const atk3 = s.mail.boss.volleys + s.mail.boss.miniBlasts + s.mail.boss.miniPings;
+  await pi(page, 'mail', 'fierce'); await sleep(2500); s = await st(page); await pi(page, 'mail', 'calm');
+  ok('inbox: phase 3 has no attacks', s.mail.boss.volleys + s.mail.boss.miniBlasts + s.mail.boss.miniPings === atk3, 'attacks ' + atk3);
+  await clear(page); await shot(page, 'ib_phase3');
+  r = await take(page, 'm_kept', [330, 660], 'w');
+  ok('inbox: the envelope gives READ', r.ok && r.s.mail.carried === 'READ', info(r.s));
+  r = await write(page, 'm_message', [820, 420], 'w');
+  s = await waitFor(page, s => s.mail.boss.done, 3000);
+  ok('inbox: READ over UNREAD (MESSAGE IS READ): Noor reads it; the letter itself is never shown', words(s, 'm_message') === 'MESSAGE IS READ' && s.mail.boss.done && s.mail.boss.reading && s.mail.boss.counter === 'UNREAD  0', info(s));
+  const shown = await page.evaluate(() => window.__game.scene.getScene('game').children.list.filter(o => o.text && /Dear|Noor,|Love,|Papa\n/.test(o.text)).length);
+  ok('inbox: no letter text appears on screen (Papa\'s message stays implied)', shown === 0, 'texts ' + shown);
+  await sleep(8200);
   const endT = await page.evaluate(() => { const g = window.__game.scene.getScene('game'); return (g.endScreen?.list ?? []).filter(o => o.text).map(o => o.text); });
-  ok('mailroom: the end card reads FLOOR 1 — THE MAILROOM / THE OUTBOX / To be continued.', endT.some(t => t.includes('THE MAILROOM')) && endT.includes('THE OUTBOX') && endT.includes('To be continued.'), endT.join(' | '));
+  ok('mailroom: the Level 2 end card reads FLOOR 1 — THE MAILROOM / THE INBOX / The stairs lead down to B1. / To be continued.', endT.some(t => t.includes('THE MAILROOM')) && endT.includes('THE INBOX') && endT.includes('The stairs lead down to B1.') && endT.includes('To be continued.'), endT.join(' | '));
+  const seenDone = await page.evaluate(() => window.__game.scene.getScene('game').save.seen);
+  ok('inbox: the fight is saved as done (ib_done, mr_done)', seenDone.includes('ib_done') && seenDone.includes('mr_done'), '');
   await shot(page, 'mr_end');
   ok('mailroom: no console errors through the floor', errs.length === 0, errs.slice(0, 4).join(' | '));
   await ctx.close();
@@ -274,4 +314,38 @@ export async function mailroom(browser, { ok, st, pi, waitFor, URL_ }) {
   if (SHOTS) await T.screenshot({ path: SHOTS + '/mr_touch.png' });
   ok('mailroom touch: no console errors', errs4.length === 0, errs4.slice(0, 4).join(' | '));
   await tctx.close();
+
+  // ---------------------------------------------------------------- 10. the Inbox's attacks (phase 1 volleys, phase 2 minions)
+  const errs5 = [];
+  const e5 = await fresh(errs5); const B = e5.page;
+  await pi(B, 'goto', 'inbox'); await sleep(2200); await clear(B); await pi(B, 'mail', 'calm');
+  await pi(B, 'heal'); await tp(B, 731, 600); await clear(B); await pi(B, 'mail', 'fierce'); await pi(B, 'mail', 'volley');
+  let hpB = (await st(B)).hp;
+  s = await waitFor(B, s => s.mail.boss.vTell >= 0, 4000);
+  const toldB = s.mail.boss.vTell >= 0 && s.mail.boss.volleys === 0;
+  if (SHOTS) { await sleep(600); await shot(B, 'ib_volley_tell'); }
+  s = await waitFor(B, s => s.mail.boss.volleys >= 1, 3000);
+  ok('inbox attack: three lanes fill first (the tell), then the volley hits Noor standing in one', toldB && s.mail.boss.volleyHits >= 1 && s.hp < hpB, 'tell ' + toldB + ' volleys ' + s.mail.boss.volleys + ' hits ' + s.mail.boss.volleyHits + ' hp ' + hpB + ' -> ' + s.hp);
+  await sleep(1500); await pi(B, 'heal'); await tp(B, 731, 600); await clear(B); await pi(B, 'mail', 'volley');
+  s = await waitFor(B, s => s.mail.boss.vTell >= 0 && s.mail.boss.vTell < 0.6, 6000);
+  const vh0 = s.mail.boss.volleyHits, v0 = s.mail.boss.volleys;
+  await tp(B, 905, 600);   // out of the fan (aimed when the tell started)
+  s = await waitFor(B, s => s.mail.boss.volleys > v0, 3000);
+  ok('inbox attack: stepping out of the lanes dodges the volley', s.mail.boss.volleys === v0 + 1 && s.mail.boss.volleyHits === vh0, 'volleys ' + s.mail.boss.volleys + ' hits ' + s.mail.boss.volleyHits);
+  await pi(B, 'mail', 'calm'); await pi(B, 'heal'); await sleep(1200); await clear(B);
+  r = await take(B, 'm_bin', [253, 360], 'w'); if (r.ok) r = await write(B, 'm_inbox', [930, 470], 'w');
+  s = await waitFor(B, s => s.mail.boss.minis.filter(m => m.st === 'live').length === 3, 5000);
+  await pi(B, 'heal'); await tp(B, 640, 600); await clear(B); await pi(B, 'mail', 'fierce'); await pi(B, 'mail', 'mini');
+  s = await waitFor(B, s => s.mail.boss.minis.some(m => m.tell >= 0), 3000);
+  if (SHOTS) { await sleep(500); await shot(B, 'ib_minions_attack'); }
+  s = await waitFor(B, s => s.mail.boss.miniBlasts >= 1 && s.mail.boss.miniPings >= 1, 4000);
+  ok('inbox attack: the minions use the floor\'s tells (a letter stack blasts a lane, the envelope drops a red square)', s.mail.boss.miniBlasts >= 1 && s.mail.boss.miniPings >= 1, 'blasts ' + s.mail.boss.miniBlasts + ' pings ' + s.mail.boss.miniPings + ' hits ' + s.mail.boss.miniHits);
+  // death mid-fight keeps the phase (it is read from the plates) and snaps a carried word home
+  await pi(B, 'mail', 'calm'); await pi(B, 'heal'); await clear(B);
+  r = await take(B, 'm_env', [330, 660], 'w');
+  await B.evaluate(() => window.__game.scene.getScene('game').die()); await sleep(2800); await clear(B);
+  s = await st(B);
+  ok('inbox softlock: dying mid-fight keeps phase 2 and puts PAPA back', s.room === 'inbox' && s.mail.boss.phase === 2 && (s.mail.carried ?? null) === null && words(s, 'm_env') === 'ENVELOPE SAYS PAPA', info(s) + ' phase ' + s.mail?.boss?.phase);
+  ok('inbox: no console errors in the attack run', errs5.length === 0, errs5.slice(0, 4).join(' | '));
+  await e5.ctx.close();
 }

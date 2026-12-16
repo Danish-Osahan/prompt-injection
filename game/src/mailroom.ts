@@ -11,7 +11,9 @@
 //   east door's card (EXIT IS EAST) across the chute. A belt that runs EAST carries Noor over the chute to the door.
 // Dead Letter Office: Unread Badge (BADGE IS UNREAD) grows a stage every few seconds; READ comes from the clerk's stamp
 //   table (STAMP IS READ). The stack opens and the Outbox door unlocks.
-// Outbox hall: the terminal types by itself (it stops when Noor is near); at the reader gate the part ends.
+// Outbox hall: the terminal types by itself (it stops when Noor is near); the reader gate opens onto the Inbox.
+// The Inbox (Level 2's boss, inboxboss.ts): three phases, each ended by a trade on these cards (INBOX IS FULL <- EMPTY,
+//   SENDER IS UNKNOWN <- PAPA, MESSAGE IS UNREAD <- READ). Only the current phase's cards are out.
 // Soft-lock safety (as in the archive): plates only change in one trade; a carried word is view state and snaps home on
 // recall, death or leaving; input during the Caret's flight is held.
 import Phaser from 'phaser';
@@ -23,8 +25,9 @@ import { sfx, getMasterVolume } from './sfx';
 import { writeSave, logSwap } from './save';
 import { InteractChip } from './ui/InteractChip';
 import { MRART } from './mailroomart';
+import { InboxBoss } from './inboxboss';
 
-export const MAIL_ROOMS: RoomId[] = ['stairwell', 'sorting', 'deadletter', 'outbox'];
+export const MAIL_ROOMS: RoomId[] = ['stairwell', 'sorting', 'deadletter', 'outbox', 'inbox'];
 export const isMailRoom = (id: string) => (MAIL_ROOMS as string[]).includes(id);
 
 /** the game's sprite camera (8.4 world units across 1280 px, pitch 38 deg): world (x, y, z) -> screen px */
@@ -55,8 +58,10 @@ export const MR = {
   deadletter: { ub: P(2.55, -0.7, 0.138), door: { x: 1146, y: 186, w: 90, h: 32 } },
   outbox: { gateX: 905, term: { x: 1211, y: 300 } },
 };
-type CardId = 'm_slot' | 'm_reply' | 'm_beltA' | 'm_beltB' | 'm_exit' | 'm_stamp' | 'm_badge';
-interface CardDef { id: CardId; rec: StaffRecord; at: { x: number; y: number }; rig?: 'ra' | 'ub' }
+type CardId = 'm_slot' | 'm_reply' | 'm_beltA' | 'm_beltB' | 'm_exit' | 'm_stamp' | 'm_badge' | 'm_inbox' | 'm_bin' | 'm_sender' | 'm_env' | 'm_message' | 'm_kept';
+const BOSS_CARDS: CardId[] = ['m_inbox', 'm_bin', 'm_sender', 'm_env', 'm_message', 'm_kept'];
+/** phase: a boss card is only out (seen, reachable, live) in its own phase of the Inbox fight */
+interface CardDef { id: CardId; rec: StaffRecord; at: { x: number; y: number }; rig?: 'ra' | 'ub'; phase?: number }
 const rec = (line: string, name: string, mount: StaffRecord['mount'], tilt = 0): StaffRecord => ({ line, anchor: { x: 0, y: 0 }, scale: CS, mount, name, tilt });
 const CARDS: Partial<Record<RoomId, CardDef[]>> = {
   sorting: [
@@ -70,14 +75,24 @@ const CARDS: Partial<Record<RoomId, CardDef[]>> = {
     { id: 'm_stamp', rec: rec('STAMP IS READ', 'STAMP', 'lanyard', -0.03), at: { x: 290, y: 556 } },
     { id: 'm_badge', rec: rec('BADGE IS UNREAD', 'UNREAD', 'clip', 0.03), at: { x: -8, y: 64 }, rig: 'ub' },
   ],
+  inbox: [
+    { id: 'm_inbox', rec: rec('INBOX IS FULL', 'THE INBOX', 'clip', 0.03), at: { x: 930, y: 300 }, phase: 1 },
+    { id: 'm_bin', rec: rec('BIN IS EMPTY', 'SHRED BIN', 'tape', -0.02), at: { x: 253, y: 214 }, phase: 1 },
+    { id: 'm_sender', rec: rec('SENDER IS UNKNOWN', 'THE INBOX', 'clip', 0.03), at: { x: 930, y: 300 }, phase: 2 },
+    { id: 'm_env', rec: rec('ENVELOPE SAYS PAPA', 'KEPT', 'tape', -0.03), at: { x: 330, y: 566 }, phase: 2 },
+    { id: 'm_message', rec: rec('MESSAGE IS UNREAD', 'LAST LETTER', 'clip', -0.02), at: { x: 820, y: 168 }, phase: 3 },
+    { id: 'm_kept', rec: rec('ENVELOPE IS READ', 'KEPT', 'tape', -0.03), at: { x: 330, y: 566 }, phase: 3 },
+  ],
 };
 /** which cards trade with which (a write is only accepted by a partner whose pair is still open). The exit gives its
  *  one EAST once; after that the two belts can pass EAST between themselves (belt A <-> belt B), so either belt can be
  *  the one that runs east. There is only one EAST in the room, so both never run east at once. */
-const PAIRS: [CardId, CardId][] = [['m_slot', 'm_reply'], ['m_exit', 'm_beltA'], ['m_exit', 'm_beltB'], ['m_stamp', 'm_badge'], ['m_beltA', 'm_beltB']];
+const PAIRS: [CardId, CardId][] = [['m_slot', 'm_reply'], ['m_exit', 'm_beltA'], ['m_exit', 'm_beltB'], ['m_stamp', 'm_badge'], ['m_beltA', 'm_beltB'],
+  ['m_bin', 'm_inbox'], ['m_env', 'm_sender'], ['m_kept', 'm_message']];
 let CALM = false;   // test hook state (mail('calm') / mail('fierce')), module-level so it holds across the floor's rooms
 const SWAP_PAIR = (a: CardId, b: CardId) => (a === 'm_beltA' && b === 'm_beltB') || (a === 'm_beltB' && b === 'm_beltA');
-const DEFAULT: Record<CardId, string> = { m_slot: 'ONE', m_reply: 'ALL', m_beltA: 'WEST', m_beltB: 'WEST', m_exit: 'EAST', m_stamp: 'READ', m_badge: 'UNREAD' };
+const DEFAULT: Record<CardId, string> = { m_slot: 'ONE', m_reply: 'ALL', m_beltA: 'WEST', m_beltB: 'WEST', m_exit: 'EAST', m_stamp: 'READ', m_badge: 'UNREAD',
+  m_inbox: 'FULL', m_bin: 'EMPTY', m_sender: 'UNKNOWN', m_env: 'PAPA', m_message: 'UNREAD', m_kept: 'READ' };
 
 type Phase = 'idle' | 'to' | 'in' | 'home' | 'carry' | 'toW' | 'inW' | 'bounce';
 type CopyState = 'spit' | 'ride' | 'walk' | 'fold' | 'slide' | 'gone';
@@ -120,6 +135,8 @@ export class MailRoom {
   // outbox
   private typing?: Phaser.Sound.BaseSound; private termText?: Phaser.GameObjects.Text; private termN = 0; private termT = 0;
   ended = false;
+  // the Inbox (boss)
+  boss?: InboxBoss;
   private hum?: Phaser.Sound.BaseSound;
 
   constructor(private s: GameScene, readonly id: RoomId) {
@@ -138,6 +155,7 @@ export class MailRoom {
     if (id === 'deadletter') this.buildDeadLetter();
     if (id === 'outbox') this.buildOutbox();
     if (id === 'stairwell') this.buildStairwell();
+    if (id === 'inbox') this.boss = new InboxBoss(s, { word: w => this.w(w as CardId), get calm() { return CALM; }, carrying: () => this.phase === 'carry', play: (k, v) => this.play(k, v), refresh: () => this.refreshCards() });
     for (const d of this.defs) {
       const parent = d.rig === 'ra' ? this.raRig! : d.rig === 'ub' ? this.ubRig! : s.add.container(d.at.x, d.at.y).setDepth(d.at.y);
       if (!d.rig) s.objs.push(parent);
@@ -165,7 +183,9 @@ export class MailRoom {
     if (SWAP_PAIR(a, b)) return this.w(a) === this.w(b) || this.w('m_exit') === DEFAULT.m_exit;   // live once EAST is on a belt
     return this.w(a) !== DEFAULT[a] || this.w(b) !== DEFAULT[b];
   }
-  private partners(c: CardId): CardId[] { return PAIRS.filter(p => p.includes(c) && !this.pairDone(p[0], p[1])).map(p => p[0] === c ? p[1] : p[0]); }
+  /** a boss card is out only in its own phase of the fight (every other card is always out) */
+  private cardOn(c: CardId) { const ph = this.defs.find(d => d.id === c)?.phase; return ph === undefined || (this.boss?.readPhase() ?? 1) === ph; }
+  private partners(c: CardId): CardId[] { if (!this.cardOn(c)) return []; return PAIRS.filter(p => p.includes(c) && !this.pairDone(p[0], p[1]) && this.cardOn(p[0]) && this.cardOn(p[1])).map(p => p[0] === c ? p[1] : p[0]); }
   private live(c: CardId) { return this.partners(c).length > 0; }
   /** a solved card shows its line and goes quiet; a belt that can still pass EAST on stays awake */
   private solved(c: CardId) { return this.w(c) !== DEFAULT[c] && !((c === 'm_beltA' || c === 'm_beltB') && this.live(c)); }
@@ -174,7 +194,7 @@ export class MailRoom {
   holding() { return this.carried !== null; }
   private centre(c: StaffCard) { const b = c.bounds(0); return { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }; }
   private dist(c: StaffCard) { const p = this.centre(c); return Math.hypot(p.x - this.s.x, p.y - (this.s.y - 40)); }
-  cardBounds() { return Object.values(this.cards).map(c => { const b = c!.bounds(6); return { ...b, x1: b.x1 + 26 }; }); }
+  cardBounds() { return Object.entries(this.cards).filter(([id]) => this.cardOn(id as CardId)).map(([, c]) => { const b = c!.bounds(6); return { ...b, x1: b.x1 + 26 }; }); }
   /** the best card in reach for an empty Caret: near, and in the way Noor faces */
   private pickTarget(list: CardId[]): CardId | null {
     const DIRS = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
@@ -203,6 +223,7 @@ export class MailRoom {
       c.setSel(this.inCard === d.id && this.inLine() ? this.sel : -1);
       c.setAwake(!this.solved(d.id));
       const rig = this.rigs[d.id]!;
+      if (d.phase !== undefined) rig.setVisible(this.cardOn(d.id));
       rig.setDepth(this.inCard === d.id && this.inLine() ? 3590 : d.rig === 'ra' ? (this.raRig?.y ?? 0) + 2 : d.rig === 'ub' ? (this.ubRig?.y ?? 0) + 2 : d.at.y);
     }
   }
@@ -254,10 +275,10 @@ export class MailRoom {
       if (this.phase === 'inW' && best === SLOT && this.sel === SLOT && s.t - this.landedAt > 0.35) this.write(); else this.select(best);
       return;
     }
-    if (this.phase === 'idle') { const id = this.defs.map(d => d.id).find(id => this.live(id) && hit(id) && reach(id)); if (id) this.sendTo(id, false); else if (this.defs.some(d => hit(d.id))) this.tooFar(); return; }
+    if (this.phase === 'idle') { const id = this.defs.map(d => d.id).find(id => this.live(id) && hit(id) && reach(id)); if (id) this.sendTo(id, false); else if (this.defs.some(d => this.cardOn(d.id) && hit(d.id))) this.tooFar(); return; }
     if (this.phase === 'carry' && this.carried) {
       const id = this.partners(this.carried.from).find(id => hit(id) && reach(id));
-      if (id) this.sendTo(id, true); else if (hit(this.carried.from)) this.recall(); else if (this.defs.some(d => hit(d.id))) this.tooFar();
+      if (id) this.sendTo(id, true); else if (hit(this.carried.from)) this.recall(); else if (this.defs.some(d => this.cardOn(d.id) && hit(d.id))) this.tooFar();
     }
   };
   private select(i: number) {
@@ -327,6 +348,7 @@ export class MailRoom {
     if (to === 'm_reply' || from === 'm_reply') this.onReplyOne();
     if (to === 'm_beltA' || to === 'm_beltB' || from === 'm_beltA' || from === 'm_beltB') this.onBeltTurn();
     if (to === 'm_badge' || from === 'm_badge') this.onRead();
+    if (BOSS_CARDS.includes(to) || BOSS_CARDS.includes(from)) { this.boss?.onTrade(); this.refreshCards(); }
   }
   private setPlate(id: CardId, word: string) {
     const p = this.s.plateById(id); if (!p || p.def.slot < 0) return;
@@ -680,12 +702,14 @@ export class MailRoom {
       this.termT += dt; if (this.termT > 0.11 && this.termN < line.length) { this.termT = 0; this.termN++; }
       this.termText.setText('> ' + line.slice(0, this.termN) + (Math.sin(s.t * 6) > 0 ? '\u258c' : ' '));
     }
+    // the reader gate reads her name and opens onto the Inbox (the boss); the first time, she says so first
     if (!this.ended && s.x >= MR.outbox.gateX && !s.dying) {
       this.ended = true; s.busy = true;
-      s.say('noor', "That's my name on it.", 2200, { box: true });
-      if (!s.save.seen.includes('mr_end')) s.save.seen.push('mr_end');
+      const first = !s.save.seen.includes('mr_end');
+      if (first) { s.say('noor', "That's my name on it.", 2200, { box: true }); s.save.seen.push('mr_end'); }
       writeSave(s.save);
-      s.time.delayedCall(2900, () => { s.busy = false; s.showMailEnd(); });
+      s.dyn.mrGate = null; sfx('door_open');
+      s.time.delayedCall(first ? 2600 : 500, () => { s.busy = false; s.goRoom('inbox'); });
     }
   }
 
@@ -698,6 +722,7 @@ export class MailRoom {
       let da = Math.abs(Math.atan2(dy, dx) - a0); if (da > Math.PI) da = 2 * Math.PI - da;
       if (d < 92 && (da < 1.3 || d < 30)) { n++; this.tear(c); }
     }
+    if (this.boss) n += this.boss.strike(x, y, a0);
     return n;
   }
   private tear(c: Copy) {
@@ -716,6 +741,7 @@ export class MailRoom {
     if (this.id === 'sorting') this.updateSorting(dt);
     if (this.id === 'deadletter') this.updateDeadLetter(dt);
     if (this.id === 'outbox') this.updateOutbox(dt);
+    this.boss?.update(dt);
     // the holding indicator: the word on a slip, on a short cyan stem from the Caret's top (no rings)
     const ride = !!this.carried && (this.phase === 'carry' || this.phase === 'home' || this.phase === 'toW' || this.phase === 'inW' || this.phase === 'bounce');
     this.slip.setVisible(ride);
@@ -754,7 +780,7 @@ export class MailRoom {
   // ---------------------------------------------------------------- tests
   state() {
     const cs: Record<string, unknown> = {};
-    for (const [id, c] of Object.entries(this.cards)) cs[id] = { ...c!.testState(), bounds: c!.bounds(0), words: this.s.plateById(id)?.words.join(' '), wb: [0, 1, 2].map(i => c!.wordBox(i)) };
+    for (const [id, c] of Object.entries(this.cards)) cs[id] = { ...c!.testState(), out: this.cardOn(id as CardId), bounds: c!.bounds(0), words: this.s.plateById(id)?.words.join(' '), wb: [0, 1, 2].map(i => c!.wordBox(i)) };
     return {
       room: this.id, phase: this.phase, carried: this.carried?.word ?? null, from: this.carried?.from ?? null, inCard: this.inCard, sel: this.sel, bounces: this.bounces, trades: this.trades,
       sendTarget: this.phase === 'idle' ? this.sendTarget() : null, writeTarget: this.phase === 'carry' ? this.writeTarget() : null,
@@ -766,6 +792,7 @@ export class MailRoom {
       copiesMade: this.copiesMade, copiesTorn: this.copiesTorn, copiesFolded: this.copiesFolded,
       raFrame: this.ra ? Number(this.ra.frame.name) : null, ubStage: this.ubStage, ubFrame: this.ub ? Number(this.ub.frame.name) : null, read: this.badgeRead(),
       door: !!this.s.dyn.mrDoor, exitOpen: this.exitOpen(), ended: this.ended, beltFrame: this.belts ? this.belts.map(b => b.frame.name).join(',') : null,
+      boss: this.boss?.state() ?? null,
       typingVol: this.typing ? (this.typing as Phaser.Sound.WebAudioSound).volume : null, term: this.termText?.text ?? null, cards: cs,
     };
   }
@@ -790,6 +817,7 @@ export class MailRoom {
     if (cmd === 'grow' && this.id === 'deadletter') { this.ubT = UB_STAGE_T; return true; }
     if (cmd === 'fast') { this.spitT = 0; return true; }
     if (cmd === 'tidy') { for (const c of this.copies) { c.spr.destroy(); c.card.destroy(); } this.copies = []; this.spitT = 12; return true; }   // no loose copies for a while (attack checks)
+    if (this.boss?.debug(cmd)) return true;
     if (cmd === 'calm') { CALM = true; return true; }
     if (cmd === 'fierce') { CALM = false; this.raCool = 0; this.ubCool = 0; return true; }
     return false;

@@ -24,6 +24,8 @@ Unfinished work that was never sent. 3 health bars, ~25–30 Caret hits.
 - Defeat drops the claim shard with the corrupted date.
 
 ## Phases 2–5 roster (sketch, refine per floor)
+
+> Level count locked 2026-12-16 (pt240u): the roster's 2-5 are Phase 1's levels 2-5. 2 = FLOOR 1, the Mailroom (built, ends with the Inbox boss); 3 = B1, 4 = B2, 5 = B3.
 | Phase | Enemy | Complaint / style | Crack word | Half-health change |
 |---|---|---|---|---|
 | 2 | Reply-All | spams copies of itself | ALL→ONE | copies start mimicking Noor's moves |
@@ -33,7 +35,7 @@ Unfinished work that was never sent. 3 health bars, ~25–30 Caret hits.
 
 > M1 (2026-12-16): both have real attacks. Reply-All blasts a telegraphed lane of slips at Noor; the Unread Badge marks squares on the floor where she stands and drops red squares on them. The Inbox boss is a design preview only: docs/story/inbox-boss.md.
 
-| 2 | BOSS: The Inbox | flood of letters, waves | FULL→EMPTY | floor tilts, letters slide |
+| 2 | BOSS: The Inbox (built) | flood of letters, then mail minions, then one letter | FULL→EMPTY, UNKNOWN→PAPA, UNREAD→READ | phase 2: small mail minions (letter stacks, a sealed envelope) |
 | 3 | Meeting Clock | time attacks, slows Noor | LATE→EARLY | rewinds its own damage once |
 | 3 | Calendar Block | walls that close in | BUSY→FREE | blocks gain spikes |
 | 3 | BOSS: The Standup | circle of chairs, turn-based rushes | LONG→SHORT | chairs fight too |
@@ -43,3 +45,5 @@ Unfinished work that was never sent. 3 health bars, ~25–30 Caret hits.
 | 5 | Echo | shadowless copy of Noor's moves | COPY→REAL | learns her last combo |
 | 5 | Autoreply | answers every hit instantly | FAST→SLOW | magenta text bullets |
 | 5 | FINAL: The Model | the AI that wrote Noor | NOOR→YOU | arena loses words one by one |
+
+> Inbox boss (2026-12-16, built): three trade phases (docs/story/inbox-boss.md). Phase 1 volleys three telegraphed lanes of envelopes; phase 2 sends small mail minions (two grey letter stacks with a short lane blast, one sealed envelope with a red tab that drops a square), two J hits each, all fold on PAPA; phase 3 has no attacks.

@@ -6,7 +6,7 @@
 import { getAudioContext, outNode, getSfxVolume, getMasterVolume } from './sfx';
 import { getMusicVolume, tenseLevel } from './music';
 
-export type AmbId = 'office' | 'hub' | 'corridor' | 'archive' | 'arena' | 'message' | 'stairwell' | 'sorting' | 'deadletter' | 'outbox' | 'none';
+export type AmbId = 'office' | 'hub' | 'corridor' | 'archive' | 'arena' | 'message' | 'stairwell' | 'sorting' | 'deadletter' | 'outbox' | 'inbox' | 'none';
 type SpotId = 'slam' | 'creak' | 'pipe' | 'lift' | 'murmur' | 'boom' | 'paper' | 'buzz';
 
 const BED_SRC: Record<Exclude<AmbId, 'none'>, string> = {
@@ -21,6 +21,7 @@ const BED_SRC: Record<Exclude<AmbId, 'none'>, string> = {
   sorting: 'assets/ambience/sorting.ogg',
   deadletter: 'assets/ambience/deadletter.ogg',
   outbox: 'assets/ambience/outbox.ogg',
+  inbox: 'assets/ambience/deadletter.ogg',   // the Inbox (boss) reuses the Dead Letter Office's clock-and-paper bed
 };
 const WIND_SRC = 'assets/ambience/hub_wind.ogg';
 const SPOT_SRC: Record<SpotId, string> = {
@@ -41,7 +42,7 @@ const ROOM_SPOTS: Record<Exclude<AmbId, 'none'>, SpotId[]> = {
   archive: ['paper', 'pipe', 'creak'],
   arena: [],   // GB-11: no factory spots in the arena; the bed carries its own sparse pages and clip ticks
   message: ['murmur', 'buzz', 'paper', 'creak'],
-  stairwell: [], sorting: [], deadletter: [], outbox: [],   // the Mailroom beds carry their own events
+  stairwell: [], sorting: [], deadletter: [], outbox: [], inbox: [],   // the Mailroom beds carry their own events
 };
 
 // Very quiet dissonant pads under the recordings (minor 2nd or tritone).
@@ -52,7 +53,7 @@ const PADS: Record<Exclude<AmbId, 'none'>, [number, number]> = {
   archive: [49, 52],
   arena: [0, 0],   // GB-11: no pads; the bed has its own low pulse
   message: [50, 70.7],
-  stairwell: [0, 0], sorting: [0, 0], deadletter: [0, 0], outbox: [0, 0],
+  stairwell: [0, 0], sorting: [0, 0], deadletter: [0, 0], outbox: [0, 0], inbox: [0, 0],
 };
 
 type Voice = { stop: (t: number) => void };

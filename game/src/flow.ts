@@ -23,6 +23,7 @@ export const ROOM_CARD: Record<RoomId, string> = {
   sorting: 'THE SORTING HALL',
   deadletter: 'THE DEAD LETTER OFFICE',
   outbox: 'THE OUTBOX',
+  inbox: 'THE INBOX',
 };
 
 export function formatPlayTime(ms: number) {
@@ -140,9 +141,9 @@ export function goDownstairs(s: GameScene) {
   return true;
 }
 
-/** Level 2's end card, at the Outbox reader gate (Mailroom M0). */
+/** Level 2's end card, after the Inbox (the boss). The stairs go on down to B1 (Level 3). */
 export function showMailEnd(s: GameScene) {
-  if (s.endScreen || s.room?.id !== 'outbox' || s.transitioning || s.ending) return;
+  if (s.endScreen || s.room?.id !== 'inbox' || s.transitioning || s.ending) return;
   flushPlay(s);
   if (!s.save.seen.includes('mr_done')) s.save.seen.push('mr_done');
   writeSave(s.save);
@@ -151,12 +152,13 @@ export function showMailEnd(s: GameScene) {
   const c = s.add.container(0, 0).setScrollFactor(0).setDepth(8600);
   const dim = s.add.rectangle(640, 360, 1280, 720, 0x04080c, 0.96).setInteractive();
   const kicker = s.add.text(640, 210, 'FLOOR 1 \u2014 THE MAILROOM', { fontFamily: FONT, fontSize: '16px', color: C.cyan, letterSpacing: 6 } as Phaser.Types.GameObjects.Text.TextStyle).setOrigin(0.5);
-  const title = s.add.text(640, 262, 'THE OUTBOX', { fontFamily: FONT, fontSize: '48px', fontStyle: 'bold', color: C.inkBright, letterSpacing: 8 } as Phaser.Types.GameObjects.Text.TextStyle).setOrigin(0.5);
+  const title = s.add.text(640, 262, 'THE INBOX', { fontFamily: FONT, fontSize: '48px', fontStyle: 'bold', color: C.inkBright, letterSpacing: 8 } as Phaser.Types.GameObjects.Text.TextStyle).setOrigin(0.5);
   const time = s.add.text(640, 336, `Time  ${formatPlayTime(s.save.playMs ?? 0)}`, { fontFamily: UI, fontSize: '20px', color: C.ink }).setOrigin(0.5);
-  const tbc = s.add.text(640, 400, 'To be continued.', { fontFamily: UI, fontSize: '18px', color: C.dim }).setOrigin(0.5);
+  const down = s.add.text(640, 392, 'The stairs lead down to B1.', { fontFamily: UI, fontSize: '19px', color: C.ink }).setOrigin(0.5);
+  const tbc = s.add.text(640, 428, 'To be continued.', { fontFamily: UI, fontSize: '18px', color: C.dim }).setOrigin(0.5);
   const btn = s.add.rectangle(640, 530, 320, 56, 0x78e4e8, 0.08).setStrokeStyle(1.5, 0x78e4e8, 0.8).setInteractive({ useHandCursor: true });
   const lab = s.add.text(640, 530, 'Back to menu', { fontFamily: FONT, fontSize: '18px', color: C.inkBright }).setOrigin(0.5);
-  c.add([dim, kicker, title, time, tbc, btn, lab]);
+  c.add([dim, kicker, title, time, down, tbc, btn, lab]);
   c.setAlpha(0);
   s.endScreen = c; s.endLinesText = 'mail';
   s.tweens.add({ targets: c, alpha: 1, duration: 600 });

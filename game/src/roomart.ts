@@ -574,5 +574,16 @@ export const ROOMART: Record<string, RoomArt> = {
   },
   "fg": [],
   "amb": []
+ },
+ "inbox": {
+  "images": {
+   "base": "mailroom/inbox_bleed.jpg",
+   "open": "mailroom/inbox_open.jpg"
+  },
+  "code": {
+   "base": "mailroom/inbox_code.jpg"
+  },
+  "fg": [],
+  "amb": []
  }
 };

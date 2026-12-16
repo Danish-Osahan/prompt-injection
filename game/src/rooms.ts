@@ -183,4 +183,20 @@ export const ROOMS: Record<RoomId, RoomDef> = {
     walk: [R(30, 442, 960, 250)], walls: [], props: [], plates: [],   // in front of the two pendants' floor line (y 435)
     spawn: { x: 90, y: 480 },
   },
+  // the Inbox (Level 2's boss): behind the Outbox reader gate (art/tools/mailroom/inbox.py, inboxboss.ts). No way back:
+  // the fight is three trades (mailroom.ts cards), and the stairs down to B1 follow on the end card.
+  inbox: {
+    id: 'inbox', title: 'inbox', path: '~/floor-1/inbox/', heading: 'INT. FLOOR 1 \u2014 THE MAILROOM, THE INBOX',
+    floor: { base: 0x0e1216, line: 0x161c22, tile: 64 },
+    walk: [R(40, 214, 1200, 486)], walls: [], props: [],
+    plates: [
+      { id: 'm_inbox', words: ['INBOX','IS','FULL'], slot: 2, x: 930, y: 300, sx: 930, sy: 300, kind: 'rule', hidden: true, cap: 'The Inbox, heaped. It is {}.', code: 'inbox.state' },
+      { id: 'm_bin', words: ['BIN','IS','EMPTY'], slot: 2, x: 253, y: 214, sx: 253, sy: 214, kind: 'rule', hidden: true, cap: 'The shred bin. It is {}.', code: 'bin.state' },
+      { id: 'm_sender', words: ['SENDER','IS','UNKNOWN'], slot: 2, x: 930, y: 300, sx: 930, sy: 300, kind: 'rule', hidden: true, cap: 'Who it is from: {}.', code: 'inbox.sender' },
+      { id: 'm_env', words: ['ENVELOPE','SAYS','PAPA'], slot: 2, x: 330, y: 566, sx: 330, sy: 566, kind: 'rule', hidden: true, cap: 'The envelope you kept. It says {}.', code: 'kept.from' },
+      { id: 'm_message', words: ['MESSAGE','IS','UNREAD'], slot: 2, x: 820, y: 168, sx: 820, sy: 168, kind: 'rule', hidden: true, cap: 'The last letter. It is {}.', code: 'message.state' },
+      { id: 'm_kept', words: ['ENVELOPE','IS','READ'], slot: 2, x: 330, y: 566, sx: 330, sy: 566, kind: 'rule', hidden: true, cap: 'The envelope you kept. It is {}.', code: 'kept.state' },
+    ],
+    spawn: { x: 132, y: 262 },
+  },
 };

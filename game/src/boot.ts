@@ -73,8 +73,8 @@ export class BootScene extends Phaser.Scene {
     this.load.image('mr_belts', 'assets/mailroom/belts.png');
     for (const [k, m] of Object.entries(MRART)) this.load.spritesheet(k, `assets/mailroom/${k}.png`, { frameWidth: m.fw, frameHeight: m.fh });
     for (const k of ['mr_typing', 'mr_spit', 'mr_fold', 'mr_flip', 'mr_flap', 'mr_rustle']) this.load.audio(k, `assets/mailroom/${k}.ogg`);
-    const AMB = ['office','hub','hub_wind','corridor','archive','arena','message','stairwell','sorting','deadletter','outbox'];
-    for (const f of AMB) this.load.audio('amb_' + f, `assets/ambience/${f === 'archive' ? 'archive13' : f}.ogg`);
+    const AMB = ['office','hub','hub_wind','corridor','archive','arena','message','stairwell','sorting','deadletter','outbox','inbox'];
+    for (const f of AMB) this.load.audio('amb_' + f, `assets/ambience/${f === 'archive' ? 'archive13' : f === 'inbox' ? 'deadletter' : f}.ogg`);
     for (const f of ['slam','creak','pipe','lift','murmur','boom','paper','buzz']) this.load.audio('ambspot_' + f, `assets/ambience/spots/${f}.ogg`);
     this.load.audio('music_office', 'assets/music/office.ogg');
     this.load.audio('music_tense', 'assets/music/tense.ogg');
