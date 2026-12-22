@@ -201,13 +201,21 @@ export class MailRoom {
     const a = DIRS.indexOf(this.s.dir) * Math.PI / 4, fx = Math.cos(a), fy = Math.sin(a);
     let best: CardId | null = null, bs = Infinity;
     for (const id of list) {
-      const c = this.cards[id]; if (!c) continue; const d = this.dist(c); if (d > REACH) continue;
+      const c = this.cards[id]; if (!c) continue; const d = this.dist(c); if (d > this.reachTo(id)) continue;
       const p = this.centre(c), dx = p.x - this.s.x, dy = p.y - (this.s.y - 40), l = Math.hypot(dx, dy) || 1;
       const dot = (dx * fx + dy * fy) / l;
       const sc = (dot > 0.9 ? -10000 : 0) + d - 220 * dot;   // a card straight ahead (within ~25 deg) wins at any reach; else near + facing
       if (sc < bs) { bs = sc; best = id; }
     }
     return best;
+  }
+  /** GB-12: carrying WEST taken off a belt, the EXIT IS EAST card across the chute takes it from anywhere on the left side
+   *  (the trade is symmetric with taking EAST off the exit and writing it on a belt). Before, the exit was only in reach
+   *  from a small spot by the chute's north end, so a player holding WEST found nowhere to put it. */
+  private reachTo(id: CardId) {
+    const c = this.carried;
+    if (this.phase === 'carry' && c && c.word === 'WEST' && (c.from === 'm_beltA' || c.from === 'm_beltB') && id === 'm_exit') return 1400;
+    return REACH;
   }
   sendTarget() { return this.pickTarget(this.defs.map(d => d.id).filter(id => this.live(id))); }
   writeTarget() { return this.carried ? this.pickTarget(this.partners(this.carried.from)) : null; }
@@ -757,8 +765,18 @@ export class MailRoom {
       if (this.phase === 'carry') s.caret.setTint(0xc8fbfc); else s.caret.clearTint();
     } else s.caret.clearTint();
     if (this.phase === 'carry' || this.phase === 'idle') this.refreshCards();
+    this.westCue();
     for (const c of Object.values(this.cards)) c!.setGlow(0.55 + 0.45 * Math.sin(s.t * 4));
     this.updateChip();
+  }
+  private westCueSaid = false;
+  /** GB-12: one short Fern line the first time Noor holds a belt's WEST: where it goes. */
+  private westCue() {
+    const c = this.carried;
+    if (this.westCueSaid || this.phase !== 'carry' || !c || c.word !== 'WEST' || !(c.from === 'm_beltA' || c.from === 'm_beltB')) return;
+    if (this.s.dialogue?.busy) return;
+    this.westCueSaid = true;
+    this.s.say('fern', 'WEST can cross the chute. The exit card takes it.', 3200);
   }
   private updateChip() {
     const s = this.s; let show: [number, number, string, number, string] | null = null;

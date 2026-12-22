@@ -213,16 +213,45 @@ export function showMenu(scene: Phaser.Scene) {
   }
 }
 
-/** F1 / backquote open the menu from anywhere (dev builds only). */
-export function installHotkey(scene: Phaser.Scene) {
-  const kb = scene.input.keyboard; if (!kb) return;
-  const handler = (e: KeyboardEvent) => {
-    if (e.key !== 'F1' && e.code !== 'Backquote') return;
-    e.preventDefault();
-    if (open && host !== scene) return;
-    toggleMenu(scene);
-  };
-  kb.on('keydown', handler);
-  scene.events.once('shutdown', () => { kb.off('keydown', handler); closeMenu(); });
+/** GB-12: the level select opens from anywhere in dev builds with backquote (` / ~), F1, F2 or Alt+L, and with a small
+ *  DEV button in the bottom-left corner of the page. The keys are read on window in the capture phase, by physical key (e.code),
+ *  so it works whatever has focus and on a Mac, where F1 is the brightness key unless Fn is held. Dev builds only:
+ *  this module is only imported behind import.meta.env.DEV. */
+let hotkeyOn = false;
+function isToggleKey(e: KeyboardEvent) {
+  if (e.code === 'Backquote' || e.code === 'F1' || e.code === 'F2' || e.key === 'F1' || e.key === 'F2') return true;
+  if (e.altKey && (e.code === 'KeyL' || e.key === 'l' || e.key === 'L' || e.key === '¬')) return true;   // Alt+L (Mac types Alt+L as ¬)
+  // GB-12b: plain L opens it too, unless a modifier is held.
+  if (e.code === 'KeyL' && !e.ctrlKey && !e.metaKey && !e.altKey) return true;
+  return false;
 }
-
+function activeScene(fallback: Phaser.Scene) {
+  const g = fallback.scene.manager.getScene('game'), t = fallback.scene.manager.getScene('title');
+  if (g && g.scene.isActive()) return g;
+  if (t && t.scene.isActive()) return t;
+  return fallback;
+}
+function devButton(scene: Phaser.Scene) {
+  let b = document.getElementById('pi-dev-button') as HTMLButtonElement | null;
+  if (!b) {
+    b = document.createElement('button');
+    b.id = 'pi-dev-button'; b.type = 'button'; b.textContent = 'DEV';
+    b.title = 'Level select (dev): `  F1  F2  L  Alt+L';
+    b.setAttribute('aria-label', 'Level select (dev)');
+    b.style.cssText = 'position:fixed;bottom:6px;left:6px;z-index:50;padding:2px 9px;font:600 11px "IBM Plex Mono",monospace;letter-spacing:2px;color:#9fd8d6;background:rgba(5,11,16,0.72);border:1px solid rgba(127,216,212,0.45);border-radius:2px;cursor:pointer;opacity:0.7;';
+    b.addEventListener('mouseenter', () => { b!.style.opacity = '1'; });
+    b.addEventListener('mouseleave', () => { b!.style.opacity = '0.7'; });
+    document.body.appendChild(b);
+  }
+  b.onclick = (ev) => { ev.preventDefault(); b!.blur(); toggleMenu(activeScene(scene)); };
+}
+export function installHotkey(scene: Phaser.Scene) {
+  devButton(scene);
+  if (hotkeyOn) return;
+  hotkeyOn = true;
+  window.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (!isToggleKey(e) || e.repeat) return;
+    e.preventDefault(); e.stopPropagation();
+    toggleMenu(activeScene(scene));
+  }, true);
+}

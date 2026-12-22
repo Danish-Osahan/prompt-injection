@@ -189,7 +189,7 @@ export const ROOMART: Record<string, RoomArt> = {
     "name": "line",
     "state": "shut",
     "file": "rooms/amb/hub_shut_line.png",
-    "x": 308,
+    "x": 428,
     "y": 215,
     "w": 48,
     "h": 13,

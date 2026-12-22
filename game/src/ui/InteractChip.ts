@@ -26,6 +26,8 @@ export function splitHint(s: string) {
 export class InteractChip {
   /** Until the first take, the take chip spells out that E is held. */
   static taughtTake = false;
+  /** GB-12: every chip made, so the read chip can step aside from an action chip without reaching into other classes. */
+  static all: InteractChip[] = [];
   root: Phaser.GameObjects.Container;
   private cap: Phaser.GameObjects.Graphics;
   private letter: Phaser.GameObjects.Text;
@@ -43,6 +45,7 @@ export class InteractChip {
     }).setOrigin(0, 0.5);
     this.verb.setLetterSpacing(1.5);
     this.root.add([this.cap, this.letter, this.verb]);
+    InteractChip.all.push(this);
   }
 
   /** hold is 0–1, drawn as a thin bar along the plate (no ring). */
@@ -96,5 +99,5 @@ export class InteractChip {
   isShown() { return this.root.visible && this.root.alpha > 0.1; }
   currentVerb() { return this.rawVerb; }
   currentKey() { return this.letter.text; }
-  destroy() { this.root.destroy(); }
+  destroy() { InteractChip.all = InteractChip.all.filter(c => c !== this); this.root.destroy(); }
 }

@@ -281,6 +281,19 @@ def P_corridor():
     fm = floor_mat('cfloor', tint=(90, 100, 120), rough=0.35); wm = srgb('cwall', (24, 32, 48), rough=0.9)
     for (x, y, w, h) in ((60, 330, 960, 140), (140, 230, 130, 100), (1000, 220, 220, 400)): floor_rect(x, y, w, h, fm)
     wall_seg(60, 140, 330, 100, wm); wall_seg(270, 1000, 330, 100, wm); wall_seg(140, 270, 230, 70, wm); wall_seg(1000, 1220, 220, 110, wm)
+    if os.environ.get('FILL'):
+        # GB-12: the corridor fills the 1280x720 frame: the back wall carries on up past the top edge, the floor runs down to
+        # the bottom edge and out to both sides, the right bay's wall carries up too, and a skirting strip joins wall and floor.
+        skirt = srgb('cskirt', (16, 22, 34), rough=0.8)
+        wall_seg(-40, 140, 330, 420, wm); wall_seg(270, 1000, 330, 420, wm); wall_seg(140, 270, 230, 390, wm); wall_seg(1000, 1320, 220, 420, wm)
+        floor_rect(-40, 470, 1040, 300, fm); floor_rect(1000, 620, 320, 150, fm); floor_rect(-40, 330, 100, 140, fm); floor_rect(1220, 220, 100, 550, fm)
+        for (x0, x1, syf) in ((-40, 140, 330), (270, 1000, 330), (140, 270, 230), (1000, 1320, 220)):
+            on_wall(x0, x1, syf - 9, syf, syf, skirt, eps=0.02, name='skirt')
+        # GB-12: soft cool fill on the wall carried up over the switch niche and the exit alcove, and on the floor carried
+        # down to the bottom-right corner, so the extensions read as wall and floor instead of black gaps.
+        L_at('POINT', 205, 150, 2.2, 150, (0.55, 0.70, 0.95), 2.6)
+        L_at('POINT', 1110, 120, 2.2, 150, (0.55, 0.70, 0.95), 2.6)
+        L_at('POINT', 1240, 680, 2.0, 120, (0.55, 0.72, 0.95), 2.6)
     jm = srgb('jamb', (18, 24, 38))
     for sx, y0, y1 in ((140, 230, 330), (270, 230, 330)):
         post_at(sx, y1, 100, jm, 0.06)
@@ -434,6 +447,14 @@ def P_message():
     fm = floor_mat('mfloor', tex='floor_wood.png', tint=(110, 110, 120), rough=0.5); wm = srgb('mwall', (26, 38, 54), rough=0.9)
     floor_rect(360, 260, 560, 400, fm, tile=0.8)
     wall_seg(360, 920, 260, 210, wm)
+    if os.environ.get('FILL'):
+        # GB-12: the message room fills the frame: floor out to both sides and down to the bottom edge, side walls running
+        # forward from the back wall at the room's edges, the back wall carried on to both sides and up past the top edge.
+        floor_rect(-40, 260, 400, 520, fm, tile=0.8); floor_rect(920, 260, 400, 520, fm, tile=0.8); floor_rect(360, 660, 560, 120, fm, tile=0.8)
+        wall_seg(-40, 360, 260, 420, wm); wall_seg(920, 1320, 260, 420, wm)
+        wall_seg(360, 920, 260, 420, wm)   # GB-12b: the centre back wall carried up past the top edge too (no black cap)
+        sk = srgb('mskirt', (18, 24, 34), rough=0.8)
+        on_wall(-40, 372, 250, 260, 260, sk, eps=0.02, name='skirt'); on_wall(908, 1320, 250, 260, 260, sk, eps=0.02, name='skirt')
     on_wall(376, 904, 66, 252, 260, emit_mat('chatscr', (14, 26, 36), 1.0), eps=0.02, name='chatwall')
     on_wall(372, 908, 62, 66, 260, srgb('bezel', (40, 48, 60), metal=0.6), eps=0.03)
     L_at('AREA', 640, 300, 1.2, 50, (0.45, 0.8, 0.9), 3.0, aim_to=tuple(unproj(640, 500)))

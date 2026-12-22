@@ -2533,6 +2533,13 @@ export class GameScene extends Phaser.Scene {
     return true;
   }
   /** per frame: ambient frame stepping, the stand-still narrator line, the hub mirror, dust motes */
+  /** GB-12: true when the read chip overlaps (or sits right beside) a visible E / F action chip. */
+  readChipCrowded() {
+    const lp = this.linePrompt; if (!lp || !lp.isShown()) return false;
+    const a = lp.box(), M = 10;
+    const chips: (InteractChip | undefined)[] = InteractChip.all.filter(c => c !== lp && c.root.scene === this);
+    return chips.some(c => { if (!c || !c.isShown() || c.currentKey() === 'R') return false; const b = c.box(); return a.x0 < b.x1 + M && a.x1 > b.x0 - M && a.y0 < b.y1 + M && a.y1 > b.y0 - M; });
+  }
   updateLinger(dt: number, active: boolean) {
     for (const p of this.plates) {
       if (p.def.kind !== 'line' || !p.scrap || !p.visible) continue;
@@ -2544,6 +2551,8 @@ export class GameScene extends Phaser.Scene {
       if (near) {
         const c = near.def.kind === 'line' ? placeChip(near.def.sx, near.def.sy, this.x, this.y, 28, 8) : placeChip(near.def.sx, near.def.sy + 30, this.x, this.y, 30, 8);
         this.linePrompt.show(c.x, c.y, 'read', 0, 'R');
+        // GB-12: R READ never stacks on an action chip (E TAKE / F ...): the action keeps the spot, the read chip steps aside
+        if (this.readChipCrowded()) this.linePrompt.hide();
       } else this.linePrompt.hide();
     }
     for (const a of this.amb) {

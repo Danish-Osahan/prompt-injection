@@ -45,7 +45,9 @@ export const ROOMS: Record<RoomId, RoomDef> = {
     id: 'hub', title: 'mirror_office', path: '~/hub/', heading: 'INT. MIRROR OFFICE \u2014 NIGHT, PROBABLY',
     floor: { base: 0x0c1626, line: 0x16304a, tile: 64 },
     walk: [R(80, 150, 1120, 530)],
-    walls: [],  // old mid-room rail walls removed; the chasm hazard is the gap
+    // GB-12: the back wall's floor line is y~150 but Noor's feet at 150 put her whole body on the wall (inside the mirror,
+    // the shutter and the clock). Feet stop at y 190, on the north walkway in front of the wall. The door's exit rect reaches down to it.
+    walls: [R(80, 150, 1120, 40)],
     props: [
       { x: 300, y: 322, w: 8, h: 44, color: 0x5a7080, top: 0x78e4e8 },                      // rail post beside the gap
       { x: 300, y: 322, w: 120, h: 4, color: 0x5a7080 },
@@ -62,7 +64,7 @@ export const ROOMS: Record<RoomId, RoomDef> = {
       { id: 'h_exit', words: ['EXIT', 'IS', 'NOOR\u2019S'], slot: -1, x: 640, y: 185, sx: 640, sy: 96, kind: 'fixed', cap: "A door that knows your name. EXIT is NOOR'S.", code: 'exit.owner', val: 'NOOR' },
     ],
     spawn: { x: 640, y: 630 },
-    exit: { rect: R(580, 150, 120, 14), to: 'corridor' },
+    exit: { rect: R(580, 150, 120, 44), to: 'corridor' },   // GB-12: reaches the feet line at the back wall (y 190)
   },
   corridor: {
     id: 'corridor', title: 'dark_corridor', path: '~/hub/corridor/', heading: 'INT. CORRIDOR \u2014 NO LIGHTS',
@@ -93,7 +95,8 @@ export const ROOMS: Record<RoomId, RoomDef> = {
     id: 'archive', title: 'flooded_archive', path: '~/hub/archive/', heading: 'INT. FLOODED ARCHIVE \u2014 LATER',
     floor: { base: 0x0e1820, line: 0x182833, tile: 56 },
     walk: [R(60, 180, 380, 500), R(840, 180, 380, 500)],
-    walls: [],
+    // GB-12: same as the hub: at y 180 Noor stands inside the back wall, over the cabinets, shelves and lockers. Feet stop at y 224.
+    walls: [R(60, 180, 380, 44), R(840, 180, 380, 44)],
     // GB-5: three cabinets for shade, Dez's desk (collider set by ArchiveRoom), the winch post. Nothing else on the floor.
     props: [
       { x: 420, y: 330, w: 16, h: 52, color: 0x4a3a2a, top: 0x6a5440 },          // bridge winch post

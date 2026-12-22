@@ -42,6 +42,14 @@ if ROOM == 'stairwell':
     YB = 2.2; X0, X1 = -2.8, 2.8
     box('floor', (0, -0.8, -0.15), (X1 - X0, 6.0, 0.3), concrete, bevel=0.01)
     wall_back(YB, X0, X1, m=concreteD); side_walls(X0, X1, YB)
+    if os.environ.get('FILL'):
+        # GB-12: the stairwell fills the 1280x720 frame: floor out past both side edges and down past the bottom edge,
+        # the back wall carried on to both sides and up past the top edge, side walls moved out to the frame edges.
+        for o in [o for o in bpy.data.objects if o.name.split('.')[0] in ('floor', 'side')]: bpy.data.objects.remove(o, do_unlink=True)
+        box('floor', (0, -1.6, -0.15), (12.0, 9.0, 0.3), concrete, bevel=0.01)
+        wall_back(YB, -6.0, X0, m=concreteD); wall_back(YB, X1, 6.0, m=concreteD)
+        wall_back(YB, -6.0, 6.0, h=3.6, m=concreteD)
+        side_walls(-4.35, 4.35, YB, yf=-7.0)
     # the flight down from Floor 2: six steps climbing toward the back-left wall, a brass nosing on each, into a dark doorway
     for i in range(6):
         y = YB - 0.25 - i * 0.24; z = 0.72 - i * 0.12
