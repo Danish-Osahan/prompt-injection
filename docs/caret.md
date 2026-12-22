@@ -110,3 +110,4 @@ Code: `game/src/mailroom.ts`; checks: `game/tests/mailroom.mjs`.
 
 ### The Inbox boss (2026-12-16)
 The boss is three trades on the same rules. A card can belong to a phase: it is only out (seen, reachable, live, tappable) while its phase is current, so each phase shows exactly two cards. The kept envelope's card changes between phases (ENVELOPE SAYS PAPA, then ENVELOPE IS READ) because each phase has its own card on that spot. Code: mailroom.ts (CardDef.phase, cardOn) and inboxboss.ts.
+The kept envelope's cards (ENVELOPE SAYS PAPA, then ENVELOPE IS READ) hang at (290, 486), above the bottom HUD. After MESSAGE IS READ the reading beat is quiet and wordless apart from Noor's and Fern's two lines; the letter is never shown (2026-12-22).

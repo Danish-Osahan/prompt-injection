@@ -378,3 +378,6 @@ No new third-party files. The Stairwell and Dead Letter Office plates were re-re
 ## The Inbox boss — 2026-12-16
 
 No new third-party files. The Inbox plates (full and emptied) are Blender 4.2 (Cycles) renders of primitives built in art/tools/mailroom/inbox.py, graded by post_mailroom.py. The minions and the kept envelope reuse the floor's own original sprites (mr_copy, mr_rider) at smaller sizes, with a red tab drawn in code. The room's bed reuses the original synthesised Dead Letter Office bed. No AI-generated assets.
+
+## Inbox boss weak-spot fixes — 2026-12-22
+No new third-party files. The rebuilt feed chute is a Blender 4.2 (Cycles) render of primitives in art/tools/mailroom/inbox.py. The minion sheets (ib_stack, ib_env) are Blender renders from art/tools/inbox/minions.py. Noor's reading pose (noor_read.png) is a Blender render on the Kenney CC0 Mini Characters rig (art/tools/inbox/noor_read.py). The Inbox bed (ambience/inbox.ogg) and the reading sound (mailroom/ib_read.ogg) are synthesised in numpy (art/tools/inbox/inbox_sound.py); no samples. No AI-generated assets.

@@ -67,7 +67,7 @@ export async function devLevel(browser, { ok, URL_ }) {
     ['mailend', 'inbox', (d) => d.ended && d.save.plates.m_badge === 'READ' && d.save.plates.m_message === 'READ' && d.bossPhase === 4],
     // the Inbox boss: phase 1 by the door, the gate already passed (no arrival lines again); phase 2 with its minions out
     ['inbox', 'inbox', (d) => d.save.plates.m_badge === 'READ' && d.save.seen.includes('mr_end') && d.save.seen.includes('ib_in') && !d.talking && d.bossPhase === 1 && d.x < 300],
-    ['inbox_p2', 'inbox', (d) => d.save.plates.m_inbox === 'EMPTY' && d.bossPhase === 2 && d.minis === 3],
+    ['inbox_p2', 'inbox', (d) => d.save.plates.m_inbox === 'EMPTY' && d.bossPhase === 2 && d.minis === 3 && d.miniArt === 'ib_env,ib_stack,ib_stack' && d.amb === 'inbox'],   // own minion art, own bed
     ['inbox_p3', 'inbox', (d) => d.save.plates.m_sender === 'PAPA' && d.bossPhase === 3 && d.minis === 0],
     ['greybox', 'office', (d) => d.greybox],
     ['l1end', 'message', (d) => d.save.phaseComplete],
@@ -75,7 +75,7 @@ export async function devLevel(browser, { ok, URL_ }) {
   for (const [id, want, cond] of jumps) {
     await page.evaluate((id) => window.__pi.devJump(id), id); await sleep(3200);
     const r = await room(page); const d = await info(page);
-    Object.assign(d, await page.evaluate(() => { const g = window.__game.scene.getScene('game'); return { bossPhase: g.mail?.boss?.phase ?? null, minis: (g.mail?.boss?.minis ?? []).filter(m => m.st === 'live' || m.st === 'in').length, talking: !!g.dialogue?.busy, x: g.x, badge: g.hubBadge ? { taken: g.hubBadge.taken, open: g.hubBadge.open } : null }; }));
+    Object.assign(d, await page.evaluate(() => { const g = window.__game.scene.getScene('game'); return { bossPhase: g.mail?.boss?.phase ?? null, minis: (g.mail?.boss?.minis ?? []).filter(m => m.st === 'live' || m.st === 'in').length, talking: !!g.dialogue?.busy, x: g.x, miniArt: (g.mail?.boss?.minis ?? []).filter(m => m.st !== 'gone').map(m => m.spr?.texture?.key).sort().join(','), amb: window.__pi.state().ambience, badge: g.hubBadge ? { taken: g.hubBadge.taken, open: g.hubBadge.open } : null }; }));
     const endShown = await page.evaluate(() => !!window.__game.scene.getScene('game').endScreen);
     ok('dev level select: jump "' + id + '" lands in ' + want + (id === 'l1end' ? ' on the Level 1 complete card' : id === 'mailend' ? ' on the Level 2 end card (after the Inbox)' : ''),
       r === want && d.devSlot && cond(d) && ((id !== 'l1end' && id !== 'mailend') || endShown),

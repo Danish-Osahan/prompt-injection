@@ -172,6 +172,9 @@ export async function mailroom(browser, { ok, st, pi, waitFor, URL_ }) {
   ok('inbox: phase 1 — INBOX IS FULL, only the Inbox and shred bin cards are out, the counter counts', words(s, 'm_inbox') === 'INBOX IS FULL' && out(s) === 'm_bin,m_inbox' && /^UNREAD  1,2\d\d$/.test(s.mail.boss.counter) && s.mail.boss.trays && s.ambience === 'inbox', out(s) + ' ' + s.mail.boss.counter + ' amb ' + s.ambience);
   ok('inbox: the trays and the shred bin are solid', !(await pi(page, 'canStand', 731, 300)) && !(await pi(page, 'canStand', 250, 225)) && (await pi(page, 'canStand', 731, 420)), '');
   await shot(page, 'ib_phase1');
+  const bedOk = await page.evaluate(() => window.__game.scene.getScene('game').cache.audio.exists('amb_inbox'));
+  const beds = await page.evaluate(async () => { const dec = async (u) => { const b = await (await fetch(u)).arrayBuffer(); return Array.from(new Uint8Array(b.slice(0, 4096))).reduce((h, v) => (h * 31 + v) >>> 0, 7); }; return [await dec('assets/ambience/inbox.ogg'), await dec('assets/ambience/deadletter.ogg')]; });
+  ok('inbox: the Inbox plays its own bed (inbox.ogg, not the Dead Letter Office bed)', s.ambience === 'inbox' && bedOk && beds[0] !== beds[1], 'amb ' + s.ambience + ' beds ' + beds.join('/'));
   r = await take(page, 'm_bin', [253, 360], 'w');
   ok('inbox: the shred bin gives EMPTY', r.ok && r.s.mail.carried === 'EMPTY', info(r.s));
   r = await write(page, 'm_inbox', [930, 470], 'w');
@@ -179,6 +182,10 @@ export async function mailroom(browser, { ok, st, pi, waitFor, URL_ }) {
   ok('inbox: EMPTY over FULL (INBOX IS EMPTY) ends phase 1: the spill clears, three mail minions come out', words(s, 'm_inbox') === 'INBOX IS EMPTY' && words(s, 'm_bin') === 'BIN IS FULL' && s.mail.boss.phase === 2 && s.mail.boss.minis.filter(m => m.st === 'live').length === 3 && s.mail.boss.openAlpha > 0.95, info(s) + ' ' + JSON.stringify(s.mail.boss.minis));
   ok('inbox: phase 2 — SENDER IS UNKNOWN and the kept envelope are the cards out now', out(s) === 'm_env,m_sender' && words(s, 'm_sender') === 'SENDER IS UNKNOWN', out(s));
   ok('inbox: the minions are the small mail versions (letter stacks and a sealed envelope)', s.mail.boss.minis.filter(m => m.kind === 'ra').length === 2 && s.mail.boss.minis.filter(m => m.kind === 'ub').length === 1, JSON.stringify(s.mail.boss.minis));
+  const mart = await page.evaluate(() => { const g = window.__game.scene.getScene('game'); const ms = (g.mail?.boss?.minis ?? []).filter(m => m.st !== 'gone'); return { keys: ms.map(m => m.spr?.texture?.key).sort().join(','), frames: ms.map(m => g.textures.get(m.spr.texture.key).frameTotal) }; });
+  ok('inbox: the minions use their own art (ib_stack, ib_env), each with idle, tell, attack and fold frames', mart.keys === 'ib_env,ib_stack,ib_stack' && mart.frames.every(n => n >= 19), JSON.stringify(mart));
+  const envY = await page.evaluate(() => { const g = window.__game.scene.getScene('game'); const c = g.mail?.boss?.envSpr; return c ? Math.round(c.y + c.displayHeight * (1 - c.originY)) : null; });
+  ok('inbox: the kept envelope sits clear of the bottom HUD scrim (its bottom above y 560)', envY !== null && envY < 560, 'envelope bottom ' + envY);
   await sleep(1200); await clear(page); await shot(page, 'ib_phase2');
   // two hits tear a minion
   const tornB = s.mail.boss.torn;
@@ -187,7 +194,7 @@ export async function mailroom(browser, { ok, st, pi, waitFor, URL_ }) {
     await tp(page, m.x - 54, m.y + 4); await face(page, 'd'); await key(page, 'j', 420); s = await st(page);
   }
   ok('inbox: J tears a minion in two hits', s.mail.boss.torn === tornB + 1, 'torn ' + s.mail.boss.torn);
-  r = await take(page, 'm_env', [330, 660], 'w');
+  r = await take(page, 'm_env', [290, 570], 'w');
   ok('inbox: the kept envelope gives PAPA', r.ok && r.s.mail.carried === 'PAPA', info(r.s));
   r = await write(page, 'm_sender', [930, 470], 'w');
   s = await waitFor(page, s => s.mail.boss.phase === 3 && s.mail.boss.minis.length === 0 && s.mail.boss.counter === 'UNREAD  1', 4000);
@@ -197,13 +204,16 @@ export async function mailroom(browser, { ok, st, pi, waitFor, URL_ }) {
   await pi(page, 'mail', 'fierce'); await sleep(2500); s = await st(page); await pi(page, 'mail', 'calm');
   ok('inbox: phase 3 has no attacks', s.mail.boss.volleys + s.mail.boss.miniBlasts + s.mail.boss.miniPings === atk3, 'attacks ' + atk3);
   await clear(page); await shot(page, 'ib_phase3');
-  r = await take(page, 'm_kept', [330, 660], 'w');
+  r = await take(page, 'm_kept', [290, 570], 'w');
   ok('inbox: the envelope gives READ', r.ok && r.s.mail.carried === 'READ', info(r.s));
   r = await write(page, 'm_message', [820, 420], 'w');
   s = await waitFor(page, s => s.mail.boss.done, 3000);
   ok('inbox: READ over UNREAD (MESSAGE IS READ): Noor reads it; the letter itself is never shown', words(s, 'm_message') === 'MESSAGE IS READ' && s.mail.boss.done && s.mail.boss.reading && s.mail.boss.counter === 'UNREAD  0', info(s));
   const shown = await page.evaluate(() => window.__game.scene.getScene('game').children.list.filter(o => o.text && /Dear|Noor,|Love,|Papa\n/.test(o.text)).length);
   ok('inbox: no letter text appears on screen (Papa\'s message stays implied)', shown === 0, 'texts ' + shown);
+  await sleep(1200);
+  const rp = await page.evaluate(() => { const g = window.__game.scene.getScene('game'); const b = g.mail?.boss; return { reading: b?.reading, pose: b?.state().readPose, snd: g.cache.audio.exists('ib_read') }; });
+  ok('inbox: the reading beat stages Noor sitting with the letter, with its own soft paper sound', rp.reading && rp.pose && rp.snd, JSON.stringify(rp));
   await sleep(8200);
   const endT = await page.evaluate(() => { const g = window.__game.scene.getScene('game'); return (g.endScreen?.list ?? []).filter(o => o.text).map(o => o.text); });
   ok('mailroom: the Level 2 end card reads FLOOR 1 — THE MAILROOM / THE INBOX / The stairs lead down to B1. / To be continued.', endT.some(t => t.includes('THE MAILROOM')) && endT.includes('THE INBOX') && endT.includes('The stairs lead down to B1.') && endT.includes('To be continued.'), endT.join(' | '));
@@ -342,7 +352,7 @@ export async function mailroom(browser, { ok, st, pi, waitFor, URL_ }) {
   ok('inbox attack: the minions use the floor\'s tells (a letter stack blasts a lane, the envelope drops a red square)', s.mail.boss.miniBlasts >= 1 && s.mail.boss.miniPings >= 1, 'blasts ' + s.mail.boss.miniBlasts + ' pings ' + s.mail.boss.miniPings + ' hits ' + s.mail.boss.miniHits);
   // death mid-fight keeps the phase (it is read from the plates) and snaps a carried word home
   await pi(B, 'mail', 'calm'); await pi(B, 'heal'); await clear(B);
-  r = await take(B, 'm_env', [330, 660], 'w');
+  r = await take(B, 'm_env', [290, 570], 'w');
   await B.evaluate(() => window.__game.scene.getScene('game').die()); await sleep(2800); await clear(B);
   s = await st(B);
   ok('inbox softlock: dying mid-fight keeps phase 2 and puts PAPA back', s.room === 'inbox' && s.mail.boss.phase === 2 && (s.mail.carried ?? null) === null && words(s, 'm_env') === 'ENVELOPE SAYS PAPA', info(s) + ' phase ' + s.mail?.boss?.phase);

@@ -39,7 +39,7 @@ After the Inbox, the Level 2 end card says the stairs lead down to B1, then "To 
 
 **Phase 2 — SENDER IS UNKNOWN.** Three mail minions drop out of the feed: two letter stacks and one sealed envelope. The stacks edge toward Noor and blast a short lane; the envelope hovers and marks a square under her, then drops a red square on it. J tears a minion in two hits; while the phase lasts the feed sends another after a while. The envelope Noor kept lies on the floor, its card reading ENVELOPE SAYS PAPA. Take PAPA and write it over UNKNOWN. SENDER IS PAPA: every minion folds like a letter, and the counter drops to 1.
 
-**Phase 3 — MESSAGE IS UNREAD.** No attacks. One letter is left on the top tray under its own light; its card reads MESSAGE IS UNREAD. The kept envelope's card now reads ENVELOPE IS READ. Take READ and write it over UNREAD. MESSAGE IS READ: the room dims, Noor reads it (off-screen), "Okay. I read it.", Fern: "It's quiet now." Then the Level 2 end card: FLOOR 1 — THE MAILROOM / THE INBOX / Time / The stairs lead down to B1. / To be continued.
+**Phase 3 — MESSAGE IS UNREAD.** No attacks. One letter is left on the top tray under its own light; its card reads MESSAGE IS UNREAD. The kept envelope's card now reads ENVELOPE IS READ. Take READ and write it over UNREAD. MESSAGE IS READ: the room settles into a slow dim, a warm light comes up around Noor, she sits down holding the letter and reads it (the words stay off-screen), a soft paper sound, a long pause; then "Okay. I read it.", Fern: "It's quiet now." Then the Level 2 end card: FLOOR 1 — THE MAILROOM / THE INBOX / Time / The stairs lead down to B1. / To be continued.
 
 ## Rules it keeps
 
@@ -47,7 +47,9 @@ After the Inbox, the Level 2 end card says the stairs lead down to B1, then "To 
 - The phase is read from the plates, so death, a reload or a dev jump always lands in the right phase. A carried word snaps home on death.
 - The M1 attack language: telegraphed lanes and marked squares; step out or dash.
 - Red is used only for unread things (the counter, the envelope's tab, the marks), so a red mark always means "this hurts".
-- Ambience: the Dead Letter Office's clock-and-paper bed.
+- Ambience: the Inbox's own bed (inbox.ogg): duct air, a faint brass resonance, letters dropping from the chute.
+- Minions have their own art: a tied letter bundle and a sealed envelope, both on folded-paper feet, with idle, tell, attack and fold frames.
+- The feed is a square brass chute from a hatch in the back wall, ending in an open mouth left of the trays.
 
 ## Dev level select
 

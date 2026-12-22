@@ -142,7 +142,7 @@ def render(path):
 rig()
 root, arm, meshes = build_noor()
 # ---- M1: round the head box (bevel + one subdivision level); faces keep their materials
-HEAD_ROUND = float(os.environ.get('HEAD_ROUND', '45'))   # Cast-to-sphere factor, percent
+HEAD_ROUND = float(os.environ.get('HEAD_ROUND', '90'))   # Cast-to-sphere factor, percent
 if HEAD_ROUND > 0:
     for o in [o for o in arm.children if o.type == 'MESH' and o.name.startswith('head-mesh')]:
         print('ROUND HEAD', o.name, len(o.data.vertices), [round(d, 3) for d in o.dimensions])

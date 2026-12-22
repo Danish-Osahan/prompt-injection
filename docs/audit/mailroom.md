@@ -61,3 +61,11 @@ See docs/HANDOFF.md (2026-12-16, Mailroom M0) "Weak spots".
 - End: Noor reads the letter (text off-screen), then the Level 2 end card: FLOOR 1 — THE MAILROOM / THE INBOX / Time / The stairs lead down to B1. / To be continued.
 - Dev level select: The Inbox (boss), phase 2, phase 3, Level 2 end card.
 - Checks: game/tests/mailroom.mjs gained the boss run (phases, trades, minions, tear, fold, no letter text, end card) and an attack run (volley hit/dodge, minion tells, death mid-fight keeps the phase).
+
+## Weak-spot fixes (2026-12-22)
+- Feed chute rebuilt as a square brass chute fully in frame (hatch, wall run with joint bands, elbow, spout, open rimmed mouth left of the trays, a letter sliding out in the full room). Plates re-rendered and re-graded.
+- Minions: own Blender art (ib_stack tied letter bundle on paper feet; ib_env sealed envelope on paper feet with flap and red tab), 18 frames each: idle, tell, attack, fold.
+- Phase 3 ending: quiet staged beat, Noor sitting with the letter (noor_read.png), warm pool, slow pause, soft paper sound. Words off-screen.
+- Own ambience inbox.ogg (synthesised). Kept envelope and its cards moved up to y 486, clear of the bottom HUD.
+- Noor's side head rounded further (cast factor 90).
+- Still open: the spout's front reads a little flat; the optional Mailroom story objects were not added.

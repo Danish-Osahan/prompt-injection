@@ -79,9 +79,9 @@ const CARDS: Partial<Record<RoomId, CardDef[]>> = {
     { id: 'm_inbox', rec: rec('INBOX IS FULL', 'THE INBOX', 'clip', 0.03), at: { x: 930, y: 300 }, phase: 1 },
     { id: 'm_bin', rec: rec('BIN IS EMPTY', 'SHRED BIN', 'tape', -0.02), at: { x: 253, y: 214 }, phase: 1 },
     { id: 'm_sender', rec: rec('SENDER IS UNKNOWN', 'THE INBOX', 'clip', 0.03), at: { x: 930, y: 300 }, phase: 2 },
-    { id: 'm_env', rec: rec('ENVELOPE SAYS PAPA', 'KEPT', 'tape', -0.03), at: { x: 330, y: 566 }, phase: 2 },
+    { id: 'm_env', rec: rec('ENVELOPE SAYS PAPA', 'KEPT', 'tape', -0.03), at: { x: 290, y: 486 }, phase: 2 },
     { id: 'm_message', rec: rec('MESSAGE IS UNREAD', 'LAST LETTER', 'clip', -0.02), at: { x: 820, y: 168 }, phase: 3 },
-    { id: 'm_kept', rec: rec('ENVELOPE IS READ', 'KEPT', 'tape', -0.03), at: { x: 330, y: 566 }, phase: 3 },
+    { id: 'm_kept', rec: rec('ENVELOPE IS READ', 'KEPT', 'tape', -0.03), at: { x: 290, y: 486 }, phase: 3 },
   ],
 };
 /** which cards trade with which (a write is only accepted by a partner whose pair is still open). The exit gives its

@@ -1,5 +1,21 @@
 # HANDOFF
 
+## 2026-12-22 — Inbox boss and Mailroom weak spots fixed
+
+Danishpreet: "fix the weak spots" (pt241u), then "go ahead with your work" (pt242u). Fixes for the weak spots listed after 1537e19.
+
+1. **Feed chute.** Rebuilt in art/tools/mailroom/inbox.py as a square brass mail chute, fully in frame in both plates: a dark steel-framed hatch in the back wall, a brass run along the wall with steel joint bands and brackets, an elbow, and a spout that comes forward and down to an open, steel-rimmed mouth left of the trays. In the full room a letter is sliding out of the mouth and another lies below it; the heap is kept clear in front of the mouth. It reads as a chute, not a dome. Minions now come out of this mouth (IB.mouth moved to it).
+2. **Minions.** Own art, modelled and rendered in Blender (art/tools/inbox/minions.py, packed by minions_pack.py into game/public/assets/mailroom/ib_stack.png and ib_env.png, meta in game/src/inboxart.ts). ib_stack: a tied bundle of letters on two folded-paper feet, twine cross and knot, a loose top sheet. ib_env: a sealed kraft envelope on paper feet, pointed flap, red unread tab. 18 frames each: idle 0-5 (bob, sway, feet stepping), tell 6-8 (sheet / flap lifts, leans back), attack 9-11 (snaps forward), fold 12-17 (tips over and folds flat, sheets splay). No AI art.
+3. **Phase 3 reading beat.** After READ over UNREAD the room settles under a slow dim, a warm pool of light comes up around Noor, she sits down holding the letter (new sprite game/public/assets/sprites/noor_read.png, art/tools/inbox/noor_read.py, same rig and camera, rounded head) and breathes slowly; a soft paper-unfold sound (ib_read.ogg) plays; a longer pause, then "Okay. I read it." and Fern "It's quiet now.", then the end card. The letter's words stay off-screen; the placeholder in docs/story/inbox-boss.md stays.
+4. **Ambience.** The Inbox has its own bed, game/public/assets/ambience/inbox.ogg (art/tools/inbox/inbox_sound.py): low duct air breathing slowly, a faint brass resonance, now and then a letter sliding from the chute and landing, a rare soft tick from the duct joints. Synthesised in numpy, no samples.
+5. **Kept envelope.** Moved from (330, 566) to (290, 486) with its two cards, clear of the bottom HUD scrim.
+6. **Noor's side head.** Cast-to-sphere factor raised from 45 to 90 in noor_side.py; E/W idle and walk sheets (and wire sheets) re-rendered.
+7. Optional Mailroom story objects: not added (kept credits low).
+
+**Full playtest.** Two full runs, each 599/602, with different timing checks failing under box load around 5: run 1 lost three Mailroom belt checks (all 81 Mailroom checks, including those three, passed when rerun alone), run 2 lost three corridor softlock C mash checks (all 153 softlock checks passed when rerun alone, ONLY_SOFTLOCK=1). Every Mailroom, Inbox, dev level and mobile check passed in run 2. No single run came back 602/602.
+
+**Tests.** mailroom.mjs: own bed differs from the Dead Letter bed, minions use ib_stack / ib_env with their frames, kept envelope bottom above y 560, reading beat stages the sitting pose and has its sound; card positions updated. devlevel.mjs: inbox_p2 checks the minion art and the bed.
+
 ## 2026-12-16 — The Inbox boss (Level 2's boss, built); five levels locked
 
 Danishpreet approved building the Inbox boss ("go ahead", pt240u) with three decisions: READ in phase 3 comes from the partner card; the minions are smaller "mail" versions; Papa's message stays implied (a marked placeholder in docs/story/inbox-boss.md for him to write). The level count is locked at **five**: Level 1 = FLOOR 2 (done), Level 2 = FLOOR 1, the Mailroom, ending with the Inbox boss (done), Levels 3-5 = basements B1, B2, B3 (recorded in phase-1-after-hours.md, level-2-mailroom.md, phase-1-levels.md, inbox-boss.md, enemies.md).

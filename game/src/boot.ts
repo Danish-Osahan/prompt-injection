@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { ROOMART } from './roomart';
 import { MRART } from './mailroomart';
+import { IBART } from './inboxart';
 import { OFFICE9 } from './office9art';
 import { OFFICE8C } from './office8art';
 import { O11_PROPS, O11_DOOR, O11_DUMMY } from './office11art';
@@ -72,9 +73,12 @@ export class BootScene extends Phaser.Scene {
     // Mailroom M0 (Level 2): belt strip, Reply-All / copy / Unread Badge / rider sheets (art/tools/mailroom/post_mailroom.py), one-shots
     this.load.image('mr_belts', 'assets/mailroom/belts.png');
     for (const [k, m] of Object.entries(MRART)) this.load.spritesheet(k, `assets/mailroom/${k}.png`, { frameWidth: m.fw, frameHeight: m.fh });
+    for (const [k, m] of Object.entries(IBART)) this.load.spritesheet(k, `assets/mailroom/${k}.png`, { frameWidth: m.fw, frameHeight: m.fh });   // the Inbox minions (art/tools/inbox/minions.py)
+    this.load.image('noor_read', 'assets/sprites/noor_read.png');   // the phase 3 reading beat: Noor sitting with the letter (art/tools/inbox/noor_read.py)
+    this.load.audio('ib_read', 'assets/mailroom/ib_read.ogg');
     for (const k of ['mr_typing', 'mr_spit', 'mr_fold', 'mr_flip', 'mr_flap', 'mr_rustle']) this.load.audio(k, `assets/mailroom/${k}.ogg`);
     const AMB = ['office','hub','hub_wind','corridor','archive','arena','message','stairwell','sorting','deadletter','outbox','inbox'];
-    for (const f of AMB) this.load.audio('amb_' + f, `assets/ambience/${f === 'archive' ? 'archive13' : f === 'inbox' ? 'deadletter' : f}.ogg`);
+    for (const f of AMB) this.load.audio('amb_' + f, `assets/ambience/${f === 'archive' ? 'archive13' : f}.ogg`);
     for (const f of ['slam','creak','pipe','lift','murmur','boom','paper','buzz']) this.load.audio('ambspot_' + f, `assets/ambience/spots/${f}.ogg`);
     this.load.audio('music_office', 'assets/music/office.ogg');
     this.load.audio('music_tense', 'assets/music/tense.ogg');

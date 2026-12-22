@@ -21,7 +21,7 @@ const BED_SRC: Record<Exclude<AmbId, 'none'>, string> = {
   sorting: 'assets/ambience/sorting.ogg',
   deadletter: 'assets/ambience/deadletter.ogg',
   outbox: 'assets/ambience/outbox.ogg',
-  inbox: 'assets/ambience/deadletter.ogg',   // the Inbox (boss) reuses the Dead Letter Office's clock-and-paper bed
+  inbox: 'assets/ambience/inbox.ogg',        // the Inbox (boss): its own bed, duct air, brass resonance, letters from the chute (art/tools/inbox/inbox_sound.py)
 };
 const WIND_SRC = 'assets/ambience/hub_wind.ogg';
 const SPOT_SRC: Record<SpotId, string> = {

@@ -15,6 +15,7 @@ import type { GameScene } from './game';
 import { sfx } from './sfx';
 import { writeSave } from './save';
 import { MRART } from './mailroomart';
+import { IBART } from './inboxart';
 
 export interface BossHost { word(id: string): string; readonly calm: boolean; carrying(): boolean; play(key: string, vol: number): void; refresh(): void }
 
@@ -23,19 +24,21 @@ export const IB = {
   origin: { x: 731, y: 372 },                 // the front of the spill under the trays: where volleys leave from
   trays: { x: 533, y: 252, w: 396, h: 96 },   // the trays' footprint (solid)
   bin: { x: 204, y: 200, w: 98, h: 50 },      // the shred bin (solid)
-  env: { x: 330, y: 566 },                    // the envelope Noor kept, on the floor
-  mouth: { x: 731, y: 96 },                   // the feed's mouth
+  env: { x: 290, y: 486 },                    // the envelope Noor kept, on the floor, clear of the bottom HUD scrim (y > 580)
+  mouth: { x: 434, y: 272 },                  // the feed chute's mouth, left of the trays (inbox.py SX)
   counter: { x: 1029, y: 62 },                // the unread counter on the wall (clear of the HUD)
   spawn: { x: 132, y: 262 },
 };
 const VOL_TELL = 0.9, VOL_COOL = 3.4, VOL_LEN = 560, VOL_HALF = 24, VOL_SPREAD = 0.36;
 const MR_TELL = 0.75, MR_COOL = 4.2, MR_LEN = 330, MR_HALF = 18;   // the small letter stacks (a short Reply-All lane)
 const MU_TELL = 0.9, MU_COOL = 4.8;                                 // the small sealed envelopes (one badge square)
-const MINI_HP = 2, RESPAWN = 8;
+const MINI_HP = 2, RESPAWN = 8, MINI_SCALE = 1.25;
+// minion frames: idle 0-5, tell 6-8, attack 9-11, fold 12-17
+const F_TELL = 6, F_ATTACK = 9, F_FOLD = 12;
 const HOME: { kind: 'ra' | 'ub'; x: number; y: number }[] = [{ kind: 'ra', x: 470, y: 452 }, { kind: 'ra', x: 1010, y: 470 }, { kind: 'ub', x: 760, y: 560 }];
 
 type MiniSt = 'in' | 'live' | 'fold' | 'gone';
-interface Mini { kind: 'ra' | 'ub'; slot: number; root: Phaser.GameObjects.Container; x: number; y: number; hp: number; st: MiniSt; t: number; cool: number; tell: number; ang: number; fired: boolean; mark: { x: number; y: number } | null; flash: number }
+interface Mini { kind: 'ra' | 'ub'; slot: number; root: Phaser.GameObjects.Container; spr: Phaser.GameObjects.Sprite; ft: number; x: number; y: number; hp: number; st: MiniSt; t: number; cool: number; tell: number; ang: number; fired: boolean; mark: { x: number; y: number } | null; flash: number }
 
 export class InboxBoss {
   phase = 1;
@@ -46,14 +49,14 @@ export class InboxBoss {
   private vTell = -1; private vCool = 2.2; private vAng = 0; private vFired = false;
   minis: Mini[] = []; private respawnT = -1;
   volleys = 0; volleyHits = 0; miniBlasts = 0; miniPings = 0; miniHits = 0; folded = 0; torn = 0;
-  done = false; reading = false;
+  done = false; reading = false; private readObjs: Phaser.GameObjects.GameObject[] = [];
 
   constructor(private s: GameScene, private host: BossHost) {
     this.g = s.add.graphics().setDepth(-900);
     this.top = s.add.graphics().setDepth(3000);
     this.counter = s.add.text(IB.counter.x, IB.counter.y, '', { fontFamily: 'IBM Plex Mono', fontSize: '15px', fontStyle: '600', color: '#ff8a76' }).setOrigin(0.5).setDepth(-800);
     // the kept envelope: one of the floor's own envelope sprites, set apart on the floor where its card hangs
-    this.envSpr = s.add.image(IB.env.x - 8, IB.env.y + 30, 'mr_rider', 1).setScale(0.6).setOrigin(MRART.mr_rider.ox, MRART.mr_rider.oy).setDepth(IB.env.y - 30).setRotation(-0.12);
+    this.envSpr = s.add.image(IB.env.x - 8, IB.env.y + 26, 'mr_rider', 1).setScale(0.6).setOrigin(MRART.mr_rider.ox, MRART.mr_rider.oy).setDepth(IB.env.y - 30).setRotation(-0.12);
     s.objs.push(this.g, this.top, this.counter, this.envSpr);
     s.dyn.ibTrays = { ...IB.trays }; s.dyn.ibBin = { ...IB.bin };
     this.phase = this.readPhase();
@@ -101,36 +104,51 @@ export class InboxBoss {
     this.envSpr.setVisible(false); this.count = 0; this.setCount();
     if (!s.save.seen.includes('ib_done')) s.save.seen.push('ib_done');
     writeSave(s.save);
-    this.host.play('mr_flap', 0.8);
+    this.host.play('mr_flap', 0.6);
+    // the quiet beat: the room settles, a warm pool of light comes up around Noor, she sits down with the letter and reads
+    // (the words stay off-screen). Slow fades, a soft paper sound, a long pause before anyone speaks.
     const veil = s.add.rectangle(640, 360, 1280, 720, 0x04080c, 0).setDepth(3500); s.objs.push(veil);
-    s.tweens.add({ targets: veil, alpha: 0.55, duration: 1600, ease: 'Sine.easeInOut' });
-    s.time.delayedCall(2600, () => s.say('noor', 'Okay. I read it.', 2200, { box: true }));
-    s.time.delayedCall(5000, () => s.say('fern', 'It’s quiet now.', 2000, { box: true }));
-    s.time.delayedCall(7600, () => { this.reading = false; s.busy = false; try { s.dialogue?.clear(); } catch { /* */ } s.showMailEnd(); });
+    s.tweens.add({ targets: veil, alpha: 0.5, duration: 2400, ease: 'Sine.easeInOut' });
+    const nx = s.noor.x, ny = s.noor.y;
+    if (s.textures.exists('pool')) {
+      const warm = s.add.image(nx, ny - 30, 'pool').setTint(0xffb868).setAlpha(0).setScale(2.6, 1.7).setDepth(ny - 2).setBlendMode(Phaser.BlendModes.ADD);
+      s.objs.push(warm); this.readObjs.push(warm);
+      s.tweens.add({ targets: warm, alpha: 0.42, duration: 2600, delay: 600, ease: 'Sine.easeInOut' });
+      s.tweens.add({ targets: warm, alpha: 0.34, duration: 2200, delay: 3400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+    s.tweens.add({ targets: [s.noor, s.shadow], alpha: 0, duration: 700, delay: 500 });
+    if (s.textures.exists('noor_read')) {
+      const sit = s.add.image(nx, ny + 6, 'noor_read').setOrigin(96 / 192, 160 / 192).setDepth(ny).setAlpha(0);
+      s.objs.push(sit); this.readObjs.push(sit);
+      s.tweens.add({ targets: sit, alpha: 1, duration: 900, delay: 800, ease: 'Sine.easeInOut' });
+      s.tweens.add({ targets: sit, scaleY: 1.012, duration: 1900, delay: 1700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });   // slow breath
+    }
+    s.time.delayedCall(1500, () => this.host.play('ib_read', 0.55));
+    this.readObjs.push(veil);
+    s.time.delayedCall(4200, () => s.say('noor', 'Okay. I read it.', 2200, { box: true }));
+    s.time.delayedCall(6800, () => s.say('fern', 'It’s quiet now.', 2200, { box: true }));
+    s.time.delayedCall(9400, () => { this.reading = false; s.busy = false; try { s.dialogue?.clear(); } catch { /* */ } s.showMailEnd(); });
   }
 
   // ---------------------------------------------------------------- minions
   private spawnMini(slot: number, instant: boolean) {
     const s = this.s, h = HOME[slot];
     const root = s.add.container(instant ? h.x : IB.mouth.x, instant ? h.y : IB.mouth.y + 40).setDepth(h.y);
-    if (h.kind === 'ra') {   // a small stack of the floor's grey letters, fanned
-      for (let i = 0; i < 3; i++) root.add(s.add.sprite((i - 1) * 7, -i * 5, 'mr_copy', (slot + i) % 4).setScale(0.46).setOrigin(MRART.mr_copy.ox, MRART.mr_copy.oy).setRotation((i - 1) * 0.12));
-    } else {                 // one sealed envelope with a red unread tab
-      const env = s.add.sprite(0, 0, 'mr_rider', 2).setScale(0.72).setOrigin(MRART.mr_rider.ox, MRART.mr_rider.oy);
-      root.add(env);
-      const rx = (1 - env.originX) * env.displayWidth, ty = -env.originY * env.displayHeight;   // the tab on its top-right corner
-      root.add(s.add.rectangle(rx - 8, ty + 8, 18, 16, 0xd8463a, 1).setStrokeStyle(1, 0x5a1410, 0.9));
-    }
+    // its own art (art/tools/inbox/minions.py): a tied letter bundle on paper feet, or a sealed envelope on paper feet
+    const key = h.kind === 'ra' ? 'ib_stack' : 'ib_env', A = IBART[key];
+    const spr = s.add.sprite(0, 0, key, 0).setOrigin(A.ox, A.oy).setScale(MINI_SCALE);
+    root.add(spr);
     root.add(s.add.ellipse(0, 4, 40, 10, 0x000000, 0.22)); root.sendToBack(root.list[root.list.length - 1] as Phaser.GameObjects.GameObject);
     s.objs.push(root);
-    const m: Mini = { kind: h.kind, slot, root, x: h.x, y: h.y, hp: MINI_HP, st: instant ? 'live' : 'in', t: 0, cool: 1.4 + slot * 0.9, tell: -1, ang: 0, fired: false, mark: null, flash: 0 };
+    const m: Mini = { kind: h.kind, slot, root, spr, ft: 0, x: h.x, y: h.y, hp: MINI_HP, st: instant ? 'live' : 'in', t: 0, cool: 1.4 + slot * 0.9, tell: -1, ang: 0, fired: false, mark: null, flash: 0 };
     this.minis = this.minis.filter(o => o.slot !== slot || o.st === 'fold'); this.minis.push(m);
     if (!instant) { root.setScale(0.6).setAlpha(0.7); s.tweens.add({ targets: root, x: h.x, y: h.y, scale: 1, alpha: 1, duration: 700, ease: 'Quad.easeOut', onComplete: () => { if (m.st === 'in') m.st = 'live'; } }); }
   }
   private fold(m: Mini, torn: boolean) {
-    const s = this.s; m.st = 'fold'; m.tell = -1; m.mark = null;
+    const s = this.s; m.st = 'fold'; m.tell = -1; m.mark = null; m.ft = 0;
     if (torn) { this.torn++; sfx('draft_tear', 0.6); } else this.folded++;
-    s.tweens.add({ targets: m.root, scaleY: 0.05, scaleX: 0.7, alpha: 0, y: m.root.y + 6, duration: 520, ease: 'Quad.easeIn', onComplete: () => { m.st = 'gone'; m.root.destroy(); } });
+    this.host.play('mr_fold', 0.45);
+    s.tweens.add({ targets: m.root, alpha: 0, duration: 260, delay: 520, ease: 'Quad.easeIn', onComplete: () => { m.st = 'gone'; m.root.destroy(); } });
   }
   /** J tears a minion (two hits) */
   strike(x: number, y: number, a0: number): number {
@@ -157,6 +175,7 @@ export class InboxBoss {
     if (this.phase === 2) {
       this.top.clear(); this.g.clear();
       for (const m of this.minis) this.updateMini(m, dt);
+      for (const m of this.minis) if (m.st === 'fold') { m.ft += dt; m.spr.setFrame(F_FOLD + Math.min(5, Math.floor(m.ft / 0.085))); }
       if (this.respawnT >= 0) {
         this.respawnT -= dt;
         if (this.respawnT < 0) {
@@ -231,6 +250,7 @@ export class InboxBoss {
       if (s.canStand(nx, ny)) { m.x = nx; m.y = ny; }
     } else if (m.kind === 'ub') { m.x = h.x + Math.sin(m.t * 0.7 + m.slot) * 40; m.y = h.y + Math.sin(m.t * 1.1) * 8; }
     m.root.setPosition(m.x, m.y - (m.kind === 'ub' ? 10 + Math.sin(m.t * 3) * 3 : 0)).setDepth(m.y);
+    this.animateMini(m);
     if (!this.armed()) { m.tell = -1; m.mark = null; return; }
     if (m.tell < 0) {
       m.cool -= dt;
@@ -271,6 +291,15 @@ export class InboxBoss {
     g.fillStyle(0xe0463c, Math.max(0, 0.6 - (m.tell - MU_TELL - 0.16) * 2)); g.fillRect(mk.x - 14, mk.y - 30, 28, 28);
     if (m.tell > MU_TELL + 0.5) { m.tell = -1; m.mark = null; m.cool = MU_COOL; }
   }
+  /** the minion's frame from its state: idle loop, the tell (sheet / flap lifting), the attack (snap), settle */
+  private animateMini(m: Mini) {
+    let fr: number;
+    const tell = m.kind === 'ra' ? MR_TELL : MU_TELL;
+    if (m.tell < 0) fr = Math.floor(m.t * 7 + m.slot * 2) % 6;
+    else if (m.tell < tell) fr = F_TELL + Math.min(2, Math.floor(m.tell / tell * 3));
+    else fr = F_ATTACK + Math.min(2, Math.floor((m.tell - tell) / 0.09));
+    if (Number(m.spr.frame.name) !== fr) m.spr.setFrame(fr);
+  }
   /** test hooks: 'volley' (fire now), 'mini' (every minion attacks now) */
   debug(cmd: string) {
     if (cmd === 'volley') { this.vCool = 0; return true; }
@@ -279,7 +308,7 @@ export class InboxBoss {
   }
   state() {
     return {
-      phase: this.phase, count: this.count, counter: this.counter.text, done: this.done, reading: this.reading, openAlpha: this.s.bg.open?.alpha ?? null,
+      phase: this.phase, count: this.count, counter: this.counter.text, done: this.done, reading: this.reading, readPose: this.readObjs.some(o => (o as Phaser.GameObjects.Image).texture?.key === 'noor_read' && (o as Phaser.GameObjects.Image).alpha > 0.9), openAlpha: this.s.bg.open?.alpha ?? null,
       vTell: this.vTell, volleys: this.volleys, volleyHits: this.volleyHits, miniBlasts: this.miniBlasts, miniPings: this.miniPings, miniHits: this.miniHits, folded: this.folded, torn: this.torn,
       minis: this.minis.map(m => ({ kind: m.kind, st: m.st, hp: m.hp, x: Math.round(m.x), y: Math.round(m.y), tell: m.tell })),
       trays: !!this.s.dyn.ibTrays,
