@@ -35,7 +35,7 @@ import { devGreyboxOn, devMenuOpen } from './devflag';
 import { isDevSaveSlot } from './save';
 import { InteractChip, placeChip, splitHint } from './ui/InteractChip';
 import { RIFT, LANE, LAMP, RiftWord, RiftSpan, HubLamp, drawRiftDetail, startRiftDebris } from './hubRift';
-import { playChargeHold, playThrowAttack, tickWindupFx } from './impact/qualityShot';
+import { playChargeHold, playThrowAttack, tickWindupFx, launchAnimatedBolt, impactBurst } from './impact/qualityShot';
 import type { PlateDef } from './plate';
 import { type RoomId, type Save, loadSave, writeSave, wipeSave, freshSave, setEphemeralSave, recomputeGrowth, fernStage, logSwap, topWord } from './save';
 
@@ -3174,6 +3174,7 @@ export class GameScene extends Phaser.Scene {
         let da = Math.abs(Math.atan2(dy, dx) - a0); if (da > Math.PI) da = 2 * Math.PI - da;
         if (d < 92 && (da < 1.3 || d < 30)) { struck.push(e); const hp0 = e.hp; this.hurtEnemy(e, hit === 3 ? 2 : 1, v.x * 140, v.y * 140, hit === 3, hit as CardFx); if (e.hp < hp0 || e.dead) landed.push(e); }
       }
+      if (hit === 3) this.comboBolt(v, struck, false);
       if (hit === 3) { const alive = landed.filter(e => !e.dead && cardOf(e)); if (alive.length && this.comboT > 0) { this.finisherReady = true; this.finisherTargets = alive; for (const e of alive) cardCue(e, true); sfx('combo_ready'); } }
       if (struck.some(e => e.practice) && this.clar) { this.clar.comboHits++; this.comboHits++; if (hit === 3) this.markTut('o11combo'); }
       this.mail?.strike(this.x, this.y, a0, hit);   // Level 2: Reply-All's loose copies tear on one hit (they are not enemies)
@@ -3216,10 +3217,59 @@ export class GameScene extends Phaser.Scene {
         let da = Math.abs(Math.atan2(dy, dx) - a0); if (da > Math.PI) da = 2 * Math.PI - da;
         if ((d < 92 && (da < 1.3 || d < 30)) || (prefs.includes(e) && d < 120)) { struck.push(e); this.hurtEnemy(e, 3, v.x * 260, v.y * 260, true, 'punch'); }
       }
+      this.comboBolt(v, struck, true);
       if (!struck.length) { this.combo4Whiff++; return; }
       this.combat?.onComboHit(3);
       this.hitStopT = 0.12; this.noor.anims.pause(); this.cameras.main.shake(130, 0.007);
     });
+  }
+  /** GB-14: combo bolt. The third hit of the combo (and the 4th-J finisher punch) throws a travelling cyan/white bolt out
+   *  along the aim line, past melee reach (230 px, finisher 280 px). It only hurts records the melee swing did not already
+   *  reach (not in the swing's struck list and farther than melee reach), so combo damage on the melee target is unchanged.
+   *  Damage goes through hurtEnemy, so QUICK dodges, chrome Stapler blocks and the Draft's guard all still apply. */
+  comboBoltN = 0; comboBoltHits = 0; comboBoltLog: { strong: boolean; hits: number }[] = [];
+  comboBolt(v: { x: number; y: number }, struck: Enemy[], strong = false) {
+    const R = strong ? 280 : 230, W = strong ? 30 : 26, dmg = strong ? 2 : 1, meleeR = strong ? 122 : 96;
+    // fly along her snapped 8-way facing (already turned to the aim target): the raw vector to a melee target's feet is steep
+    // at close range and would send the bolt up over enemies standing further down the same floor line
+    void v; v = this.dirVec();
+    const x0 = this.x, y0 = this.y;
+    const along = (e: Enemy) => (e.x - x0) * v.x + (e.y - y0) * v.y;
+    const perp = (e: Enemy) => Math.abs(-(e.x - x0) * v.y + (e.y - y0) * v.x);
+    const onLine = this.enemies.filter(e => !e.dead && along(e) > 8 && along(e) < R + 20 && perp(e) < W);
+    const targets = onLine.filter(e => !struck.includes(e) && Math.hypot(e.x - x0, e.y - y0) > meleeR);
+    // always a long streak: it runs past the melee target and out to full range, so it reads as a ranged shot
+    const L = R;
+    const from = { x: x0 + v.x * 26, y: y0 - 50 + v.y * 12 };
+    const to = { x: x0 + v.x * L, y: y0 - 40 + v.y * L };
+    this.comboBoltN++; this.comboBoltLog.push({ strong, hits: 0 }); const rec = this.comboBoltLog[this.comboBoltLog.length - 1];
+    try { sfx('impact_whoosh', strong ? 1 : 0.85); } catch { /* */ }
+    const dur = strong ? 230 : 200;
+    launchAnimatedBolt(this, from, to, () => {
+      if (strong) { try { sfx('impact_heavy', 0.7); } catch { /* */ } }
+      // sparks trailing off the tail: a few short glyph ticks, no rings
+      for (let i = 0; i < (strong ? 7 : 5); i++) {
+        const u = 0.15 + Math.random() * 0.8, px = from.x + (to.x - from.x) * u, py = from.y + (to.y - from.y) * u;
+        const t = this.glyph(px, py, i % 2 ? '/' : '\\', i % 3 ? '#bff4ff' : '#ffffff', 10 + (i % 3) * 2, 8005);
+        this.tweens.add({ targets: t, x: px - v.y * (Math.random() - 0.5) * 40 + v.x * 14, y: py + v.x * (Math.random() - 0.5) * 40 + v.y * 14, alpha: 0, duration: 220 + Math.random() * 120, onComplete: () => t.destroy() });
+      }
+    }, dur);
+    // muzzle flick at Noor's hand
+    const mz = this.add.graphics().setDepth(8006).setBlendMode(Phaser.BlendModes.ADD); this.objs.push(mz);
+    mz.lineStyle(3, 0xe8ffff, 0.95).lineBetween(from.x - v.x * 8, from.y - v.y * 8, from.x + v.x * 16, from.y + v.y * 16);
+    mz.lineStyle(2, 0x7ad0ff, 0.8).lineBetween(from.x - v.y * 7, from.y + v.x * 7, from.x + v.y * 7, from.y - v.x * 7);
+    this.tweens.add({ targets: mz, alpha: 0, duration: 140, onComplete: () => mz.destroy() });
+    for (const e of targets) {
+      const delay = dur * Phaser.Math.Clamp(along(e) / Math.max(1, L), 0.2, 1);
+      this.time.delayedCall(delay, () => {
+        if (e.dead || !e.g.scene) return;
+        const hp0 = e.hp; this.hurtEnemy(e, dmg, v.x * (strong ? 220 : 150), v.y * (strong ? 220 : 150), false, strong ? 3 : 2);
+        const landed = e.hp < hp0 || e.dead;
+        if (landed) { this.comboBoltHits++; rec.hits++; }
+        impactBurst(this, { x: e.x, y: e.y - 40 }, landed ? v : { x: -v.x, y: -v.y });
+        if (landed) { try { sfx('impact_snap', 0.8); } catch { /* */ } }
+      });
+    }
   }
   /** glyph text helper (JetBrains Mono) */
   glyph(x: number, y: number, ch: string, col: string, size = 18, depth = this.y + 3) {
@@ -3392,7 +3442,7 @@ export class GameScene extends Phaser.Scene {
       codeView: this.words.codeA > 0.5, codeLines: this.words.codeLines.map(l => l.objs.map(t => t.text).join('')), noorLine: this.words.codeA > 0.5 ? this.words.noorLine?.text : null, lens: this.words.lensA > 0.5 && !!this.words.secret, secretText: (this.words.secretText?.alpha ?? 0) > 0.5 ? this.words.secretText!.text : null, secrets: this.words.secretsFound(),
       hand: this.hand, flags: { ...this.flags }, archive: this.archive ? this.archive.state() : null, mail: this.mail ? this.mail.state() : null, bridgeDown: this.bridgeDown, steal: this.stealPlay ? this.stealPlay.state() : null, lureChip: this.stealPlay?.lure?.chipState() ?? null, liftDone: !!this.impactLab?.done, doorOpen: !!this.clar?.doorOpen, lab: this.impactLab ? this.impactLab.state() : null, explore: this.explore ? this.explore.state() : null, lookedNear: this.lookedNear, hudLook: (() => { try { return this.nearHintInteract(); } catch { return false; } })(),
       cam: { x: this.cameras.main.x, y: this.cameras.main.y, w: this.cameras.main.width, h: this.cameras.main.height, zoom: this.cameras.main.zoom, bottom: Math.min(this.cameras.main.y + this.cameras.main.height, this.vm ? 9999 : this.toScreen(640, 720).y), barY: BAR_Y },
-      office9: this.office ? this.office.state() : null, clar: this.clar ? this.clar.state() : null, combat: this.combat ? this.combat.state() : null, beamN: this.beamN, beamHits: this.beamHits, attackPending: this.atkPending, sub: this.hud.sub.visible ? this.hud.sub.text : '', captionRows: this.words.rowInfo(),
+      office9: this.office ? this.office.state() : null, clar: this.clar ? this.clar.state() : null, combat: this.combat ? this.combat.state() : null, beamN: this.beamN, beamHits: this.beamHits, comboBolt: { n: this.comboBoltN, hits: this.comboBoltHits, log: this.comboBoltLog.slice(-6) }, attackPending: this.atkPending, sub: this.hud.sub.visible ? this.hud.sub.text : '', captionRows: this.words.rowInfo(),
       amb: this.amb.map(a => ({ name: a.def.name, w: a.def.w, h: a.def.h, state: a.def.state, visible: a.spr.visible, frame: Number(a.spr.frame.name), frames: a.def.frames, dir: a.dir })),
       glassRain: this.glassRain ? { on: true, drops: this.glassRain.drops.length, paused: this.glassRain.paused, flash: this.glassRain.flash } : null,
 
