@@ -101,6 +101,89 @@ export async function devLevel(browser, { ok, URL_ }) {
   await page.evaluate(() => window.__pi.newGame()); await sleep(2500);
   const d = await info(page);
   ok('dev level select: New Game from the title leaves the dev slot', !d.devSlot, 'devSlot ' + d.devSlot);
+  // GB-16: real clicks and real Enter on the menu itself (the jumps above go through the __pi.devJump hook).
+  // Before the fix, go() closed the menu first and then checked host === scene, which closeMenu() had cleared,
+  // so a click or Enter only closed the menu and never jumped.
+  {
+    const c2 = await browser.newContext(DESKTOP); const pg = await c2.newPage(); watch(pg);
+    const menu2 = () => pg.evaluate(() => window.__pi.devMenu ? window.__pi.devMenu() : null);
+    const st = () => pg.evaluate(() => { const g = window.__game.scene.getScene('game'); return { title: window.__game.scene.isActive('title'), game: window.__game.scene.isActive('game'), room: g.room?.id ?? null, paused: !!g.paused, pauseUi: !!g.pauseUi, frozen: !!g.devFrozen, timePaused: !!g.time.paused }; });
+    const rowPoint = (label) => pg.evaluate((label) => {
+      for (const sc of window.__game.scene.getScenes(true)) for (const o of sc.children.list) {
+        if (o.type !== 'Container' || o.depth !== 9500) continue;
+        const lab = o.list.find(ch => ch.type === 'Text' && ch.text === label); if (!lab) continue;
+        const s = window.__game.scale, b = s.canvasBounds;
+        return { x: b.left + (lab.x + 120) / s.displayScale.x, y: b.top + lab.y / s.displayScale.y };
+      }
+      return null;
+    }, label);
+    const clickRow = async (label) => { const p = await rowPoint(label); if (!p) return false; await pg.mouse.click(p.x, p.y); return true; };
+    // the cursor keeps its last row between openings, so steer it by reading the highlighted ('>') row label
+    const cursorLabel = () => pg.evaluate(() => {
+      for (const sc of window.__game.scene.getScenes(true)) for (const o of sc.children.list) {
+        if (o.type !== 'Container' || o.depth !== 9500) continue;
+        const car = o.list.find(ch => ch.type === 'Text' && ch.text === '>'); if (!car) continue;
+        const lab = o.list.find(ch => ch.type === 'Text' && Math.abs(ch.y - car.y) < 1 && ch.x > car.x && ch.x - car.x < 40);
+        return lab ? lab.text : null;
+      }
+      return null;
+    });
+    const steerTo = async (label, order) => {
+      for (let i = 0; i < 30; i++) {
+        const cur = await cursorLabel(); if (cur === label) return true;
+        const a = order.indexOf(cur), b = order.indexOf(label);
+        if (a < 0 || b < 0) { await pg.keyboard.press('ArrowRight'); await sleep(90); continue; }
+        await pg.keyboard.press(a < b ? 'ArrowDown' : 'ArrowUp'); await sleep(90);
+      }
+      return (await cursorLabel()) === label;
+    };
+    const F2L = ['The real office + intro', 'The real office', 'Mirror office (the hub)', 'Hub: badge + reader door', 'Dark corridor (the guard)', 'Combat greybox arena', 'Flooded archive (the Keeper)', 'The Draft (boss)', 'Message room', 'Level 1 complete card'];
+    const F1L = ['Stairwell', 'Sorting hall', 'Sorting hall: Reply-All solved', 'Sorting hall: Reply-All solved, belt EAST', 'Dead letter office', 'Dead letter office: badge READ', 'Outbox hall', 'The Inbox (boss)', 'The Inbox: phase 2 (sender)', 'The Inbox: phase 3 (the letter)', 'Level 2 end card'];
+    const landed = async (want) => { for (let i = 0; i < 40; i++) { const s = await st(); if (s.game && s.room === want) return s; await sleep(150); } return st(); };
+    const toTitle = async () => { await pg.evaluate(() => window.__pi.toMenu()); await sleep(2400); };
+    const press = async (k, n = 1) => { for (let i = 0; i < n; i++) { await pg.keyboard.press(k); await sleep(90); } };
+    await pg.goto(dev + '/?test=1');
+    await pg.waitForFunction(() => window.__pi, null, { timeout: 20000 }); await sleep(2600);
+    try { await pg.evaluate(() => window.__pi.skipSplash()); } catch {} await sleep(500);
+
+    // title: real click
+    await pg.keyboard.press('F1'); await sleep(400);
+    let hit = await clickRow('Sorting hall'); await sleep(600); let s = await landed('sorting'); let m = await menu2();
+    ok('dev level select: a real mouse click on "Sorting hall" from the title jumps into the sorting hall', hit && s.game && s.room === 'sorting' && !m.open, 'hit ' + hit + ' ' + JSON.stringify(s) + ' menu ' + JSON.stringify(m));
+
+    // title: arrows + real Enter (cursor starts on the first row; Right goes to the Mailroom column, 4 down = Dead letter office)
+    await toTitle();
+    await pg.keyboard.press('Backquote'); await sleep(400);
+    const st1 = await steerTo('Dead letter office', F1L);
+    await pg.keyboard.press('Enter'); await sleep(600); s = await landed('deadletter'); m = await menu2();
+    ok('dev level select: arrows + real Enter from the title jump into the dead letter office', st1 && s.game && s.room === 'deadletter' && !m.open, JSON.stringify(s) + ' menu ' + JSON.stringify(m));
+
+    // in game: DEV button opens, real click jumps
+    await pg.locator('#pi-dev-button').click(); await sleep(400); m = await menu2();
+    hit = await clickRow('The Inbox (boss)'); await sleep(600); s = await landed('inbox');
+    let m2 = await menu2();
+    ok('dev level select: the DEV button opens it in game, and a real click on "The Inbox (boss)" jumps there', !!m && m.open && hit && s.room === 'inbox' && !m2.open && !s.frozen && !s.timePaused, 'opened ' + JSON.stringify(m) + ' hit ' + hit + ' ' + JSON.stringify(s));
+
+    // in game: L opens, arrows + Enter jumps (Left to the Floor 2 column, Up x12 to its first row, 2 down = the hub)
+    await pg.keyboard.press('l'); await sleep(400); m = await menu2();
+    const st2 = await steerTo('Mirror office (the hub)', F2L);
+    await pg.keyboard.press('Enter'); await sleep(600); s = await landed('hub'); m2 = await menu2();
+    ok('dev level select: L opens it in game, and arrows + real Enter jump to the hub', st2 && !!m && m.open && s.room === 'hub' && !m2.open && !s.timePaused, 'opened ' + JSON.stringify(m) + ' ' + JSON.stringify(s));
+
+    // while paused: open the pause menu, then the level select, click a level
+    await pg.keyboard.press('Escape'); await sleep(500); const pz = await st();
+    await pg.keyboard.press('F2'); await sleep(400); m = await menu2();
+    hit = await clickRow('Outbox hall'); await sleep(600); s = await landed('outbox'); m2 = await menu2();
+    ok('dev level select: from the pause menu, F2 + a real click on "Outbox hall" jumps there and clears the pause overlay', pz.paused && pz.pauseUi && !!m && m.open && hit && s.room === 'outbox' && !s.paused && !s.pauseUi && !m2.open && !s.timePaused, 'paused ' + JSON.stringify(pz) + ' opened ' + JSON.stringify(m) + ' hit ' + hit + ' ' + JSON.stringify(s));
+
+    // while paused: arrows + Enter
+    await pg.keyboard.press('Escape'); await sleep(500); const pz2 = await st();
+    await pg.keyboard.press('F1'); await sleep(400); m = await menu2();
+    const st3 = await steerTo('The real office', F2L);
+    await pg.keyboard.press('Enter'); await sleep(600); s = await landed('office'); m2 = await menu2();
+    ok('dev level select: from the pause menu, arrows + real Enter jump to the office and clear the pause overlay', st3 && pz2.paused && !!m && m.open && s.room === 'office' && !s.paused && !s.pauseUi && !m2.open, 'paused ' + JSON.stringify(pz2) + ' ' + JSON.stringify(s));
+    await c2.close();
+  }
   ok('dev level select: no console errors', errs.length === 0, errs.slice(0, 4).join(' | '));
   await ctx.close();
 }

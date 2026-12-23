@@ -291,6 +291,7 @@ export class GameScene extends Phaser.Scene {
     this.endTimer?.remove(false);
     this.endScreen?.destroy(); this.endScreen = undefined; this.endLinesText = undefined;
     this.cutscene = null; this.busy = false; this.paused = false; this.transitioning = false; this.dying = false;
+    this.pauseUi?.destroy(); this.pauseUi = null;   // a jump from the pause menu leaves no pause overlay behind
     this.introPending = false; this.devFrozen = false; this.tweens.resumeAll(); this.time.paused = false; this.anims.resumeAll();
     this.devEnd = end;
     this.save = loadSave(); recomputeGrowth(this.save);   // the jump wrote the dev slot
@@ -2870,23 +2871,68 @@ export class GameScene extends Phaser.Scene {
     if (!this.paused) { this.pauseUi?.destroy(); this.pauseUi = null; this.tweens.resumeAll(); this.time.paused = false; return; }
     this.tweens.pauseAll(); this.time.paused = true;
     if (!this.save.tutorials.includes('pause')) { this.save.tutorials.push('pause'); writeSave(this.save); }
-    const c = this.add.container(0, 0).setScrollFactor(0).setDepth(7000);
+    const c = this.add.container(0, 0).setScrollFactor(0).setDepth(8000);   // above the top room-name card (7600), below the dev level select (9500)
     c.add(this.add.rectangle(640, 360, 1280, 720, 0x04080c, 0.86).setInteractive());
     const T = (x: number, y: number, s: string, size: number, col: string, w = 500, fam = 'JetBrains Mono') => { const t = this.add.text(x, y, s, { fontFamily: fam, fontSize: `${size}px`, fontStyle: w >= 700 ? 'bold' : 'normal', color: col, lineSpacing: 6 }); c.add(t); return t; };
-    T(120, 90, '~/paused', 14, C.dim); T(120, 112, this.room.title, 26, C.inkBright, 700);
-    const resume = T(120, 180, '  resume', 18, C.inkBright, 700); resume.setBackgroundColor('rgba(120,228,232,0.18)').setInteractive({ useHandCursor: true }).on('pointerdown', () => this.togglePause());
-    const wipe = T(120, 214, '  new game (wipe save)', 18, C.dim).setInteractive({ useHandCursor: true }); wipe.on('pointerdown', () => { wipeSave(); this.save = freshSave(); this.togglePause(); this.buildRoom('office'); });
+    // GB-16: a structured pause screen: framed card, header, action buttons, then two panels (controls | unsent.txt)
+    const panel = (x: number, y: number, w: number, h: number, fill: number, a: number, stroke = 0.22) => { const g = this.add.rectangle(x, y, w, h, fill, a).setOrigin(0).setStrokeStyle(1, 0x78e4e8, stroke); c.add(g); return g; };
+    panel(56, 32, 1168, 656, 0x071016, 0.95, 0.28);
+    T(88, 52, '~/paused', 13, C.dim, 400, 'IBM Plex Mono');
+    T(88, 72, this.room.title, 28, C.inkBright, 700);
+    const button = (x: number, y: number, w: number, label: string, primary: boolean) => {
+      const bg = panel(x, y, w, 40, primary ? 0x123038 : 0x0b1a22, primary ? 0.95 : 0.9, primary ? 0.7 : 0.28).setInteractive({ useHandCursor: true });
+      const tx = this.add.text(x + w / 2, y + 20, label, { fontFamily: 'JetBrains Mono', fontSize: '16px', fontStyle: 'bold', color: primary ? C.inkBright : C.ink }).setOrigin(0.5);
+      c.add(tx);
+      bg.on('pointerover', () => bg.setStrokeStyle(1.5, 0x78e4e8, 0.9));
+      bg.on('pointerout', () => bg.setStrokeStyle(1, 0x78e4e8, primary ? 0.7 : 0.28));
+      return { bg, tx };
+    };
+    button(88, 122, 160, 'resume', true).bg.on('pointerdown', () => this.togglePause());
+    button(262, 122, 262, 'new game (wipe save)', false).bg.on('pointerdown', () => { wipeSave(); this.save = freshSave(); this.togglePause(); this.buildRoom('office'); });
     const rm = !!this.save.settings?.reduceMotion;
-    const rmT = T(620, 180, `  reduce motion   ${rm ? 'ON' : 'OFF'}`, 18, rm ? C.inkBright : C.dim, 700).setInteractive({ useHandCursor: true });
-    rmT.on('pointerdown', () => { this.setReduceMotion(!this.save.settings?.reduceMotion); this.togglePause(); this.togglePause(); });
-    T(620, 206, '  camera holds still: no drift, push-ins or glitch', 12, C.faint, 400, 'IBM Plex Mono');
-    T(120, 270, 'controls', 14, C.cyan, 700);
-    T(120, 296, ['keyboard / mouse', '  move      WASD / arrows', '  dash      SPACE / SHIFT / K', '  take      hold E  (a word, the cursor)', '  read      R  (notes, letters, things)', '  talk      E  (next line)', '  throw     F  (the word in hand)', '  cursor    F send \u00b7 \u2190 \u2192 pick \u00b7 Q home', '  type      J / left click (3-hit combo)', '  backspace attack during a dash', '  select    hold J / mouse (drag aim)', '  paste     J after a perfect dodge', '  root      G (once per fight)', '  skip      hold X (seen cutscenes)', '  menu      ESC / P', '  debug     ?debug in URL'].join('\n'), 15, C.ink, 400, 'IBM Plex Mono');
-    T(620, 296, ['touch', '  move      drag on the left half', '  dash      DASH button', '  read      READ button', '  swap      drag the word chip onto', '            a plate (or READ at it)', '  type      TYPE button', '  backspace TYPE during a dash', '  select    hold TYPE', '  paste     TYPE after a perfect dodge', '  rewrite   READ a sign in combat', '  root      ROOT button', '  skip      hold top-right', '  menu      tap "esc menu"'].join('\n'), 15, C.ink, 400, 'IBM Plex Mono');
-    // art-v8 journal: the lost lines, in the order of the floor
-    T(120, 548, `unsent.txt  ${this.save.lines.length}/${LINES.length}`, 14, C.lamp, 700);
-    T(120, 570, LINES.map((l, i) => this.save.lines.includes(l.id) ? `  ${i + 1}  ${l.text}` : `  ${i + 1}  ${'\u2591'.repeat(18)}`).join('\n'), 13, C.ink, 400, 'IBM Plex Mono').setWordWrapWidth(980);
-    T(820, 680, '"Beta, eat properly."', 13, C.faint, 400, 'IBM Plex Mono');
+    const rmB = button(880, 122, 288, 'reduce motion    ' + (rm ? 'ON' : 'OFF'), rm);
+    rmB.tx.setColor(rm ? C.inkBright : C.dim);
+    rmB.bg.on('pointerdown', () => { this.setReduceMotion(!this.save.settings?.reduceMotion); this.togglePause(); this.togglePause(); });
+    T(881, 170, 'camera holds still: no drift, push-ins or glitch', 12, C.faint, 400, 'IBM Plex Mono');
+
+    // controls panel (left)
+    panel(88, 204, 540, 452, 0x050e14, 0.9);
+    T(110, 220, 'controls', 13, C.cyan, 700, 'IBM Plex Mono');
+    T(110, 246, 'keyboard / mouse', 13, C.dim, 700, 'IBM Plex Mono');
+    const keys: [string, string][] = [
+      ['move', 'WASD / arrows'],
+      ['dash', 'SPACE / SHIFT / K'],
+      ['attack', 'J / click   (3-hit + bolt combo)'],
+      ['take / talk', 'E   (hold E to take a word)'],
+      ['read', 'R'],
+      ['throw / cursor', 'F   send \u00b7  \u2190 \u2192 pick  \u00b7  Q home'],
+      ['root', 'G   (once per fight)'],
+      ['skip', 'hold X   (seen cutscenes)'],
+      ['menu', 'ESC / P'],
+    ];
+    keys.forEach(([k, v], i) => { const y = 274 + i * 27; T(110, y, k, 15, C.dim, 400, 'IBM Plex Mono'); T(262, y, v, 15, C.ink, 400, 'IBM Plex Mono'); });
+    c.add(this.add.rectangle(110, 528, 496, 1, 0x78e4e8, 0.16).setOrigin(0));
+    T(110, 540, 'touch', 13, C.dim, 700, 'IBM Plex Mono');
+    T(110, 564, 'move   drag on the left half', 13, C.ink, 400, 'IBM Plex Mono');
+    T(110, 586, 'TYPE / DASH / READ / ROOT buttons on the right', 13, C.ink, 400, 'IBM Plex Mono');
+    T(110, 608, 'hold READ to take  \u00b7  drag a word chip to swap', 13, C.ink, 400, 'IBM Plex Mono');
+    T(110, 630, 'menu   tap "esc"      skip   hold top-right', 13, C.ink, 400, 'IBM Plex Mono');
+
+    // unsent.txt panel (right): one row per lost line, found lines in full, missing ones as a quiet bar
+    panel(652, 204, 516, 452, 0x050e14, 0.9);
+    T(674, 220, 'unsent.txt', 13, C.lamp, 700, 'IBM Plex Mono');
+    T(1146, 220, this.save.lines.length + ' / ' + LINES.length, 13, C.lamp, 700, 'IBM Plex Mono').setOrigin(1, 0);
+    const rowH = Math.min(25, Math.floor(392 / Math.max(1, LINES.length)));
+    LINES.forEach((l, i) => {
+      const y = 252 + i * rowH;
+      const got = this.save.lines.includes(l.id);
+      T(674, y, String(i + 1).padStart(2, '0'), 13, got ? C.lamp : C.faint, 400, 'IBM Plex Mono');
+      if (got) {
+        const t = T(710, y, l.text, 13, C.ink, 400, 'IBM Plex Mono');
+        for (let size = 13; t.width > 436 && size > 9; size--) t.setFontSize(size - 1);   // long lines shrink to stay inside the panel
+      } else c.add(this.add.rectangle(710, y + 9, 300, 6, 0x1b323c, 0.85).setOrigin(0, 0.5));
+    });
+    T(1168, 668, '"Beta, eat properly."', 12, C.faint, 400, 'IBM Plex Mono').setOrigin(1, 0);
     this.pauseUi = c;
   }
 

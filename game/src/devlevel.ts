@@ -196,7 +196,9 @@ export function showMenu(scene: Phaser.Scene) {
     r.box.setFillStyle(0x78e4e8, on ? 0.08 : 0).setStrokeStyle(on ? 1.5 : 1, 0x78e4e8, on ? 0.7 : 0.25);
     r.lab.setColor(on ? C.inkBright : C.ink); r.car.setText(on ? '>' : ' ');
   });
-  const go = () => { const j = JUMPS[cursor]; sfx('key'); closeMenu(); if (host === scene) jumpTo(scene, j.id); };
+  // closeMenu() clears `host`, so remember the scene first: checking `host === scene` after closing never jumped
+  // (clicking a level or pressing Enter only closed the menu).
+  const go = () => { const j = JUMPS[cursor]; const from = host ?? scene; sfx('key'); closeMenu(); jumpTo(from, j.id); };
   paint();
   const kb = scene.input.keyboard;
   if (kb) {
