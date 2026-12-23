@@ -152,6 +152,18 @@ if HEAD_ROUND > 0:
         cs = o.modifiers.new('round', 'CAST'); cs.cast_type = 'SPHERE'; cs.factor = HEAD_ROUND / 100; cs.object = ctr; cs.use_transform = False
         cs.use_radius_as_size = True; cs.radius = 0.5 * min(hi[i] - lo[i] for i in range(3))   # the face planes stay put; only the corners pull in
         for p in o.data.polygons: p.use_smooth = True
+# GB-17: gentle side-head rounding by bevelling the head box's edges instead of casting it to a sphere (the sphere cast
+# pulled the face plane into a ball and swallowed the glasses / ear). A bevel only cuts the sharp corners back, so the flat
+# side of the face, the glasses, ear, earring and bun stay exactly where they are; smooth shading softens the cut corners.
+HEAD_BEVEL = float(os.environ.get('HEAD_BEVEL', '0.10'))   # bevel width in head units (0 = off); GB-17 ships 0.10 in the E/W rows
+if HEAD_BEVEL > 0:
+    for o in [o for o in arm.children if o.type == 'MESH' and o.name.startswith('head-mesh')]:
+        import bmesh
+        bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bm.to_mesh(o.data); bm.free()   # the Kenney head is loose triangles: weld so the bevel sees real edges
+        o.data.update()
+        bv = o.modifiers.new('bevel', 'BEVEL'); bv.width = HEAD_BEVEL; bv.segments = int(os.environ.get('HEAD_BEVEL_SEG', '4'))
+        bv.limit_method = 'ANGLE'; bv.angle_limit = R(30); bv.harden_normals = False
+        for p in o.data.polygons: p.use_smooth = True
 LIFT = 0.176*(LEG_K - 1); arm.location.z += LIFT
 # art-v10: contact shadow / AO on a shadow-catcher floor (baked into the sprite alpha)
 bpy.ops.mesh.primitive_circle_add(vertices=48, radius=0.34, fill_type='NGON'); flo = bpy.context.object; flo.is_shadow_catcher = True
