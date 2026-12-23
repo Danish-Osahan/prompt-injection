@@ -197,7 +197,13 @@ export async function corridorSoftlock(browser, { ok, st, pi, waitFor, URL_ }) {
   ({ ctx, page } = await fresh());
   let m2 = await me();
   ok('softlock M: holding E at the switch took ON and did not read the floor note beside it', !m2.lines.includes('c_line'), JSON.stringify(m2.lines));
-  await pi(page, 'teleport', 236, 262); await sleep(150); await page.keyboard.down('e'); await sleep(400); await page.keyboard.up('e'); await sleep(200); m2 = await me();
+  // GB-19: the floor note (c_line) now lies on the open hall floor at (150, 392), well away from the switch in the left alcove
+  { const d = await page.evaluate(() => { const g = window.__game.scene.getScene('game'); const n = g.plates.find(p => p.def.id === 'c_line').def, w = g.plates.find(p => p.def.id === 'c_switch').def;
+      const amb = g.amb.filter(a => a.def.name === 'line').map(a => [a.spr.x, a.spr.y]);
+      return { sprite: Math.hypot(n.sx - w.sx, n.sy - w.sy), reach: Math.hypot(n.x - w.x, n.y - w.y), n: [n.sx, n.sy], amb }; });
+    ok('GB-19: the corridor floor note and the switch are separated (>= 100 px apart, sprites and reach points)', d.sprite >= 100 && d.reach >= 100, JSON.stringify(d));
+    ok('GB-19: the rendered lost-line strip moved with the floor note (no leftover paper in the switch alcove)', d.amb.length > 0 && d.amb.every(([x, y]) => Math.hypot(x + 24 - d.n[0], y + 6.5 - d.n[1]) < 4), JSON.stringify(d)); }
+  await pi(page, 'teleport', 150, 404); await sleep(150); await page.keyboard.down('e'); await sleep(400); await page.keyboard.up('e'); await sleep(200); m2 = await me();
   ok('softlock M: E on the floor note does nothing', !m2.lines.includes('c_line') && !m2.toast, JSON.stringify(m2));
   await page.keyboard.press('r'); await sleep(350); m2 = await me();
   ok('softlock M: R reads the floor note (card open, line kept)', m2.lines.includes('c_line') && m2.toast, JSON.stringify(m2));

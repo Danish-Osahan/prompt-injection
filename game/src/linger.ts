@@ -83,7 +83,7 @@ export const LINGER: Record<RoomId, Linger> = {
       look('c_frames', 566, 276, 566, 362, 'Three staff portraits. Nobody filled in the faces.', 'staff.faces', '"[NAME]"'),
       look('c_door', 1210, 330, 1180, 600, 'The exit. No handle on this side, just a guard.', 'exit.handle', 'NONE'),
       look('c_scuff', 940, 430, 930, 460, 'Scuffs on the floor, in a line. Something paced here for years.', 'guard.route', '"door -> door"'),
-      line('c_line', 236, 256, 248, 300, L('c_line')),
+      line('c_line', 150, 392, 150, 404, L('c_line')),   // GB-19: moved down onto the open hall floor, clear of the switch in the left alcove
       line('c_line2', 500, 420, 510, 430, L('c_line2')),
       line('c_line3', 1080, 500, 1070, 520, L('c_line3')),
     ],
