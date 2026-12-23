@@ -83,14 +83,14 @@ async function office9(browser, legacy = false) {
   ok(T + ' camera: inspect pushes in', o.mode === 'inspect' && o.zoom > o.playZoom * 1.05, `zoom ${o.zoom} play ${o.playZoom.toFixed(3)}`);
   await shot(page, (legacy ? 'v11-' : 'v9-') + '03-inspect-push-in');
   await waitFor(page, s => s.office9.mode === 'play', 8000);
-  // rendered close-up + code vision inside it
+  // rendered close-up (GB-15: code vision is removed, holding E inside it must not change the card)
   await pi(page, 'read', 'o_kabir'); o = (await waitFor(page, s => s.office9.card === 'kabir' && s.office9.cardA > 0.95, 8000)).office9;
   ok(T + ' close-up: inspecting Kabir\'s note cuts to its rendered close-up', o.card === 'kabir' && o.cardA > 0.95, JSON.stringify({ card: o.card, a: o.cardA }));
   { const seen = new Set([o.ph]); const t0 = Date.now(); while (Date.now() - t0 < 4000 && o.ph !== 'still') { o = await o9(); seen.add(o.ph); await sleep(60); }
   ok(T + ' close-up: one continuous shot (approach -> dissolve -> rendered dolly -> still)', o.ph === 'still' && seen.has('dolly'), [...seen].join('>')); }
   await shot(page, (legacy ? 'v11-' : 'v9-') + '04-kabir-close');
-  await page.keyboard.down('e'); o = (await waitFor(page, s => s.office9.cardCode > 0.9, 4000)).office9; await shot(page, (legacy ? 'v11-' : 'v9-') + '04b-kabir-close-code'); await page.keyboard.up('e');
-  ok(T + ' close-up: code vision shows that object\'s code line on the card', o.cardCode > 0.9 && o.cardLine === 'kabir.note = "miss you";', o.cardLine);
+  await page.keyboard.down('e'); await sleep(900); o = (await o9()); s = await st(page); await shot(page, (legacy ? 'v11-' : 'v9-') + '04b-kabir-close-hold-e'); await page.keyboard.up('e');
+  ok(T + ' close-up: no code vision while holding E (no code plate, no code line)', o.cardCode < 0.01 && !s.codeView && s.codeLines.length === 0, JSON.stringify({ card: o.card, cardCode: o.cardCode, codeView: s.codeView }));
   await sleep(300); await input.move(0, 1); await sleep(250); await input.stop(); o = (await waitFor(page, s => !s.office9.card && s.office9.mode === 'play', 4000)).office9;
   ok(T + ' close-up: moving returns smoothly to play', !o.card && o.mode === 'play', `${o.card} ${o.mode}`);
   // the phone beat: tight on Noor, she looks at her phone, then the card
@@ -114,10 +114,10 @@ async function office9(browser, legacy = false) {
   await pi(page, 'read', 'o_photo'); o = (await waitFor(page, s => s.office9.card === 'photo_up' && s.office9.cardA > 0.95, 8000)).office9; await shot(page, (legacy ? 'v11-' : 'v9-') + '08b-photo-up-close');
   ok(T + ' close-up: the flipped photo has its own face-up close-up', o.card === 'photo_up');
   await pi(page, 'o9', 'closeCard'); await sleep(400);
-  // claim: code vision near the monitor reveals DENIED and the monitor stays red
+  // GB-15: holding E near the monitor never swaps the room to the code-vision wireframe
   await pi(page, 'teleport', 990, 642); await sleep(900);
-  await page.keyboard.down('e'); s = await waitFor(page, s => (legacy || s.office9.vars.claim > 0.5) && s.codeView, 5000); await sleep(400); await shot(page, (legacy ? 'v11-' : 'v9-') + '09-code-vision-new-angle'); await page.keyboard.up('e');
-  ok(T + ' code vision: perspective wireframe + code lines anchored at the new angle', s.codeView && s.codeLines.includes('claim.status = DENIED;') && s.codeLines.length >= 4, s.codeLines.join(' | '));
+  await page.keyboard.down('e'); await sleep(1200); s = await st(page); await shot(page, (legacy ? 'v11-' : 'v9-') + '09-monitor-hold-e'); await page.keyboard.up('e');
+  ok(T + ' no code vision: holding E at the monitor keeps the normal room art (no wireframe, no code lines)', !s.codeView && s.codeLines.length === 0, `codeView ${s.codeView} lines ${s.codeLines.length}`);
   if (!legacy) { o = (await waitFor(page, s => s.office9.vars.claim > 0.98, 4000)).office9; await sleep(500); await shot(page, (legacy ? 'v11-' : 'v9-') + '10-claim-red');
   ok(T + ' swap visuals: claim.status DENIED turns the monitor red after the reveal', o.vars.claim > 0.98); }
   // Noor reacts: gaze toward the nearest inspectable, idles after a few seconds
@@ -242,8 +242,9 @@ async function linger(browser) {
   ok('linger: toys only swap with toys', !(await pi(page, 'swap', 'o_rain', 'o_coffee')));
   await pi(page, 'teleport', 420, 520); await sleep(300); await page.keyboard.down('d'); await sleep(60); await page.keyboard.press('Space'); await sleep(110);
   await page.screenshot({ path: `${SHOTS}linger-dash-hair.png` }); await page.keyboard.up('d'); await sleep(900);
-  await page.keyboard.down('e'); await sleep(650); s = await st(page); await shot(page, 'linger-wire-noor'); await page.keyboard.up('e');
-  ok('code view: Noor ghost is a wireframe sheet', (s.ghostTex ?? '').endsWith('_wire'), s.ghostTex);
+  await page.keyboard.down('e'); await sleep(650); s = await st(page); await shot(page, 'linger-hold-e-noor'); await page.keyboard.up('e');
+  // GB-15: code vision is removed, so holding E never draws Noor's wireframe ghost sheet
+  ok('no code vision: holding E draws no wireframe ghost of Noor and keeps the normal room art', !s.ghostTex && !s.codeView && s.codeLines.length === 0, `ghost ${s.ghostTex} codeView ${s.codeView} lines ${s.codeLines.length}`);
   ok('linger: zero console errors', log.errors.length === 0, log.errors.slice(0, 5).join(' | '));
   await ctx.close();
 }
@@ -993,12 +994,12 @@ async function mobile(browser) {
   const geo = await page.evaluate(() => { const c = document.querySelector('canvas').getBoundingClientRect(); const sc = window.__game.scene.getScene('game'); const b = sc.hud.path.getBounds(); return { sx: window.scrollX, vv: window.visualViewport ? window.visualViewport.offsetLeft : 0, cl: c.left, cw: c.width, hx: b.x, hv: sc.hud.path.visible && sc.hud.title.visible }; });
   ok('mobile: HUD not clipped after a touch drag-swap (no page pan, HUD inside the canvas)', geo.sx === 0 && geo.vv === 0 && geo.cl >= 0 && geo.hx >= 20 && geo.hv, JSON.stringify(geo));
   await shot(page, 'mobile-03-hub-open');
-  // hold READ (touch) = code view
+  // GB-15: holding READ (touch) no longer opens code vision
   const rb = await toPage(1178, 392);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: rb.x, y: rb.y, id: 9 }] }); await sleep(650); s = await st(page);
-  await shot(page, 'mobile-04-hold-read-code');
+  await shot(page, 'mobile-04-hold-read');
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(200);
-  ok('mobile: holding READ opens code vision', s.codeView, `codeView ${s.codeView}`);
+  ok('mobile: holding READ keeps the normal room art (code vision removed)', !s.codeView && s.codeLines.length === 0, `codeView ${s.codeView}`);
   ok('mobile: zero console errors', log.errors.length === 0, log.errors.slice(0, 5).join(' | '));
   await ctx.close();
 }

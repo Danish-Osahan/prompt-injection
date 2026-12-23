@@ -358,4 +358,24 @@ export async function mailroom(browser, { ok, st, pi, waitFor, URL_ }) {
   ok('inbox softlock: dying mid-fight keeps phase 2 and puts PAPA back', s.room === 'inbox' && s.mail.boss.phase === 2 && (s.mail.carried ?? null) === null && words(s, 'm_env') === 'ENVELOPE SAYS PAPA', info(s) + ' phase ' + s.mail?.boss?.phase);
   ok('inbox: no console errors in the attack run', errs5.length === 0, errs5.slice(0, 4).join(' | '));
   await e5.ctx.close();
+
+  // GB-15: code vision is removed from every level. Holding E or R never swaps a room to its wireframe code plate.
+  {
+    const errs6 = []; const { ctx, page } = await fresh(errs6);
+    const bad = [], seen = [];
+    for (const room of ['office', 'hub', 'corridor', 'archive', 'arena', 'message', 'stairwell', 'sorting', 'deadletter', 'outbox', 'inbox']) {
+      await pi(page, 'goto', room); await sleep(2000); await clear(page);
+      for (const k of ['e', 'r']) {
+        await page.keyboard.down(k); await sleep(900);
+        const r = await page.evaluate(() => { const sc = window.__game.scene.getScene('game'); const st = sc.getTestState(); const plates = sc.children.list.filter(o => o.texture && /code/.test(o.texture.key) && o.visible && o.alpha > 0.05).map(o => o.texture.key); return { room: st.room, cv: st.codeView, on: sc.words.codeOn, lines: st.codeLines.length, plates, scale: sc.timeScale }; });
+        seen.push(room + '/' + k);
+        if (r.cv || r.on || r.lines || r.plates.length || r.scale < 1) bad.push(room + '/' + k + ' ' + JSON.stringify(r));
+        await shot(page, 'nocode-' + room + '-' + k);
+        await page.keyboard.up(k); await sleep(500);
+      }
+    }
+    ok('code vision removed: holding E or R keeps the normal room art in every level (Office to the Inbox)', bad.length === 0 && seen.length === 22, bad.join(' | ') || seen.length + ' holds');
+    ok('code vision removed: no console errors', errs6.length === 0, errs6.slice(0, 4).join(' | '));
+    await ctx.close();
+  }
 }

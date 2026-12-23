@@ -181,7 +181,7 @@ export class Office9 {
     if (!this.legacy) return OFFICE9.view.anchors[id] ?? null;
     const p = this.s.plateById(id); return p ? [p.def.sx, p.def.sy] : null;
   }
-  closeMeta(name: string): { img: string; code: string; dolly?: string[]; cx?: number; cy?: number; w?: number; k?: number[] } | undefined { return (this.legacy ? OFFICE8C.close : OFFICE9.close)[name]; }
+  closeMeta(name: string): { img: string; dolly?: string[]; cx?: number; cy?: number; w?: number; k?: number[] } | undefined { return (this.legacy ? OFFICE8C.close : OFFICE9.close)[name]; }
   winPts(): number[][] { return this.legacy ? [[765, 78], [1155, 78], [1155, 204], [765, 204]] : OFFICE9.view.window; }
   /** render-time parallax: each layer is placed relative to the camera centre by its depth factor */
   parallax() {
@@ -217,7 +217,7 @@ export class Office9 {
     const s = this.s, a = this.anchor(id)!; if (!s.plateById(id)) return;
     const c = this.closeMeta(name)!, P = this.px;
     this.dolly = (c.dolly ?? []).map((_, k) => `${P}d_${name}_${k}`).filter(k => s.textures.exists(k)); this.holdK = c.k ?? [];
-    this.cardStill.setTexture(P + 'c_' + name).setAlpha(0); this.cardCode.setTexture(P + 'c_' + name + '_code').setAlpha(0); this.fit(this.cardStill); this.fit(this.cardCode);
+    this.cardStill.setTexture(P + 'c_' + name).setAlpha(0); this.fit(this.cardStill); this.fit(this.cardCode);
     this.cardOn = name; this.cardPlate = id; this.cardT = 0; this.phT = 0;
     const L = s.plateById(id)!.codeLine(); this.cardLine.setText(`${L.lhs}${L.val};`);
     this.cardTw?.stop(); this.card.setVisible(true).setAlpha(0);

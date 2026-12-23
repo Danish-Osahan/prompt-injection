@@ -2944,7 +2944,7 @@ export class GameScene extends Phaser.Scene {
       this.handT += dt; const src = this.plateById(this.hand.from);
       if (this.handT > 12 || (src && Math.hypot(src.def.sx - this.x, src.def.sy - this.y) > 420)) { src?.setOpts({ ...src.opts, selected: false }); this.hand = null; }
     } else this.handT = 0;
-    this.timeScale = this.rewriteT > 0 || (this.words.codeOn && this.inCombat()) ? 0.25 : 1;
+    this.timeScale = this.rewriteT > 0 ? 0.25 : 1;   // REWRITE bullet time only (code-vision slow-mo removed, GB-15)
     this.slowVeil?.setVisible(this.timeScale < 1);
     let edt = dt * this.timeScale;
     if (this.hitStopT > 0) { this.hitStopT -= dt; edt = 0; if (this.hitStopT <= 0) this.noor.anims.resume(); }
@@ -3103,7 +3103,7 @@ export class GameScene extends Phaser.Scene {
     }
     // E takes: in the legacy (non-steal) rooms it picks a word up or swaps it. Steal rooms take on the E hold (StealPlay).
     if (control && f.interact && !this.composer && !this.stealOn()) this.interact();
-    this.words.update(dt, this.stealOn() ? false : f.interactHeld);
+    this.words.update(dt);
     this.drawLitMask();
     this.updateLinger(dt, Math.hypot(this.x - ox, this.y - oy) > 0.5 || Math.hypot(mx, my) > 0.1 || f.interactHeld);
     this.clar?.update(dt, moving || Math.hypot(mx, my) > 0.1);
@@ -3115,7 +3115,6 @@ export class GameScene extends Phaser.Scene {
     this.mail?.update(dt);
     if (this.office) {
       this.office.update(dt, moving || Math.hypot(mx, my) > 0.1, mx, my, control && f.interact);
-      if (this.words.codeA > 0.5 && this.words.codeLines.some(l => l.plate.def.id === 'o_monitor')) this.office.claim(false);
     }
     if (this.birth?.playing) this.birth.t += dt;
     this.updateEnemies(edt);

@@ -1,12 +1,10 @@
-// Locked hybrid word system (2 Nov 2026):
-//   normal view  = subtitle CAPTIONS (screenplay line about the nearest 1-2 objects, swappable words are chips),
-//   hold READ    = full CODE VISION (teal wireframe plate + one code line per object, swap between any lines),
-//   lens secrets = a hidden line that only shows inside a small lens around Noor while READ is held nearby.
+// Word system:
+//   normal view = subtitle CAPTIONS (screenplay line about the nearest 1-2 objects, swappable words are chips).
+//   GB-15: code vision (hold READ = teal wireframe plate + code lines) and its lens secrets are removed from every level.
 import Phaser from 'phaser';
 import tokens from './tokens.json';
 import type { GameScene } from './game';
 import type { Plate } from './plate';
-import { writeSave } from './save';
 
 const C = tokens.color;
 const hex = (s: string) => parseInt(s.slice(1), 16);
@@ -42,7 +40,7 @@ export class WordUI {
   secretText: Phaser.GameObjects.Text | null = null; secret: Plate | null = null; revealT = 0; lensA = 0;
   lens = { x: 0, y: 0, r: 130 };
 
-  quiet = false;   // art-v11 clarity office: no caption rows / chips / heading here (the Clarity layer owns the one line); code vision stays
+  quiet = false;   // art-v11 clarity office: no caption rows / chips / heading here (the Clarity layer owns the one line); no code vision
   pil!: Phaser.GameObjects.Graphics;
   constructor(private s: GameScene) {
     const sc = s;
@@ -63,27 +61,8 @@ export class WordUI {
     const s = this.s; this.key = ''; this.codeKey = ''; this.override = null; this.secret = null; this.revealT = 0; this.held = 0; this.codeA = 0; this.codeOn = false; this.lensA = 0;
     this.clearLine(); this.clearCode();
     this.heading.setText(s.room.heading);
-    // code view layers (room objects: destroyed by clearRoom via s.objs)
-    const v9 = !!s.vm;   // art-v9 office: the code plate is the perspective wireframe, in view space
-    this.codeBk = s.add.rectangle(v9 ? -200 : 0, v9 ? -200 : 0, v9 ? 1700 : 1280, v9 ? 1200 : 720, 0x02080c, 1).setOrigin(0).setDepth(DC - 1).setAlpha(0); s.objs.push(this.codeBk);
-    this.codeImg = s.add.image(v9 ? -80 : 0, v9 ? -45 : 0, '__WHITE').setOrigin(0).setDepth(DC).setAlpha(0); s.objs.push(this.codeImg);
-    this.codeG = s.add.graphics().setDepth(DC + 6); s.objs.push(this.codeG);
-    for (const o of [this.codeBk, this.codeImg, this.codeG, ...this.hl]) s.vs.add(o);
-    // code-vision Noor: the line-art sheets (art-v8 wire8.py: same frames as her real sheets, so animation stays in sync)
-    this.ghost = s.add.sprite(0, 0, s.textures.exists('noor_idle_wire') ? 'noor_idle_wire' : 'noor_idle').setOrigin(96 / 192, 160 / 192).setDepth(DC + 5).setAlpha(0); s.objs.push(this.ghost);
-    if (!s.textures.exists('noor_idle_wire')) this.ghost.setTint(hex(C.cyan)).setTintMode(Phaser.TintModes.HARD_LIGHT);
-    this.noorLine = s.add.text(0, 0, '', { fontFamily: 'JetBrains Mono', fontSize: '14px', fontStyle: 'bold', color: C.coral }).setOrigin(0.5, 0).setDepth(DC + 8).setAlpha(0); s.objs.push(this.noorLine);
-    this.noorLine.setText('noor.shadow = null;');
-    if (!s.textures.exists('lensdark')) this.lensTex = s.textures.createCanvas('lensdark', 1280, 720); else this.lensTex = s.textures.get('lensdark') as Phaser.Textures.CanvasTexture;
-    this.lensImg = s.add.image(0, 0, 'lensdark').setOrigin(0).setDepth(DC + 20).setAlpha(0); s.objs.push(this.lensImg);
-    this.lensRim = s.add.graphics().setDepth(DC + 22); s.objs.push(this.lensRim);
-    this.secretText = s.add.text(0, 0, '', { fontFamily: 'JetBrains Mono', fontSize: '17px', fontStyle: 'bold', color: C.fern, backgroundColor: 'rgba(20,6,22,0.8)', padding: { x: 8, y: 4 } }).setOrigin(0.5).setDepth(DC + 21).setAlpha(0); s.objs.push(this.secretText);
   }
 
-  codeState() {
-    const s = this.s, f = s.flags, id = s.room.id;
-    return id === 'corridor' ? (f.lit ? 'lit' : 'dark') : id === 'hub' ? 'open' : 'base';
-  }
   /** lore read / secret found: show its text as the caption for a moment */
   showLore(p: Plate, text: string) { this.override = { id: p.def.id, text, until: this.s.t + Math.max(4, text.length * 0.06) }; this.key = ''; }
 
@@ -194,11 +173,10 @@ export class WordUI {
     }
   }
 
-  update(dt: number, readHeld: boolean) {
+  update(dt: number, _readHeld = false) {
     // Steal / Impact Lab: fully disable old word system (no READ, chips, captions)
     if (this.s.impactLab?.stealMode || this.s.impactLab?.on) {
       this.held = 0; this.codeOn = false;
-      if (this.codeA > 0) { this.codeA = 0; this.clearCode(); this.codeBk?.setAlpha(0); this.codeImg?.setAlpha(0); this.ghost?.setAlpha(0); this.noorLine?.setAlpha(0); }
       this.heading.setVisible(false); this.chipG.setVisible(false); this.pil.setVisible(false);
       this.bar.setVisible(false);
       return;
@@ -211,9 +189,9 @@ export class WordUI {
       if (this.key !== 'quiet') { this.key = 'quiet'; this.clearLine(); }
       for (const p of s.plates) p.setFocus(false);
       this.hl.forEach(im => im.setAlpha(0));
-      this.chipG.setVisible(vis && this.codeA > 0.05); this.drawChips();
+      this.chipG.setVisible(false); this.drawChips();
       for (const p of s.plates) p.glowT = Math.max(0, p.glowT - dt);
-      this.updateCode(dt, readHeld); return;
+      return;
     }
     // subjects + highlight
     this.subjects = this.pickSubjects();
@@ -231,115 +209,21 @@ export class WordUI {
     this.drawChips();
     this.hl.forEach((im, i) => {
       const p = this.subjects[i];
-      if (!p || this.codeA > 0.5) { im.setAlpha(Math.max(0, im.alpha - dt * 4)); return; }
+      if (!p) { im.setAlpha(Math.max(0, im.alpha - dt * 4)); return; }
       const col = p.glowT > 0 ? p.glowCol : p.def.slot >= 0 ? C.state : C.lamp;
       im.setPosition(p.container.x, p.container.y).setTint(hex(col)).setScale(i === 0 ? 1.05 : 0.8, i === 0 ? 0.8 : 0.6)
         .setAlpha((i === 0 ? 0.22 : 0.1) + (p.glowT > 0 ? 0.3 : 0) + 0.05 * Math.sin(s.t * 3));
     });
     for (const p of s.plates) p.glowT = Math.max(0, p.glowT - dt);
-    this.updateCode(dt, readHeld);
   }
 
-  // ---------------- code view ----------------
+  // ---------------- code vision (removed, GB-15) ----------------
+  /** Code vision is gone from every level: nothing swaps the room to a wireframe plate, draws code lines or opens the lens. */
   clearCode() {
     for (const o of this.codeObjs) o.destroy(); this.codeObjs = []; this.codeLines = [];
     for (const c of this.chips.filter(c => c.where === 'code')) c.zone.destroy();
     this.chips = this.chips.filter(c => c.where !== 'code');
   }
-  private buildCode() {
-    const s = this.s; this.clearCode();
-    // rules (puzzle words) always show; story objects only near Noor, so code vision reads as a discovery, not a wall of text
-    const ps = s.plates.filter(p => p.visible && p.def.kind !== 'secret' && (p.def.kind === 'rule' || p.def.kind === 'fixed' || p.def.kind === 'unlock' || Math.hypot(p.def.x - s.x, p.def.y - s.y) < 380));
-    const placed: Phaser.Geom.Rectangle[] = [];
-    for (const p of ps.sort((a, b) => a.container.y - b.container.y)) {
-      const L = p.codeLine();
-      const mk = (str: string, col: string) => { const t = s.add.text(0, 0, str, { fontFamily: 'JetBrains Mono', fontSize: '15px', fontStyle: 'bold', color: col }).setOrigin(0, 0.5).setDepth(DC + 10); this.codeObjs.push(t); s.vs.add(t); return t; };
-      const valCol = p.def.redact || p.def.kind === 'unlock' ? C.coral : L.chip ? C.state : C.noun;
-      const objs = [mk(L.lhs, C.ink), mk(L.val, valCol), mk(';', C.dim)];
-      const w = objs.reduce((a, t) => a + t.width, 0) + 12;
-      const wv = s.cameras.main.worldView;   // keep every line inside what the camera shows (the art-v9 camera moves)
-      let cx = Phaser.Math.Clamp(p.container.x, wv.x + w / 2 + 10, wv.right - w / 2 - 10), cy = Phaser.Math.Clamp(p.container.y, wv.y + 70, wv.bottom - 50);
-      let r = new Phaser.Geom.Rectangle(cx - w / 2 - 6, cy - 13, w + 12, 26);
-      for (let k = 0; k < 8 && placed.some(q => Phaser.Geom.Intersects.RectangleToRectangle(q, r)); k++) { cy += 28; r = new Phaser.Geom.Rectangle(cx - w / 2 - 6, cy - 13, w + 12, 26); }
-      placed.push(r);
-      const bg = s.add.rectangle(r.centerX, r.centerY, r.width, r.height, 0x021014, 0.82).setStrokeStyle(1, hex(C.faint), 0.9).setDepth(DC + 9); this.codeObjs.push(bg); s.vs.add(bg);
-      let x = cx - w / 2 + 6; for (const t of objs) { t.setPosition(x, cy); x += t.width; }
-      if (L.chip) this.makeChip(p, new Phaser.Geom.Rectangle(objs[1].x - 4, cy - 12, objs[1].width + 8, 24), 'code', true);
-      this.codeLines.push({ plate: p, objs, w });
-    }
-  }
-  private updateCode(dt: number, readHeld: boolean) {
-    const s = this.s; if (!this.codeImg) return;
-    const can = !s.busy && !s.dying && !s.paused && !s.composer;
-    this.held = readHeld && can ? this.held + dt : 0;
-    const want = this.held > 0.25;
-    if (want && !this.codeOn) s.markTut('holdread');
-    this.codeOn = want;
-    this.codeA = Phaser.Math.Clamp(this.codeA + (want ? dt * 7 : -dt * 6), 0, 1);
-    const a = this.codeA; const on = a > 0.01;
-    const near = s.plates.filter(p => p.def.kind !== 'rule' && Math.hypot(p.def.x - s.x, p.def.y - s.y) < 380).map(p => p.def.id).join('');
-    const key = on ? `${this.codeState()}|${near}|${s.plates.map(p => p.words.join(' ') + p.visible + (s.hand?.from === p.def.id)).join(',')}` : '';
-    if (key !== this.codeKey) { this.codeKey = key; if (on) { const k = s.vm ? 'code_office9' : `code_${s.room.id}_${this.codeState()}`; if (s.textures.exists(k)) this.codeImg.setTexture(k); this.buildCode(); } else this.clearCode(); }
-    this.codeBk!.setAlpha(a * 0.9); this.codeImg.setAlpha(a);
-    const fightA = s.fight ? 0.8 : 1;   // in combat the world shows through a little (REWRITE slow-mo still applies)
-    this.codeBk!.setAlpha(a * 0.9 * fightA); this.codeImg.setAlpha(a * fightA);
-    s.shadow.setVisible(a < 0.5);
-    const wk = s.noor.texture.key + '_wire';
-    this.ghost!.setAlpha(a).setPosition(s.noor.x, s.noor.y).setTexture(s.textures.exists(wk) ? wk : s.noor.texture.key, s.noor.frame.name);
-    s.noor.setAlpha(s.noor.alpha * (1 - a));
-    this.noorLine!.setOrigin(0.5, 1).setAlpha(a).setPosition(s.x, Math.max(s.y - 158, 40));   // art-v10: above her head, clear of the prompt (below her feet) and the plates
-    for (const l of this.codeLines) {
-      const held = s.hand?.from === l.plate.def.id;
-      for (const t of l.objs) t.setAlpha(a);
-      l.objs[1].setBackgroundColor(held ? C.cyan : 'transparent').setColor(held ? '#04121a' : l.plate.def.redact ? C.coral : l.plate.def.slot >= 0 ? C.state : C.noun);
-      if (l.plate.def.id === 'r_guard') { const x = Phaser.Math.Clamp(l.plate.container.x, l.w / 2 + 10, 1270 - l.w / 2) - l.w / 2 + 6; let xx = x; for (const t of l.objs) { t.setPosition(xx, l.plate.container.y); xx += t.width; } const c = this.chips.find(c => c.plate === l.plate && c.where === 'code'); if (c) { c.r.setPosition(l.objs[1].x - 4, l.plate.container.y - 12); c.zone.setPosition(c.r.centerX, c.r.centerY); } }
-    }
-    for (const o of this.codeObjs) if (o instanceof Phaser.GameObjects.Rectangle) o.setAlpha(a);
-    const g = this.codeG!; g.clear();
-    if (on) {
-      // enemies as wireframes + hp lines
-      for (const e of s.enemies) { if (e.dead) continue; const q = s.vm ? s.vm.P(e.x, e.y) : e; const b = 28; g.lineStyle(1.5, hex(C.coral), 0.8 * a); for (const [dx, dy] of [[-1,-1],[1,-1],[1,1],[-1,1]]) { const px = q.x + dx * b, py = q.y - 30 + dy * b * 0.9; g.lineBetween(px, py, px - dx * 10, py); g.lineBetween(px, py, px, py - dy * 10); } }
-      // leader dots from each line to its object
-      for (const l of this.codeLines) { g.fillStyle(hex(C.cyan), a * 0.9).fillCircle(l.plate.container.x, l.plate.container.y + 18, 2.5); }
-    }
-    this.updateLens(dt, on);
-  }
 
-  // ---------------- lens secrets ----------------
-  private updateLens(dt: number, on: boolean) {
-    const s = this.s;
-    const sec = on ? s.plates.filter(p => p.def.kind === 'secret' && p.visible && Math.hypot(p.def.x - s.x, p.def.y - s.y) < 260)[0] ?? null : null;
-    this.secret = sec;
-    this.lensA = Phaser.Math.Clamp(this.lensA + (sec ? dt * 5 : -dt * 5), 0, 1);
-    const la = this.lensA * this.codeA;
-    const v = s.dirVec(); const tx = s.x + v.x * 60, ty = s.y - 40 + v.y * 40;
-    this.lens.x += (tx - this.lens.x) * Math.min(1, dt * 10); this.lens.y += (ty - this.lens.y) * Math.min(1, dt * 10);
-    if (la < 0.01) { this.lensImg!.setAlpha(0); this.lensRim!.clear(); this.secretText!.setAlpha(0); this.revealT = 0; if (!sec) { this.lens.x = tx; this.lens.y = ty; } return; }
-    const L = this.lens, r = L.r;
-    const ctx = this.lensTex!.getContext(); ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, 1280, 720);
-    ctx.fillStyle = 'rgba(0,3,6,0.66)'; ctx.fillRect(0, 0, 1280, 720);
-    ctx.globalCompositeOperation = 'destination-out';
-    const gr = ctx.createRadialGradient(L.x, L.y, r * 0.8, L.x, L.y, r); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(L.x, L.y, r, 0, Math.PI * 2); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
-    this.lensTex!.refresh(); this.lensImg!.setAlpha(la);
-    const g = this.lensRim!; g.clear();
-    g.lineStyle(10, hex(C.cyan), 0.12 * la).strokeCircle(L.x, L.y, r + 3);
-    g.lineStyle(3, hex(C.cyan), 0.95 * la).strokeCircle(L.x, L.y, r);
-    for (let k = 0; k < 3; k++) { const a0 = s.t * (1.4 + k * 0.5) + k * 2.1; g.lineStyle(2, hex(k === 1 ? C.fern : C.inkBright), 0.8 * la).beginPath(); g.arc(L.x, L.y, r + 8 + k * 3, a0, a0 + 0.5 + 0.2 * k); g.strokePath(); }
-    for (let k = 0; k < 4; k++) { const a0 = k * Math.PI / 2 + s.t * 0.3; g.lineStyle(2, hex(C.cyan), 0.7 * la).lineBetween(L.x + Math.cos(a0) * (r - 10), L.y + Math.sin(a0) * (r - 10), L.x + Math.cos(a0) * (r + 2), L.y + Math.sin(a0) * (r + 2)); }
-    if (sec) {
-      const L2 = sec.codeLine(); this.secretText!.setText(`${L2.lhs}${L2.val};`).setPosition(sec.container.x, sec.container.y);
-      const d = Math.hypot(sec.container.x - L.x, sec.container.y - L.y);
-      const cov = Phaser.Math.Clamp(1 - (d - r * 0.45) / (r * 0.55), 0, 1);
-      this.secretText!.setAlpha(cov * la).setScale(1 + 0.03 * Math.sin(s.t * 20) * (1 - cov));
-      this.revealT = cov > 0.8 ? this.revealT + dt : 0;
-      const tag = 'secret:' + sec.def.id;
-      if (this.revealT > 0.45 && !s.save.tutorials.includes(tag)) {
-        s.save.tutorials.push(tag); writeSave(s.save); s.sfxSwap();
-        this.showLore(sec, sec.def.text ?? '');
-        s.say('fern', sec.def.id === 'h_fern' ? "You found me. Don't tell the Draft." : "That wall isn't true. Not yet.", 2400);
-      }
-    } else this.secretText!.setAlpha(0);
-  }
   secretsFound() { return this.s.save.tutorials.filter(t => t.startsWith('secret:')).map(t => t.slice(7)); }
 }

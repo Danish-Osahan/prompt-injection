@@ -14,10 +14,8 @@ export class BootScene extends Phaser.Scene {
   constructor() { super('boot'); }
   preload() {
     for (const s of SHEETS) this.load.atlas(s, `assets/sprites/${s}.png`, `assets/sprites/${s}.json`);
-    for (const s of SHEETS.filter(s => s.startsWith('noor_'))) this.load.atlas(s + '_wire', `assets/sprites/${s}_wire.png`, `assets/sprites/${s}_wire.json`);
     for (const [room, a] of Object.entries(ROOMART)) {
       for (const [st, f] of Object.entries(a.images)) this.load.image(`bg_${room}_${st}`, `assets/${f}`);
-      for (const [st, f] of Object.entries(a.code ?? {})) this.load.image(`code_${room}_${st}`, `assets/${f}`);
       for (const l of a.fg) this.load.image(l.key, `assets/${l.file}`);
       for (const m of a.amb ?? []) this.load.spritesheet(m.key, `assets/${m.file}`, { frameWidth: m.w, frameHeight: m.h });
       a.bridge?.frames.forEach((f, i) => this.load.image(`bridge_${i}`, `assets/${f}`));
@@ -35,9 +33,8 @@ export class BootScene extends Phaser.Scene {
     for (const l of O.fg) this.load.image('o9fg_' + l.name, A(l.file));
     for (const v of O.var) this.load.image('o9v_' + v.file, A(v.file));
     for (const m of O.amb) this.load.spritesheet('o9a_' + m.name, A(m.file), { frameWidth: m.w, frameHeight: m.h });
-    for (const [k, c] of Object.entries(O.close)) { this.load.image('o9c_' + k, A(c.img)); this.load.image('o9c_' + k + '_code', A(c.code)); (c.dolly ?? []).forEach((f, i) => this.load.image(`o9d_${k}_${i}`, A(f))); }
-    this.load.image('code_office9', A(O.code));
-    for (const [k, c] of Object.entries(OFFICE8C.close)) { this.load.image('o8c_' + k, A(c.img)); this.load.image('o8c_' + k + '_code', A(c.code)); (c.dolly ?? []).forEach((f, i) => this.load.image(`o8d_${k}_${i}`, A(f))); }
+    for (const [k, c] of Object.entries(O.close)) { this.load.image('o9c_' + k, A(c.img)); (c.dolly ?? []).forEach((f, i) => this.load.image(`o9d_${k}_${i}`, A(f))); }
+    for (const [k, c] of Object.entries(OFFICE8C.close)) { this.load.image('o8c_' + k, A(c.img)); (c.dolly ?? []).forEach((f, i) => this.load.image(`o8d_${k}_${i}`, A(f))); }
     for (const p of O11_PROPS) if (p.fg) this.load.image('o11fg_' + p.name, A(p.fg));
     O11_DOOR.frames.forEach((f, i) => this.load.image('o11door_' + i, A(f))); this.load.image('o11_dummy', A(O11_DUMMY.img));
     // art-v12 attack set (combat greybox / wire-in). Loaded always; used when ?combat=1.
