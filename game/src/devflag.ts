@@ -5,3 +5,7 @@ export function setDevMenuOpen(on: boolean) { devMenuOpen = on; }
 export let devGreyboxOn = false;
 export function setDevGreybox(on: boolean) { devGreyboxOn = on; }
 export function greyboxOff() { devGreyboxOn = false; }
+// GB-23: set by the dev jump 'inbox_p2' only; the next Inbox boss built straight into phase 2 takes a one-shot arrival grace.
+export let devInboxP2Grace = false;
+export function setDevInboxP2Grace(on: boolean) { devInboxP2Grace = on; }
+export function takeDevInboxP2Grace() { const on = devInboxP2Grace; devInboxP2Grace = false; return on; }

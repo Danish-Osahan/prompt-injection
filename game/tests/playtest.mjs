@@ -171,7 +171,12 @@ async function linger(browser) {
     const rainOn = r === 'office' && !!(s.glassRain && s.glassRain.on);
     // GB-11: the arena lost its teal rim loop with the round floor; the paper flakes are its one loop now
     const ambOk = r === 'office' ? (rainOn && (vis.length >= 1 && moved >= 1)) : (vis.length >= (r === 'arena' ? 1 : 2) && moved >= 1);
-    ok(`linger ${r}: >=2 Blender ambient loops, frames advancing`, ambOk, vis.map(a => a.name + ':' + a.frames).join(' ') + ` moved ${moved}` + (rainOn ? ' glassRain' : ''));
+    // GB-23: the redesigned Message room (GB-13) has no ambient loops on purpose; its depth comes from 4 static fg cutouts
+    if (r === 'message') {
+      const fg = await page.evaluate(() => { const g = window.__game.scene.getScene('game'); return Object.entries(g.fgImgs).map(([n, im]) => ({ n, key: im.texture.key, vis: im.visible && im.alpha > 0, loaded: im.texture.key !== '__MISSING' && im.width > 1 })); });
+      const want = ['bench', 'stair_rail', 'plant', 'lamp'];
+      ok('linger message: redesigned room art with its 4 foreground cutouts (bench, stair rail, plant, lamp)', fg.length === 4 && want.every(n => fg.some(c => c.n === n && c.key === 'fg_message_' + n && c.vis && c.loaded)), JSON.stringify(fg));
+    } else ok(`linger ${r}: >=2 Blender ambient loops, frames advancing`, ambOk, vis.map(a => a.name + ':' + a.frames).join(' ') + ` moved ${moved}` + (rainOn ? ' glassRain' : ''));
     if (r !== 'arena') {
       const first = s.looks[0];
       await pi(page, 'read', first); await sleep(350); s = await st(page);

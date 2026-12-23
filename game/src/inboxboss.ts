@@ -16,6 +16,7 @@ import { sfx } from './sfx';
 import { writeSave } from './save';
 import { MRART } from './mailroomart';
 import { IBART } from './inboxart';
+import { takeDevInboxP2Grace } from './devflag';
 
 export interface BossHost { word(id: string): string; readonly calm: boolean; carrying(): boolean; play(key: string, vol: number): void; refresh(): void }
 
@@ -48,6 +49,7 @@ export class InboxBoss {
   private count = 1284; private countT = 0;
   private vTell = -1; private vCool = 2.2; private vAng = 0; private vFired = false;
   minis: Mini[] = []; private respawnT = -1;
+  private graceT = 0;   // GB-23: dev-jump arrival grace (s) during which the phase-2 minions hold their attacks
   volleys = 0; volleyHits = 0; miniBlasts = 0; miniPings = 0; miniHits = 0; folded = 0; torn = 0;
   done = false; reading = false; private readObjs: Phaser.GameObjects.GameObject[] = [];
 
@@ -63,6 +65,7 @@ export class InboxBoss {
     if (this.phase >= 2 && s.bg.open) s.bg.open.setAlpha(1);
     this.count = this.phase === 1 ? 1284 : this.phase === 2 ? 37 : this.phase === 3 ? 1 : 0;
     if (this.phase === 2) for (let i = 0; i < HOME.length; i++) this.spawnMini(i, true);
+    if (takeDevInboxP2Grace() && this.phase === 2) this.graceT = 3.5;
     if (this.phase >= 4) { this.done = true; this.envSpr.setVisible(false); }
     this.setCount();
     if (!s.save.seen.includes('ib_in')) {
@@ -173,6 +176,7 @@ export class InboxBoss {
       this.updateVolley(dt);
     }
     if (this.phase === 2) {
+      this.graceT = Math.max(0, this.graceT - dt);
       this.top.clear(); this.g.clear();
       for (const m of this.minis) this.updateMini(m, dt);
       for (const m of this.minis) if (m.st === 'fold') { m.ft += dt; m.spr.setFrame(F_FOLD + Math.min(5, Math.floor(m.ft / 0.085))); }
@@ -188,7 +192,7 @@ export class InboxBoss {
     this.minis = this.minis.filter(m => m.st !== 'gone');
     void s;
   }
-  private armed() { const s = this.s; return !this.host.calm && !s.dying && !s.busy && !this.done; }
+  private armed() { const s = this.s; return this.graceT <= 0 && !this.host.calm && !s.dying && !s.busy && !this.done; }
   private lane(o: { x: number; y: number }, ang: number, len: number, half: number) {
     const ux = Math.cos(ang), uy = Math.sin(ang), nx = -uy, ny = ux, V = (x: number, y: number) => new Phaser.Math.Vector2(x, y);
     return [V(o.x + nx * half, o.y + ny * half), V(o.x + ux * len + nx * half, o.y + uy * len + ny * half), V(o.x + ux * len - nx * half, o.y + uy * len - ny * half), V(o.x - nx * half, o.y - ny * half)];

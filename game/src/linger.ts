@@ -70,7 +70,7 @@ export const LINGER: Record<RoomId, Linger> = {
       look('h_plant', 100, 640, 150, 650, 'The office plant, but greener. Somebody here remembers to water it.', 'plant.thirsty', 'FALSE'),
       line('h_line', 452, 214, 452, 222, L('h_line')),
       line('h_line2', 150, 520, 150, 512, L('h_line2')),
-      line('h_line3', 1040, 300, 1030, 320, L('h_line3')),
+      line('h_line3', 1120, 480, 1112, 492, L('h_line3')),   // GB-23: was (1040, 300) / reach (1030, 320), lying over the dark rift (y 252-400); now on the south floor right of Fern's desk
     ],
     idle: ['Stand still long enough and the room starts copying you. It\u2019s flattering. It isn\u2019t.', 'The clock has lost another hour. It looks relieved.'],
     all: { say: 'Everything here is a reflection. Some of it is running late.', code: 'mirror.lag', val: '0.4s', sx: 313, sy: 60 },

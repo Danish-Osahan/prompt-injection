@@ -1,4 +1,4 @@
-import { setDevMenuOpen, setDevGreybox, devGreyboxOn } from './devflag';
+import { setDevMenuOpen, setDevGreybox, devGreyboxOn, setDevInboxP2Grace } from './devflag';
 // Dev-only level select / jump menu (a testing aid, in the title menu's style: boxes, a '>' cursor, no circles).
 // Included only in dev builds: every caller reaches this module through a dynamic import behind `import.meta.env.DEV`,
 // so `vite build` drops the chunk. Jumps use a separate dev save slot (pi.devsave.v1, see save.ts); the real save
@@ -113,6 +113,7 @@ export function buildSave(j: JumpPoint): Save {
 export function jumpTo(scene: Phaser.Scene, id: string): boolean {
   const j = JUMPS.find(x => x.id === id); if (!j) return false;
   setDevSaveSlot(true);
+  setDevInboxP2Grace(id === 'inbox_p2');   // GB-23: minions hold their attacks ~3.5 s so Noor settles at full HP
   if (j.intro) {   // New Game in the dev slot: a fresh save and the game scene restarted in 'new' mode, so the intro plays
     writeSave(freshSave()); setDevGreybox(false);
     try { sessionStorage.setItem('pi.devjump', JSON.stringify({ id, greybox: false })); } catch { /* */ }
