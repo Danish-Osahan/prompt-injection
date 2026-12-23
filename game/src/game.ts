@@ -2002,6 +2002,12 @@ export class GameScene extends Phaser.Scene {
       const spr = this.add.sprite(d.x, d.y, d.key, 0).setOrigin(0).setDepth(d.baseY < 0 ? -998 : d.baseY); this.objs.push(spr);
       this.amb.push({ def: d, spr, dir: 1, speed: 1, t: Math.random() * 10, ox: d.x, oy: d.y });
     }
+    // GB-20: the rendered "line" strip sat right under the lost-line scrap, so that floor note read as two stacked papers.
+    // Rooms with lost lines keep only the scrap (it is drawn for all 15 and fades when read); the strip goes.
+    if (this.plates.some(p => p.def.kind === 'line')) {
+      for (const a of this.amb.filter(a => a.def.name === 'line')) a.spr.destroy();
+      this.amb = this.amb.filter(a => a.def.name !== 'line');
+    }
     const M: Partial<Record<RoomId, [Rect, number, number]>> = { office: [{ x: 760, y: 210, w: 420, h: 230 }, 16, 0xcfe0f0], corridor: [{ x: 300, y: 300, w: 140, h: 150 }, 10, 0xf6e6c8], message: [{ x: 780, y: 470, w: 200, h: 170 }, 12, 0xf6e6c8], arena: [{ x: 520, y: 260, w: 240, h: 300 }, 14, 0xf6e6c8] };
     const m = M[id];
     if (m) {
@@ -2475,9 +2481,10 @@ export class GameScene extends Phaser.Scene {
     const s = this.save; const L = LINES.find(l => l.id === p.def.id);
     if (!L || s.lines.includes(L.id)) return;
     s.lines.push(L.id); writeSave(s); sfx('paste');
-    if (p.scrap) this.tweens.add({ targets: p.scrap, alpha: 0, y: (p.scrap.y) - 18, duration: 520 });
     const a = this.amb.find(x => x.def.name === 'line');
-    if (a) this.tweens.add({ targets: a.spr, alpha: 0, y: a.spr.y - 14, duration: 900, onComplete: () => { p.setVisibleState(false); this.ambState(); } }); else p.setVisibleState(false);
+    if (p.scrap) this.tweens.add({ targets: p.scrap, alpha: 0, y: (p.scrap.y) - 18, duration: 520, onComplete: () => { if (!a) p.setVisibleState(false); } });   // GB-20: hide once the scrap has faded
+    if (a) this.tweens.add({ targets: a.spr, alpha: 0, y: a.spr.y - 14, duration: 900, onComplete: () => { p.setVisibleState(false); this.ambState(); } });
+    else if (!p.scrap) p.setVisibleState(false);
     this.showLineToast(L.text, s.lines.length);
     this.hud?.linesHud?.setText(`lines  ${s.lines.length}/${LINES.length}`);
     this.linePrompt?.hide();
