@@ -49,7 +49,7 @@ export const JUMPS: JumpPoint[] = [
   { id: 'office_intro', group: F2, label: 'The real office + intro', room: 'office', done: [], intro: true },
   { id: 'office', group: F2, label: 'The real office', room: 'office', done: [] },
   { id: 'hub', group: F2, label: 'Mirror office (the hub)', room: 'hub', done: UPTO_HUB },
-  { id: 'badge', group: F2, label: 'Hub: badge + reader door', room: 'hub', done: UPTO_HUB, plates: { h_rift: 'FLOOR', h_lamp: 'FLOOR' }, at: { x: 1060, y: 300 } },
+  { id: 'badge', group: F2, label: 'Hub: badge + reader door', room: 'hub', done: UPTO_HUB, plates: { h_rift: 'FLOOR', h_lamp: 'FLOOR' }, at: { x: 1060, y: 224 } },   // GB-22: (1060, 300) was inside the rift pit (y 252-400): Noor fell on arrival. Now on the north walkway by the coat stand, between the back wall (feet stop y 203) and the rift edge (y 248)
   { id: 'corridor', group: F2, label: 'Dark corridor (the guard)', room: 'corridor', done: UPTO_CORRIDOR },
   { id: 'greybox', group: F2, label: 'Combat greybox arena', room: 'office', done: [], greybox: true },
   { id: 'archive', group: F2, label: 'Flooded archive (the Keeper)', room: 'archive', done: UPTO_ARCHIVE },

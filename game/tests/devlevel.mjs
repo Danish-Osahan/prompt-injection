@@ -80,6 +80,13 @@ export async function devLevel(browser, { ok, URL_ }) {
     ok('dev level select: jump "' + id + '" lands in ' + want + (id === 'l1end' ? ' on the Level 1 complete card' : id === 'mailend' ? ' on the Level 2 end card (after the Inbox)' : ''),
       r === want && d.devSlot && cond(d) && ((id !== 'l1end' && id !== 'mailend') || endShown),
       'room ' + r + ' devSlot ' + d.devSlot + ' caret ' + d.caretOwned + ' defeated ' + d.save.defeated + ' plates ' + JSON.stringify(d.save.plates) + ' greybox ' + d.greybox + ' end ' + endShown + ' lore ' + d.save.lore.length + ' fern ' + d.save.fernGrowth + ' talking ' + d.talking + ' x ' + Math.round(d.x) + ' badge ' + JSON.stringify(d.badge) + ' ended ' + d.ended);
+    // GB-22: after settling, Noor stands on walkable floor, alive, at full HP (the hub badge jump used to land in the rift pit)
+    { const st = await page.evaluate(() => { const g = window.__game.scene.getScene('game'); const inPit = g.room?.id === 'hub' && !g.onHubSpan(g.x, g.y) && g.hazards.some(h => g.x >= h.x && g.x <= h.x + h.w && g.y >= h.y && g.y <= h.y + h.h); return { x: Math.round(g.x), y: Math.round(g.y), stand: g.canStand(g.x, g.y), inPit, dying: g.dying, hp: g.hp, max: g.maxHp ?? null }; });
+      // MAX_HP is 4 (greybox arena 5). Inbox phase 2: its minions are live on arrival and hit an idle Noor ~2 s in, so HP may be 3 by the 3.2 s settle
+      const full = id === 'greybox' ? st.hp === 5 : id === 'inbox_p2' ? st.hp >= 3 : st.hp === 4;
+      ok('dev level select: jump "' + id + '" leaves Noor on a valid spot with full HP',
+        st.stand && !st.inPit && !st.dying && full && (id !== 'badge' || (st.y > 203 && st.y < 248)),
+        JSON.stringify(st)); }
     if (id === 'boss' || id === 'sorting_ra') {
       await page.keyboard.press('F1'); await sleep(400); m = await menu(page);
       ok('dev level select: F1 opens it in game (' + want + ')', !!m && m.open, JSON.stringify(m));
