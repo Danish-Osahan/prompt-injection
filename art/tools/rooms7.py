@@ -442,6 +442,8 @@ def P_arena():
     fg([pil, cap], 312, 'pillar')
 
 # ================= 6. MESSAGE ROOM =================
+# GB-13: the game now uses the redesigned Message Room plate from art/tools/message_redesign.py (+ message_redesign_post.py).
+# This builder is kept for reference; re-running it would bring back the old room. Its fg/amb overlays are no longer drawn.
 def P_message():
     calm_base(amb=(0.24, 0.34, 0.56), amb_e=30)
     fm = floor_mat('mfloor', tex='floor_wood.png', tint=(110, 110, 120), rough=0.5); wm = srgb('mwall', (26, 38, 54), rough=0.9)

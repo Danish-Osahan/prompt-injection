@@ -456,63 +456,36 @@ export const ROOMART: Record<string, RoomArt> = {
     "key": "fg_message_bench",
     "name": "bench",
     "file": "rooms/fg/message_bench.png",
-    "x": 418,
-    "y": 543,
-    "baseY": 630
+    "x": 398,
+    "y": 516,
+    "baseY": 624
    },
    {
     "key": "fg_message_stair_rail",
     "name": "stair_rail",
     "file": "rooms/fg/message_stair_rail.png",
-    "x": 858,
-    "y": 357,
+    "x": 844,
+    "y": 214,
     "baseY": 400
+   },
+   {
+    "key": "fg_message_plant",
+    "name": "plant",
+    "file": "rooms/fg/message_plant.png",
+    "x": 366,
+    "y": 206,
+    "baseY": 300
+   },
+   {
+    "key": "fg_message_lamp",
+    "name": "lamp",
+    "file": "rooms/fg/message_lamp.png",
+    "x": 856,
+    "y": 476,
+    "baseY": 622
    }
   ],
-  "amb": [
-   {
-    "name": "chatglow",
-    "state": "base",
-    "file": "rooms/amb/message_chatglow.png",
-    "x": 375,
-    "y": 67,
-    "w": 530,
-    "h": 188,
-    "frames": 8,
-    "fps": 4,
-    "baseY": 0,
-    "mode": "loop",
-    "key": "amb_message_base_chatglow"
-   },
-   {
-    "name": "plant",
-    "state": "base",
-    "file": "rooms/amb/message_plant.png",
-    "x": 372,
-    "y": 203,
-    "w": 46,
-    "h": 107,
-    "frames": 12,
-    "fps": 6,
-    "baseY": 320,
-    "mode": "loop",
-    "key": "amb_message_base_plant"
-   },
-   {
-    "name": "line",
-    "state": "base",
-    "file": "rooms/amb/message_line.png",
-    "x": 524,
-    "y": 639,
-    "w": 48,
-    "h": 13,
-    "frames": 1,
-    "fps": 1,
-    "baseY": 646,
-    "mode": "still",
-    "key": "amb_message_base_line"
-   }
-  ]
+  "amb": []
  },
  "stairwell": {
   "images": {
