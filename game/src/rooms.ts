@@ -47,7 +47,10 @@ export const ROOMS: Record<RoomId, RoomDef> = {
     walk: [R(80, 150, 1120, 530)],
     // GB-12: the back wall's floor line is y~150 but Noor's feet at 150 put her whole body on the wall (inside the mirror,
     // the shutter and the clock). Feet stop at y 190, on the north walkway in front of the wall. The door's exit rect reaches down to it.
-    walls: [R(80, 150, 1120, 40)],
+    // GB-18: y 190 was still too far north: Noor is sorted by her feet y, and the painted north-wall occluder sits at depth 200,
+    // so from y 199 up to the wall she was drawn BEHIND the back wall (only her mirror copy showed, as if she had walked through it).
+    // Feet now stop at y 203, just in front of that line, everywhere along the wall. The exit rect reaches down past it.
+    walls: [R(80, 150, 1120, 53)],
     props: [
       { x: 300, y: 322, w: 8, h: 44, color: 0x5a7080, top: 0x78e4e8 },                      // rail post beside the gap
       { x: 300, y: 322, w: 120, h: 4, color: 0x5a7080 },
@@ -64,7 +67,7 @@ export const ROOMS: Record<RoomId, RoomDef> = {
       { id: 'h_exit', words: ['EXIT', 'IS', 'NOOR\u2019S'], slot: -1, x: 640, y: 185, sx: 640, sy: 96, kind: 'fixed', cap: "A door that knows your name. EXIT is NOOR'S.", code: 'exit.owner', val: 'NOOR' },
     ],
     spawn: { x: 640, y: 630 },
-    exit: { rect: R(580, 150, 120, 44), to: 'corridor' },   // GB-12: reaches the feet line at the back wall (y 190)
+    exit: { rect: R(580, 150, 120, 62), to: 'corridor' },   // GB-12/GB-18: reaches the feet line at the back wall (y 203)
   },
   corridor: {
     id: 'corridor', title: 'dark_corridor', path: '~/hub/corridor/', heading: 'INT. CORRIDOR \u2014 NO LIGHTS',
