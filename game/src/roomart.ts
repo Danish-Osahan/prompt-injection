@@ -523,5 +523,9 @@ export const ROOMART: Record<string, RoomArt> = {
   },
   "fg": [],
   "amb": []
- }
+ },
+ "b1landing": { "images": { "base": "b1/landing.jpg" }, "fg": [], "amb": [] },
+ "calendar": { "images": { "base": "b1/calendar_busy.jpg", "free": "b1/calendar_free.jpg" }, "fg": [], "amb": [] },
+ "logroom": { "images": { "base": "b1/log.jpg", "calm": "b1/log_calm.jpg" }, "fg": [], "amb": [] },
+ "standup": { "images": { "base": "b1/standup.jpg", "done": "b1/standup_done.jpg" }, "fg": [], "amb": [] }
 };

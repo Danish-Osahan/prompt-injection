@@ -205,4 +205,48 @@ export const ROOMS: Record<RoomId, RoomDef> = {
     ],
     spawn: { x: 132, y: 262 },
   },
+  // Level 3 — B1, THE SCHEDULE (game/src/b1.ts). Walk areas from the Blender plates (art/tools/b1/b1_rooms.py).
+  b1landing: {
+    id: 'b1landing', title: 'b1_landing', path: '~/b1/landing/', heading: 'INT. B1 — THE SCHEDULE, LANDING',
+    floor: { base: 0x1a2228, line: 0x222c32, tile: 64 },
+    walk: [R(300, 290, 940, 400)], walls: [], props: [], plates: [],
+    spawn: { x: 380, y: 500 },
+    exit: { rect: R(1075, 262, 110, 40), to: 'calendar' },
+  },
+  calendar: {
+    id: 'calendar', title: 'calendar_hall', path: '~/b1/calendar-hall/', heading: 'INT. B1 — THE SCHEDULE, CALENDAR HALL',
+    floor: { base: 0x1a2228, line: 0x222c32, tile: 64 },
+    walk: [R(50, 290, 1180, 400)], walls: [], props: [],
+    plates: [
+      { id: 'b_room', words: ['ROOM','IS','FREE'], slot: 2, x: 172, y: 318, sx: 172, sy: 318, kind: 'rule', hidden: true, cap: 'The door back to the landing. The room is {}.', code: 'room.state' },
+      { id: 'b_slot', words: ['SLOT','IS','BUSY'], slot: 2, x: 640, y: 320, sx: 640, sy: 320, kind: 'rule', hidden: true, cap: 'The Calendar Block across the lane. Its slot is {}.', code: 'slot.state' },
+    ],
+    spawn: { x: 170, y: 420 },
+    exit: { rect: R(1006, 262, 112, 40), to: 'logroom' },
+  },
+  logroom: {
+    id: 'logroom', title: 'log_room', path: '~/b1/log-room/', heading: 'INT. B1 — THE SCHEDULE, THE LOG ROOM',
+    floor: { base: 0x1a2228, line: 0x222c32, tile: 64 },
+    walk: [R(50, 290, 1180, 400)], walls: [], props: [],
+    plates: [
+      { id: 'b_early', words: ['CLOCK','IS','EARLY'], slot: 2, x: 372, y: 322, sx: 372, sy: 322, kind: 'rule', hidden: true, cap: 'A card on the log shelf. The clock is {}.', code: 'clock.shelf' },
+      { id: 'b_late', words: ['MEETING','IS','LATE'], slot: 2, x: 905, y: 262, sx: 905, sy: 262, kind: 'rule', hidden: true, cap: 'The Meeting Clock. The meeting is {}.', code: 'meeting.state' },
+    ],
+    spawn: { x: 170, y: 440 },
+    exit: { rect: R(1074, 262, 112, 40), to: 'standup' },
+  },
+  standup: {
+    id: 'standup', title: 'the_standup', path: '~/b1/standup/', heading: 'INT. B1 — THE SCHEDULE, THE STANDUP',
+    floor: { base: 0x1a2228, line: 0x222c32, tile: 64 },
+    walk: [R(50, 290, 1180, 400)], walls: [], props: [],
+    plates: [
+      { id: 'b_short', words: ['AGENDA','IS','SHORT'], slot: 2, x: 800, y: 214, sx: 800, sy: 214, kind: 'rule', hidden: true, cap: 'The agenda board. The agenda is {}.', code: 'agenda.state' },
+      { id: 'b_long', words: ['STANDUP','IS','LONG'], slot: 2, x: 600, y: 318, sx: 600, sy: 318, kind: 'rule', hidden: true, cap: 'The Standup, still going. It is {}.', code: 'standup.state' },
+      { id: 'b_free2', words: ['ROOM','IS','FREE'], slot: 2, x: 800, y: 214, sx: 800, sy: 214, kind: 'rule', hidden: true, cap: 'The agenda board. The room is {}.', code: 'room.state2' },
+      { id: 'b_busy', words: ['CHAIRS','ARE','BUSY'], slot: 2, x: 600, y: 318, sx: 600, sy: 318, kind: 'rule', hidden: true, cap: 'The empty chairs. They are {}.', code: 'chairs.state' },
+      { id: 'b_open', words: ['LOG','IS','OPEN'], slot: 2, x: 372, y: 600, sx: 372, sy: 600, kind: 'rule', hidden: true, cap: 'A card left by the calmed chairs. The log is {}.', code: 'log.chairs' },
+      { id: 'b_sealed', words: ['LOG','IS','SEALED'], slot: 2, x: 821, y: 318, sx: 821, sy: 318, kind: 'rule', hidden: true, cap: 'The meeting log at the head of the table. It is {}.', code: 'log.state' },
+    ],
+    spawn: { x: 150, y: 470 },
+  },
 };

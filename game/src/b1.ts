@@ -1,0 +1,792 @@
+// Level 3 — B1, THE SCHEDULE (docs/story/level-3-b1.md). B1 Landing -> Calendar Hall -> The Log Room -> The Standup (boss).
+//
+// The cards work like the Mailroom's (mailroom.ts): F sends the Caret to a card in reach, hold E on the one word that can
+// change takes it, F writes it into the partner card. A write is one atomic trade, so nothing is lost. A carried word snaps
+// home on recall, death or leaving.
+//
+// Calendar Hall: the frosted Calendar Block (SLOT IS BUSY) sits across the lane on its floor rail. It slides along the rail
+//   toward Noor when she comes near: a straight amber band lights on the floor ahead of it first. FREE comes from the west
+//   door's card (ROOM IS FREE); written over BUSY, the block slides west along its rail, its bar and the lane turn teal, and
+//   the door to the Log Room opens.
+// The Log Room: the Meeting Clock (MEETING IS LATE) marks rectangular slow-time bands on the floor (they fill amber over
+//   0.9 s; inside, Noor is slowed). EARLY comes from the log shelf (CLOCK IS EARLY). MEETING IS EARLY: the clock stops and
+//   the light comes up on the open log: CLAIM #4471 — DENIED, dated before the fire. Reading it opens the Standup door.
+// The Standup: empty chairs rush Noor along the marked rectangular lanes, one at a time. Three trades:
+//   STANDUP IS LONG <- SHORT (AGENDA IS SHORT), CHAIRS ARE BUSY <- FREE (ROOM IS FREE), LOG IS SEALED <- OPEN (LOG IS OPEN).
+//   Then the stairs down to B2 light up and the Level 3 end card follows.
+// Every phase and solved state is read from the plates (save.plates), so death, reload and dev jumps land right.
+import Phaser from 'phaser';
+import type { GameScene } from './game';
+import type { RoomId } from './save';
+import { StaffCard } from './staffCard';
+import type { StaffRecord } from './staffCard';
+import { sfx, getMasterVolume } from './sfx';
+import { writeSave, logSwap } from './save';
+import { InteractChip } from './ui/InteractChip';
+import { showB1End } from './flow';
+import { takeDevB1Grace } from './devflag';
+
+export const B1_ROOMS: RoomId[] = ['b1landing', 'calendar', 'logroom', 'standup'];
+export const isB1Room = (id: string) => (B1_ROOMS as string[]).includes(id);
+
+const REACH = 620, TAKE_HOLD = 0.4, SLOT = 2, CS = 1.2;
+const AMBER = 0xe89660, TEAL = 0x6ed6c8;
+
+// cut-out placement (game/public/assets/b1/b1_meta.json): top-left of each cropped cut-out in the 1280x720 render
+const CUT = {
+  block_busy: { x: 309, y: 202 },
+  block_free: { x: 0, y: 203 },
+  chair: { x: 487, y: 197 },
+};
+const BLOCK_BUSY_X = 640, BLOCK_FREE_X = 345, RAIL_Y = 470;
+const BLOCK_HALF_W = 132;
+// chair cut-out rendered at world origin: its foot (screen) is where the anchor says
+const CHAIR_REF = { x: 640, y: 416.3 };
+
+export const B1 = {
+  landing: { calendar: { x: 470, y: 300 }, doorE: { x: 1130, y: 262 }, stairs: { x: 150, y: 420 } },
+  calendar: { doorE: { x: 1062, y: 262 }, doorW: { x: 150, y: 262 } },
+  log: { clock: { x: 905, y: 470 }, openLog: { x: 608, y: 470 }, doorE: { x: 1130, y: 262 } },
+  standup: { stairs: { x: 1140, y: 560 }, log: { x: 821, y: 400 },
+    chairs: [[432, 393, 'N'], [600, 393, 'N'], [768, 393, 'N'], [432, 547, 'S'], [600, 547, 'S'], [768, 547, 'S']] as [number, number, string][] },
+};
+
+type CardId = 'b_room' | 'b_slot' | 'b_early' | 'b_late' | 'b_short' | 'b_long' | 'b_free2' | 'b_busy' | 'b_open' | 'b_sealed';
+interface CardDef { id: CardId; rec: StaffRecord; at: { x: number; y: number }; phase?: number; onBlock?: boolean }
+const rec = (line: string, name: string, mount: StaffRecord['mount'], tilt = 0): StaffRecord => ({ line, anchor: { x: 0, y: 0 }, scale: CS, mount, name, tilt });
+const CARDS: Partial<Record<RoomId, CardDef[]>> = {
+  calendar: [
+    { id: 'b_room', rec: rec('ROOM IS FREE', 'LANDING DOOR', 'tape', -0.02), at: { x: 172, y: 318 } },
+    { id: 'b_slot', rec: rec('SLOT IS BUSY', 'CALENDAR BLOCK', 'clip', 0.02), at: { x: 84, y: -150 }, onBlock: true },
+  ],
+  logroom: [
+    { id: 'b_early', rec: rec('CLOCK IS EARLY', 'LOG SHELF', 'tape', -0.02), at: { x: 372, y: 322 } },
+    { id: 'b_late', rec: rec('MEETING IS LATE', 'MEETING CLOCK', 'clip', 0.02), at: { x: 905, y: 262 } },
+  ],
+  standup: [
+    { id: 'b_short', rec: rec('AGENDA IS SHORT', 'AGENDA', 'tape', -0.02), at: { x: 800, y: 214 } },
+    { id: 'b_long', rec: rec('STANDUP IS LONG', 'THE STANDUP', 'clip', 0.02), at: { x: 600, y: 318 } },
+    { id: 'b_free2', rec: rec('ROOM IS FREE', 'AGENDA', 'tape', -0.02), at: { x: 800, y: 214 } },
+    { id: 'b_busy', rec: rec('CHAIRS ARE BUSY', 'THE CHAIRS', 'clip', 0.02), at: { x: 600, y: 318 } },
+    { id: 'b_open', rec: rec('LOG IS OPEN', 'THE CHAIRS', 'tape', -0.02), at: { x: 372, y: 600 } },
+    { id: 'b_sealed', rec: rec('LOG IS SEALED', 'MEETING LOG', 'clip', 0.02), at: { x: 821, y: 318 } },
+  ],
+};
+const PAIRS: [CardId, CardId][] = [['b_room', 'b_slot'], ['b_early', 'b_late'], ['b_short', 'b_long'], ['b_free2', 'b_busy'], ['b_open', 'b_sealed']];
+const DEFAULT: Record<CardId, string> = { b_room: 'FREE', b_slot: 'BUSY', b_early: 'EARLY', b_late: 'LATE', b_short: 'SHORT', b_long: 'LONG', b_free2: 'FREE', b_busy: 'BUSY', b_open: 'OPEN', b_sealed: 'SEALED' };
+let CALM = false;   // test hook b1('calm'): attacks off
+
+type Phase = 'idle' | 'to' | 'in' | 'home' | 'carry' | 'toW' | 'inW' | 'bounce';
+
+interface Chair { spr: Phaser.GameObjects.Image; hx: number; hy: number; x: number; y: number; side: string; i: number }
+
+export class B1Room {
+  phase: Phase = 'idle';
+  carried: { word: string; from: CardId } | null = null;
+  cards: Partial<Record<CardId, StaffCard>> = {};
+  private rigs: Partial<Record<CardId, Phaser.GameObjects.Container>> = {};
+  private defs: CardDef[];
+  private inCard: CardId | null = null;
+  private sel = 0;
+  private takeT = 0;
+  private landedAt = -9;
+  private recallQueued = false;
+  private chip: InteractChip;
+  private slip: Phaser.GameObjects.Container;
+  private slipText: Phaser.GameObjects.Text;
+  private slipG: Phaser.GameObjects.Graphics;
+  private keyF?: Phaser.Input.Keyboard.Key; private keyL?: Phaser.Input.Keyboard.Key; private keyR?: Phaser.Input.Keyboard.Key; private keyQ?: Phaser.Input.Keyboard.Key;
+  private wrongSaidAt = -9;
+  bounces = 0; trades = 0;
+  ended = false;
+  private g: Phaser.GameObjects.Graphics; private top: Phaser.GameObjects.Graphics;
+  private graceT = 0;
+  get calm() { return CALM; }
+
+  // landing
+  calendarRead = false;
+  // calendar hall
+  private imgBusy?: Phaser.GameObjects.Image; private imgFree?: Phaser.GameObjects.Image;
+  private blockX = BLOCK_BUSY_X; private slide = 0; private slideFrom = 0; private slideT = -1;
+  private cbState: 'idle' | 'tell' | 'close' | 'hold' | 'return' = 'idle';
+  private cbT = 0; private cbCool = 1.6; private cbDir = 1; private cbFrom = BLOCK_BUSY_X; private cbTo = BLOCK_BUSY_X; private cbHit = false;
+  cbCloses = 0; cbHits = 0;
+  // log room
+  private bands: { x: number; y: number; w: number; h: number; t: number; life: number }[] = [];
+  private bandCool = 1.8;
+  bandsMade = 0; slowHits = 0;
+  revealed = false; private revealRunning = false;
+  // standup
+  chairs: Chair[] = [];
+  private turn = 0; private chState: 'idle' | 'tell' | 'rush' | 'back' = 'idle'; private chT = 0; private chCool = 2.0;
+  private rushFrom = { x: 0, y: 0 }; private rushTo = { x: 0, y: 0 }; private rushHit = false; private rushLane: { x: number; y: number; w: number; h: number } | null = null;
+  rushes = 0; rushHits = 0;
+  private bossPhase = 1;
+  private finishT = -1;
+
+  constructor(private s: GameScene, readonly id: RoomId) {
+    this.defs = CARDS[id] ?? [];
+    this.chip = new InteractChip(s, 9004);
+    this.slip = s.add.container(0, 0).setDepth(3610).setVisible(false);
+    this.slipG = s.add.graphics();
+    this.slipText = s.add.text(0, -1, '', { fontFamily: '"Barlow Condensed", "Arial Narrow", sans-serif', fontSize: '15px', fontStyle: '800', color: '#12161f' }).setOrigin(0.5);
+    this.slip.add([this.slipG, this.slipText]);
+    s.objs.push(this.chip.root, this.slip);
+    this.g = s.add.graphics().setDepth(-900); this.top = s.add.graphics().setDepth(3000);
+    s.objs.push(this.g, this.top);
+    const kb = s.input.keyboard;
+    if (kb) { this.keyF = kb.addKey('F'); this.keyL = kb.addKey('LEFT'); this.keyR = kb.addKey('RIGHT'); this.keyQ = kb.addKey('Q'); }
+    s.input.on('pointerdown', this.onTap);
+    if (takeDevB1Grace()) this.graceT = 3.5;
+    if (id === 'b1landing') this.buildLanding();
+    if (id === 'calendar') this.buildCalendar();
+    if (id === 'logroom') this.buildLog();
+    if (id === 'standup') this.buildStandup();
+    for (const d of this.defs) {
+      const parent = s.add.container(d.at.x, d.at.y).setDepth(2500);
+      s.objs.push(parent);
+      this.cards[d.id] = new StaffCard(s, parent, { ...d.rec, anchor: { x: 0, y: 0 } }, 'card_' + d.id);
+      this.rigs[d.id] = parent;
+    }
+    this.refreshCards();
+    this.update(0);
+  }
+
+  destroy() {
+    this.s.input.off('pointerdown', this.onTap); this.s.b1Slow = 1;
+    // cards (and their face canvases) go with the room: stop any wipe/flash tween still redrawing them
+    for (const c of Object.values(this.cards)) if (c) this.s.tweens.killTweensOf(c);
+  }
+
+  // ---------------------------------------------------------------- state from plates
+  private w(id: CardId) { return this.s.plateById(id)?.slotWord ?? DEFAULT[id]; }
+  blockFree() { return this.w('b_slot') === 'FREE'; }
+  clockEarly() { return this.w('b_late') === 'EARLY'; }
+  readBossPhase() {
+    if (this.w('b_long') === 'LONG') return 1;
+    if (this.w('b_busy') === 'BUSY') return 2;
+    if (this.w('b_sealed') === 'SEALED') return 3;
+    return 4;
+  }
+  private phaseOf(d: CardDef) {
+    if (d.phase !== undefined) return d.phase;
+    if (this.id === 'standup') { const p = PAIRS.find(q => q.includes(d.id)); return p ? PAIRS.indexOf(p) - 1 : undefined; }
+    return undefined;
+  }
+  private cardOn(c: CardId) { const d = this.defs.find(q => q.id === c); const ph = d ? this.phaseOf(d) : undefined; return ph === undefined || this.readBossPhase() === ph; }
+  private pairDone(a: CardId, b: CardId) { return this.w(a) !== DEFAULT[a] || this.w(b) !== DEFAULT[b]; }
+  private partners(c: CardId): CardId[] { if (!this.cardOn(c)) return []; return PAIRS.filter(p => p.includes(c) && !this.pairDone(p[0], p[1]) && this.cardOn(p[0]) && this.cardOn(p[1])).map(p => p[0] === c ? p[1] : p[0]); }
+  private live(c: CardId) { return this.partners(c).length > 0; }
+  private solved(c: CardId) { return !this.live(c); }
+  inLine() { return this.phase === 'in' || this.phase === 'inW'; }
+  busyFlight() { return this.phase === 'to' || this.phase === 'toW' || this.phase === 'home' || this.phase === 'bounce'; }
+  holding() { return this.carried !== null; }
+  private centre(c: StaffCard) { const b = c.bounds(0); return { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }; }
+  private dist(c: StaffCard) { const p = this.centre(c); return Math.hypot(p.x - this.s.x, p.y - (this.s.y - 40)); }
+  cardBounds() { return Object.entries(this.cards).filter(([id]) => this.cardOn(id as CardId)).map(([, c]) => { const b = c!.bounds(6); return { ...b, x1: b.x1 + 26 }; }); }
+  private pickTarget(list: CardId[]): CardId | null {
+    const DIRS = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
+    const a = DIRS.indexOf(this.s.dir) * Math.PI / 4, fx = Math.cos(a), fy = Math.sin(a);
+    let best: CardId | null = null, bs = Infinity;
+    for (const id of list) {
+      const c = this.cards[id]; if (!c) continue; const d = this.dist(c); if (d > REACH) continue;
+      const p = this.centre(c), dx = p.x - this.s.x, dy = p.y - (this.s.y - 40), l = Math.hypot(dx, dy) || 1;
+      const dot = (dx * fx + dy * fy) / l;
+      const sc = (dot > 0.9 ? -10000 : 0) + d - 220 * dot;
+      if (sc < bs) { bs = sc; best = id; }
+    }
+    return best;
+  }
+  sendTarget() { return this.pickTarget(this.defs.map(d => d.id).filter(id => this.live(id))); }
+  writeTarget() { return this.carried ? this.pickTarget(this.partners(this.carried.from)) : null; }
+
+  private refreshCards() {
+    const wt = this.phase === 'carry' ? this.writeTarget() : null;
+    for (const d of this.defs) {
+      const c = this.cards[d.id]!; const words = this.s.plateById(d.id)?.words ?? d.rec.line.split(' ');
+      const st = !this.live(d.id) && this.w(d.id) !== DEFAULT[d.id] ? 'still' : this.inCard === d.id && this.inLine() ? 'open' : wt === d.id ? 'ready' : this.live(d.id) ? 'hidden' : 'still';
+      if (c.state !== st || c.words.join(' ') !== words.join(' ')) c.show(words, st);
+      c.setBlank(this.carried && this.carried.from === d.id ? SLOT : -1);
+      c.setSel(this.inCard === d.id && this.inLine() ? this.sel : -1);
+      c.setAwake(this.live(d.id));
+      const rig = this.rigs[d.id]!;
+      rig.setVisible(this.cardOn(d.id));
+      if (d.onBlock) rig.setPosition(this.blockX + d.at.x, RAIL_Y + d.at.y);
+      rig.setDepth(this.inCard === d.id && this.inLine() ? 3590 : 2500);
+    }
+    void this.solved;
+  }
+
+  // ---------------------------------------------------------------- input
+  input(dt: number, control: boolean, eHeld: boolean) {
+    const s = this.s, J = Phaser.Input.Keyboard.JustDown;
+    const f = !!this.keyF && J(this.keyF), l = !!this.keyL && J(this.keyL), r = !!this.keyR && J(this.keyR), q = !!this.keyQ && J(this.keyQ);
+    if (!control || !s.caretOwned || this.ended) { this.takeT = 0; return; }
+    if (this.busyFlight()) { if (q) this.recallQueued = true; this.takeT = 0; return; }
+    if (this.inLine()) {
+      if (l) this.select(this.sel - 1); if (r) this.select(this.sel + 1);
+      if (q) { this.recall(); return; }
+    }
+    if (this.phase === 'in') {
+      if (f) { this.recall(); return; }
+      if (eHeld) { this.takeT += dt; if (this.takeT >= TAKE_HOLD) { this.takeT = 0; this.tryTake(); } }
+      else this.takeT = Math.max(0, this.takeT - dt * 2);
+      return;
+    }
+    this.takeT = 0;
+    if (this.phase === 'inW') { if (f && s.t - this.landedAt > 0.35) this.write(); return; }
+    if (q && this.phase === 'carry') { this.recall(); return; }
+    if (!f) return;
+    if (this.phase === 'carry') { const t = this.writeTarget(); if (t) this.sendTo(t, true); else this.tooFar(); return; }
+    if (this.phase === 'idle') { const t = this.sendTarget(); if (t) this.sendTo(t, false); }
+  }
+  taps = 0;
+  private onTap = (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+    const s = this.s;
+    if (!p.wasTouch || over.length || !s.caretOwned || this.ended || s.dying || s.busy || s.transitioning) return;
+    if (this.busyFlight()) return;
+    const hit = (id: CardId) => { const b = this.cards[id]!.bounds(12); return p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1; };
+    const reach = (id: CardId) => this.dist(this.cards[id]!) <= REACH;
+    this.taps++;
+    if (this.inLine() && this.inCard) {
+      if (!hit(this.inCard)) { this.recall(); return; }
+      const c = this.cards[this.inCard]!;
+      let best = -1, bd = Infinity;
+      for (let i = 0; i < 3; i++) {
+        const w = c.wordBox(i); if (!w) continue;
+        const dx = Math.max(0, Math.abs(p.x - w.x) - w.w / 2), dy = Math.abs(p.y - w.y), d = dx * dx + dy * dy * 2;
+        if (d < bd && dx < 24 && dy < 22) { bd = d; best = i; }
+      }
+      if (best < 0) return;
+      if (this.phase === 'inW' && best === SLOT && this.sel === SLOT && s.t - this.landedAt > 0.35) this.write(); else this.select(best);
+      return;
+    }
+    if (this.phase === 'idle') { const id = this.defs.map(d => d.id).find(id => this.live(id) && hit(id) && reach(id)); if (id) this.sendTo(id, false); else if (this.defs.some(d => this.cardOn(d.id) && hit(d.id))) this.tooFar(); return; }
+    if (this.phase === 'carry' && this.carried) {
+      const id = this.partners(this.carried.from).find(id => hit(id) && reach(id));
+      if (id) this.sendTo(id, true); else if (hit(this.carried.from)) this.recall(); else if (this.defs.some(d => this.cardOn(d.id) && hit(d.id))) this.tooFar();
+    }
+  };
+  private select(i: number) {
+    const k = Phaser.Math.Clamp(i, 0, 2);
+    if (k !== this.sel) { this.sel = k; sfx('impact_whoosh', 0.2); this.refreshCards(); }
+  }
+  private fly(to: { x: number; y: number }, ms: number, done: () => void) {
+    const c = this.s.caret; this.s.tweens.killTweensOf(c);
+    c.setVisible(true).setAlpha(1); this.s.caretMode = 'travel';
+    this.s.tweens.add({ targets: c, x: to.x, y: to.y, duration: ms, ease: 'Cubic.easeOut', onUpdate: () => c.setDepth(3600), onComplete: done });
+  }
+  private spot(id: CardId, i: number) { const c = this.cards[id]!; return c.caretSpot(i) ?? this.centre(c); }
+  private flightMs(id: CardId) { return Math.round(Phaser.Math.Clamp(220 + this.dist(this.cards[id]!) * 0.45, 260, 520)); }
+  sendTo(id: CardId, writing: boolean) {
+    this.phase = writing ? 'toW' : 'to'; this.sel = 0; this.recallQueued = false; this.inCard = id;
+    sfx('impact_whoosh', writing ? 0.5 : 0.4);
+    this.fly(this.spot(id, 0), this.flightMs(id), () => {
+      this.phase = writing ? 'inW' : 'in'; this.landedAt = this.s.t; this.s.caretMode = 'sent'; this.s.caretWriting = id; this.s.caretSendOnce = true;
+      sfx('swap'); this.refreshCards();
+      if (this.recallQueued) this.recall();
+    });
+  }
+  private tryTake() {
+    const id = this.inCard!; const c = this.cards[id]!; const wd = c.words[this.sel];
+    if (this.sel !== SLOT) {
+      this.bounces++;
+      if (this.s.t - this.wrongSaidAt > 1.2) { this.wrongSaidAt = this.s.t; const p = this.centre(c); this.s.floorText(p.x, p.y - 44, this.sel === 0 ? 'A NAME STAYS PUT' : wd + ' HOLDS THE LINE', '#e8e2d0', 13, 1200); sfx('block'); }
+      return;
+    }
+    this.carried = { word: wd, from: id }; sfx('steal'); this.s.markTut('take');
+    this.phase = 'home'; this.s.caretWriting = undefined; this.refreshCards();
+    this.fly({ x: this.s.x - 46, y: this.s.y - 56 }, Math.round(Phaser.Math.Clamp(200 + this.dist(c) * 0.4, 240, 460)), () => { this.phase = 'carry'; this.inCard = null; this.s.caretMode = 'follow'; this.refreshCards(); this.recallQueued = false; });
+  }
+  private tooFar() {
+    if (this.s.t - this.wrongSaidAt < 1.0) return; this.wrongSaidAt = this.s.t; this.bounces++;
+    this.s.floorText(this.s.x, this.s.y - 120, 'NO LINE TAKES IT HERE', '#e8e2d0', 13, 1000); sfx('block');
+  }
+  private write() {
+    const id = this.inCard!; const c = this.cards[id]!;
+    if (!this.carried) { this.recall(); return; }
+    if (this.sel !== SLOT) {
+      const b = c.wordBox(this.sel); this.bounces++; sfx('impact_bounce', 0.6);
+      if (b) this.s.floorText(b.x, b.y - 26, "WON'T FIT THERE", '#e8e2d0', 13, 1100);
+      this.wordHome(); this.refreshCards(); return;
+    }
+    this.trade(this.carried.from, id, this.carried.word, c.words[SLOT]);
+  }
+  private trade(from: CardId, to: CardId, word: string, back: string) {
+    const s = this.s;
+    this.setPlate(to, word); this.setPlate(from, back);
+    logSwap(s.save, { placed: word, removed: back, room: this.id, plate: to, t: Date.now() });
+    logSwap(s.save, { placed: back, removed: word, room: this.id, plate: from, t: Date.now() });
+    try { writeSave(s.save); } catch { /* */ }
+    this.carried = null; this.phase = 'idle'; this.inCard = null; this.trades++;
+    s.caretWriting = undefined; s.caretMode = 'follow'; s.caret.setAlpha(1);
+    sfx('swap'); s.cameras.main.shake(120, 0.0025);
+    const a = this.cards[to]!.wordBox(SLOT), d = this.cards[from]!.wordBox(SLOT);
+    if (a && d) {
+      const t = s.add.text(a.x, a.y, back, { fontFamily: '"Barlow Condensed", "Arial Narrow", sans-serif', fontSize: '14px', fontStyle: '800', color: '#12161f', backgroundColor: '#e8e0cc', padding: { x: 3, y: 1 } }).setOrigin(0.5).setDepth(3620);
+      s.objs.push(t); s.tweens.add({ targets: t, x: d.x, y: d.y, duration: Math.round(Phaser.Math.Clamp(Math.hypot(d.x - a.x, d.y - a.y) * 0.9, 420, 900)), ease: 'Sine.easeInOut', onComplete: () => t.destroy() });
+    }
+    this.refreshCards();
+    this.onTrade();
+  }
+  private setPlate(id: CardId, word: string) {
+    const p = this.s.plateById(id); if (!p || p.def.slot < 0) return;
+    p.setSlotWord(word); this.s.save.plates[id] = word;
+  }
+  private wordHome() {
+    if (!this.carried) return;
+    const from = { x: this.slip.x, y: this.slip.y }, d = this.cards[this.carried.from]?.wordBox(SLOT), word = this.carried.word;
+    this.carried = null;
+    if (d) {
+      const t = this.s.add.text(from.x, from.y, word, { fontFamily: '"Barlow Condensed", "Arial Narrow", sans-serif', fontSize: '14px', fontStyle: '800', color: '#12161f', backgroundColor: '#e8e0cc', padding: { x: 3, y: 1 } }).setOrigin(0.5).setDepth(3620);
+      this.s.objs.push(t); this.s.tweens.add({ targets: t, x: d.x, y: d.y, alpha: 0.6, duration: 460, ease: 'Sine.easeIn', onComplete: () => t.destroy() });
+    }
+    this.refreshCards();
+  }
+  recall(): boolean {
+    if (this.busyFlight()) { this.recallQueued = true; return true; }
+    if (this.phase === 'idle') return false;
+    if (this.carried) this.wordHome();
+    this.phase = 'idle'; this.inCard = null; this.recallQueued = false;
+    this.s.caretWriting = undefined; this.s.caretMode = 'follow'; this.s.caret.setAlpha(1);
+    sfx('impact_whoosh', 0.35); this.refreshCards();
+    return true;
+  }
+  snapAll() {
+    const s = this.s; s.tweens.killTweensOf(s.caret);
+    this.carried = null; this.recallQueued = false; this.takeT = 0; this.phase = 'idle'; this.inCard = null;
+    s.caretWriting = undefined; if (s.caretOwned) { s.caretMode = 'follow'; s.caret.setAlpha(1).setPosition(s.x - 46, s.y - 56); }
+    this.refreshCards();
+  }
+  updateCaretSent(dt: number) {
+    const c = this.s.caret; if (!this.inCard || !this.inLine()) return;
+    c.setDepth(3600).setAlpha(0.7 + 0.3 * (Math.sin(this.s.t * 7) > -0.3 ? 1 : 0)).setScale(0.5);
+    const sp = this.cards[this.inCard]!.caretSpot(this.sel); if (!sp) return;
+    c.x += (sp.x - c.x) * Math.min(1, dt * 18); c.y += (sp.y + Math.sin(this.s.t * 5) * 1.2 - c.y) * Math.min(1, dt * 18);
+  }
+
+  // ---------------------------------------------------------------- exits
+  exitOpen() {
+    if (this.ended) return false;
+    if (this.id === 'calendar') return this.blockFree();
+    if (this.id === 'logroom') return this.clockEarly() && this.s.save.seen.includes('b1_reveal');
+    if (this.id === 'standup') return false;
+    return true;
+  }
+  exitTo(): RoomId | null {
+    if (this.id === 'b1landing') return 'calendar';
+    if (this.id === 'calendar') return 'logroom';
+    if (this.id === 'logroom') return 'standup';
+    return null;
+  }
+  /** called by game.ts when Noor steps into this room's exit rect */
+  tryExit() {
+    const to = this.exitTo(); if (!to) return;
+    if (!this.exitOpen()) {
+      if (this.s.t - this.wrongSaidAt > 1.6) {
+        this.wrongSaidAt = this.s.t;
+        this.s.floorText(this.s.x, this.s.y - 110, this.id === 'calendar' ? 'SLOT IS BUSY' : 'NOT YET', '#e8e2d0', 14, 1200); sfx('block', 0.5);
+      }
+      return;
+    }
+    this.s.goRoom(to);
+  }
+
+  private play(key: string, vol: number) { try { if (this.s.cache.audio.exists(key)) this.s.sound.play(key, { volume: vol * getMasterVolume() }); } catch { /* */ } }
+
+  // ---------------------------------------------------------------- B1 Landing
+  private buildLanding() {
+    const s = this.s;
+    s.dyn.b1Stairs = { x: 20, y: 250, w: 250, h: 250 };
+    s.dyn.b1Plant = { x: 940, y: 290, w: 80, h: 40 };
+    this.calendarRead = s.save.looked.includes('b1_calendar');
+    if (!s.save.seen.includes('b1_in')) {
+      s.save.seen.push('b1_in'); writeSave(s.save);
+      s.time.delayedCall(900, () => { s.say('fern', 'Down here, everything is booked.', 2600, { box: true }); s.say('noor', 'Who books a basement?', 2000, { box: true }); });
+    }
+  }
+  /** R near the August wall calendar */
+  nearCalendar() { const c = B1.landing.calendar; return this.id === 'b1landing' && Math.hypot(this.s.x - c.x, this.s.y - c.y) < 150; }
+  readCalendar() {
+    const s = this.s;
+    if (!s.save.looked.includes('b1_calendar')) s.save.looked.push('b1_calendar');
+    this.calendarRead = true; writeSave(s.save);
+    s.floorText(B1.landing.calendar.x, 330, 'AUGUST', '#d8e6e6', 18, 1800);
+    if (!s.save.seen.includes('b1_fern')) {
+      s.save.seen.push('b1_fern'); writeSave(s.save);
+      s.time.delayedCall(500, () => { s.say('fern', 'I only grow where someone remembers.', 2800, { box: true }); s.say('noor', 'Remembers what?', 1800, { box: true }); s.say('fern', '...', 1400, { box: true }); });
+    }
+    return true;
+  }
+
+  // ---------------------------------------------------------------- Calendar Hall
+  private buildCalendar() {
+    const s = this.s;
+    s.dyn.b1Table = { x: 80, y: 560, w: 340, h: 110 };
+    s.dyn.b1Chair = { x: 440, y: 590, w: 70, h: 60 };
+    s.dyn.b1Plant = { x: 870, y: 290, w: 76, h: 36 };
+    this.imgBusy = s.add.image(CUT.block_busy.x, CUT.block_busy.y, 'b1_block_busy').setOrigin(0).setDepth(RAIL_Y);
+    this.imgFree = s.add.image(CUT.block_free.x + (BLOCK_BUSY_X - BLOCK_FREE_X), CUT.block_free.y, 'b1_block_free').setOrigin(0).setDepth(RAIL_Y);
+    s.objs.push(this.imgBusy, this.imgFree);
+    const free = this.blockFree();
+    this.slide = free ? 1 : 0;
+    this.blockX = free ? BLOCK_FREE_X : BLOCK_BUSY_X;
+    if (free && s.bg.free) s.bg.free.setAlpha(1);
+    if (!s.save.seen.includes('b1_hall')) {
+      s.save.seen.push('b1_hall'); writeSave(s.save);
+      s.time.delayedCall(900, () => s.say('fern', 'That block holds the slot. It says BUSY.', 2800, { box: true }));
+    }
+  }
+  private placeBlock() {
+    const dx = this.blockX - BLOCK_BUSY_X;
+    this.imgBusy?.setX(CUT.block_busy.x + dx).setAlpha(1 - this.slide);
+    this.imgFree?.setX(CUT.block_free.x + (BLOCK_BUSY_X - BLOCK_FREE_X) + dx).setAlpha(this.slide);
+    // the collider: the block's footprint on the rail line (thin in depth, so it reads as a partition across the lane)
+    this.s.dyn.b1Block = { x: this.blockX - BLOCK_HALF_W, y: RAIL_Y - 26, w: BLOCK_HALF_W * 2, h: 30 };
+  }
+  private updateCalendar(dt: number) {
+    const s = this.s;
+    const free = this.blockFree();
+    if (free && this.slideT < 0 && this.slide < 1) { this.slideT = 0; this.slideFrom = this.blockX; }
+    if (this.slideT >= 0 && this.slide < 1) {
+      this.slideT += dt;
+      const k = Math.min(1, this.slideT / 2.2), e = k * k * (3 - 2 * k);
+      this.blockX = this.slideFrom + (BLOCK_FREE_X - this.slideFrom) * e;
+      this.slide = Math.max(this.slide, e);
+      if (s.bg.free) s.bg.free.setAlpha(e);
+      if (k >= 1) { this.slideT = -2; this.play('b1_clack', 0.6); }
+    }
+    if (!free) {
+      // push Noor out if she stands inside the block footprint
+      const b = s.dyn.b1Block;
+      if (b && s.x > b.x - 6 && s.x < b.x + b.w + 6 && s.y > b.y - 4 && s.y < b.y + b.h + 4) s.slide(0, s.y < RAIL_Y - 10 ? -12 : 12);
+      this.updateBlockClose(dt);
+    } else { this.cbState = 'idle'; }
+    this.placeBlock();
+    // tells and lane marks
+    const g = this.g; g.clear();
+    if (!free && (this.cbState === 'tell' || this.cbState === 'close')) {
+      const x0 = Math.min(this.cbFrom, this.cbTo) - BLOCK_HALF_W, x1 = Math.max(this.cbFrom, this.cbTo) + BLOCK_HALF_W;
+      const k = this.cbState === 'tell' ? Math.min(1, this.cbT / 0.9) : 1;
+      g.fillStyle(AMBER, 0.10 + 0.12 * k); g.fillRect(x0, RAIL_Y - 40, (x1 - x0) * k, 84);
+      g.lineStyle(2, AMBER, 0.55 + 0.3 * Math.sin(s.t * 10)); g.strokeRect(x0, RAIL_Y - 40, x1 - x0, 84);
+    }
+  }
+  private updateBlockClose(dt: number) {
+    const s = this.s;
+    const armed = this.graceT <= 0 && !this.calm && !s.dying && !s.busy;
+    const near = Math.abs(s.y - RAIL_Y) < 150 && Math.abs(s.x - this.blockX) < 380;
+    if (this.cbState === 'idle') {
+      this.blockX = BLOCK_BUSY_X;
+      this.cbCool -= dt;
+      if (armed && near && this.cbCool <= 0) {
+        this.cbState = 'tell'; this.cbT = 0; this.cbHit = false;
+        this.cbDir = s.x < BLOCK_BUSY_X ? -1 : 1;
+        this.cbFrom = BLOCK_BUSY_X; this.cbTo = Phaser.Math.Clamp(s.x, BLOCK_BUSY_X - 230, BLOCK_BUSY_X + 230);
+        if (Math.abs(this.cbTo - BLOCK_BUSY_X) < 90) this.cbTo = BLOCK_BUSY_X + this.cbDir * 90;
+        this.play('b1_rail', 0.5);
+      }
+      return;
+    }
+    this.cbT += dt;
+    if (this.cbState === 'tell') { if (this.cbT >= 0.9) { this.cbState = 'close'; this.cbT = 0; this.cbCloses++; } return; }
+    if (this.cbState === 'close') {
+      const k = Math.min(1, this.cbT / 0.75), e = k * k * (3 - 2 * k);
+      this.blockX = this.cbFrom + (this.cbTo - this.cbFrom) * e;
+      const b = s.dyn.b1Block;
+      if (b && !this.cbHit && Math.abs(s.x - this.blockX) < BLOCK_HALF_W + 14 && Math.abs(s.y - (RAIL_Y - 11)) < 34) {
+        this.cbHit = true;
+        s.slide(this.cbDir * 70, 0);
+        if (s.hurtNoor('calendar block')) this.cbHits++;
+      } else if (b && Math.abs(s.x - this.blockX) < BLOCK_HALF_W + 10 && Math.abs(s.y - (RAIL_Y - 11)) < 30) s.slide(this.cbDir * 40 * dt * 10, 0);
+      if (k >= 1) { this.cbState = 'hold'; this.cbT = 0; this.play('b1_clack', 0.5); }
+      return;
+    }
+    if (this.cbState === 'hold') { if (this.cbT > 0.7) { this.cbState = 'return'; this.cbT = 0; } return; }
+    if (this.cbState === 'return') {
+      const k = Math.min(1, this.cbT / 0.9), e = k * k * (3 - 2 * k);
+      this.blockX = this.cbTo + (BLOCK_BUSY_X - this.cbTo) * e;
+      // returning: push Noor along, never trap her
+      if (Math.abs(s.x - this.blockX) < BLOCK_HALF_W + 10 && Math.abs(s.y - (RAIL_Y - 11)) < 30) s.slide(-this.cbDir * 6, 0);
+      if (k >= 1) { this.cbState = 'idle'; this.cbCool = 2.6; }
+    }
+  }
+
+  // ---------------------------------------------------------------- The Log Room
+  private buildLog() {
+    const s = this.s;
+    s.dyn.b1Table = { x: 370, y: 440, w: 460, h: 110 };
+    s.dyn.b1Clock = { x: 858, y: 420, w: 96, h: 56 };
+    s.dyn.b1Plant = { x: 56, y: 530, w: 70, h: 40 };
+    const calm = this.clockEarly();
+    if (calm && s.bg.calm) s.bg.calm.setAlpha(1);
+    this.revealed = s.save.seen.includes('b1_reveal');
+    if (!s.save.seen.includes('b1_log')) {
+      s.save.seen.push('b1_log'); writeSave(s.save);
+      s.time.delayedCall(900, () => s.say('fern', 'The clock keeps every meeting late.', 2600, { box: true }));
+    }
+    if (calm && !this.revealed) s.time.delayedCall(600, () => { /* the log waits to be read */ });
+  }
+  nearLog() { const c = B1.log.openLog; return this.id === 'logroom' && this.clockEarly() && !this.revealed && Math.hypot(this.s.x - c.x, this.s.y - c.y) < 130; }
+  private updateLog(dt: number) {
+    const s = this.s;
+    const calm = this.clockEarly();
+    s.b1Slow = 1;
+    const g = this.g; g.clear();
+    if (calm) { this.bands = []; return; }
+    const armed = this.graceT <= 0 && !this.calm && !s.dying && !s.busy;
+    this.bandCool -= dt;
+    if (armed && this.bandCool <= 0 && Math.hypot(s.x - B1.log.clock.x, s.y - B1.log.clock.y) < 620) {
+      this.bandCool = 3.6; this.bandsMade++;
+      // a straight-edged band across the floor through where Noor stands: horizontal or vertical, alternating
+      const horiz = this.bandsMade % 2 === 1;
+      const band = horiz ? { x: 60, y: s.y - 46, w: 1160, h: 92 } : { x: s.x - 60, y: 280, w: 120, h: 420 };
+      this.bands.push({ ...band, t: 0, life: 3.2 });
+      this.play('b1_tick', 0.55);
+    }
+    for (const b of this.bands) {
+      b.t += dt;
+      const fill = Math.min(1, b.t / 0.9);
+      if (b.t < 0.9) {
+        g.lineStyle(2, AMBER, 0.7); g.strokeRect(b.x, b.y, b.w, b.h);
+        g.fillStyle(AMBER, 0.22); if (b.w > b.h) g.fillRect(b.x, b.y, b.w * fill, b.h); else g.fillRect(b.x, b.y, b.w, b.h * fill);
+      } else {
+        const fade = Math.min(1, (0.9 + b.life - b.t) / 0.5);
+        g.fillStyle(AMBER, 0.2 * fade); g.fillRect(b.x, b.y, b.w, b.h);
+        g.lineStyle(2, AMBER, 0.6 * fade); g.strokeRect(b.x, b.y, b.w, b.h);
+        if (s.x > b.x && s.x < b.x + b.w && s.y > b.y && s.y < b.y + b.h) { s.b1Slow = 0.5; }
+      }
+    }
+    this.bands = this.bands.filter(b => b.t < 0.9 + b.life);
+  }
+  private reveal() {
+    const s = this.s; if (this.revealRunning || this.revealed) return;
+    this.revealRunning = true; s.busy = true;
+    const veil = s.add.rectangle(640, 360, 1280, 720, 0x04080c, 0).setDepth(3500); s.objs.push(veil);
+    s.tweens.add({ targets: veil, alpha: 0.62, duration: 1600, ease: 'Sine.easeInOut' });
+    const claim = s.add.text(608, 392, 'CLAIM #4471 — DENIED', { fontFamily: '"Barlow Condensed", "Arial Narrow", sans-serif', fontSize: '22px', fontStyle: '800', color: '#f0e6d2', letterSpacing: 2 } as Phaser.Types.GameObjects.Text.TextStyle).setOrigin(0.5).setDepth(3600).setAlpha(0);
+    const stamp = s.add.text(608, 416, 'LOGGED  AUG 02 · 09:12', { fontFamily: 'IBM Plex Mono', fontSize: '13px', color: '#e8b080' }).setOrigin(0.5).setDepth(3600).setAlpha(0);
+    s.objs.push(claim, stamp);
+    s.tweens.add({ targets: [claim, stamp], alpha: 1, duration: 700, delay: 900 });
+    s.time.delayedCall(2600, () => s.say('noor', 'Logged August second.', 1800, { box: true }));
+    const big = s.add.text(640, 250, '', { fontFamily: '"Barlow Condensed", "Arial Narrow", sans-serif', fontSize: '44px', fontStyle: '800', color: '#f4efe2', letterSpacing: 3 } as Phaser.Types.GameObjects.Text.TextStyle).setOrigin(0.5).setDepth(3600);
+    s.objs.push(big);
+    const line = 'It was denied before the fire.';
+    s.time.delayedCall(4600, () => {
+      let i = 0;
+      s.time.addEvent({ delay: 70, repeat: line.length - 1, callback: () => { i++; big.setText(line.slice(0, i)); if (i === line.length) this.play('b1_key', 0.6); } });
+    });
+    s.time.delayedCall(7200, () => s.say('noor', 'Before it even happened.', 2000, { box: true }));
+    s.time.delayedCall(9600, () => s.say('fern', 'Some dates are written early.', 2400, { box: true }));
+    s.time.delayedCall(12200, () => {
+      this.revealRunning = false; this.revealed = true; s.busy = false;
+      s.save.seen.push('b1_reveal'); writeSave(s.save);
+      s.tweens.add({ targets: veil, alpha: 0, duration: 900, onComplete: () => veil.destroy() });
+      s.tweens.add({ targets: [claim, stamp, big], alpha: 0, duration: 900, delay: 600, onComplete: () => { claim.destroy(); stamp.destroy(); big.destroy(); } });
+      s.say('fern', 'The Standup is through that door.', 2400, { box: true });
+    });
+  }
+  readLog() { if (!this.nearLog()) return false; this.reveal(); return true; }
+
+  // ---------------------------------------------------------------- The Standup
+  private buildStandup() {
+    const s = this.s;
+    s.dyn.b1Table = { x: 326, y: 380, w: 548, h: 130 };
+    this.bossPhase = this.readBossPhase();
+    for (let i = 0; i < B1.standup.chairs.length; i++) {
+      const [hx, hy, side] = B1.standup.chairs[i];
+      const spr = s.add.image(hx - CHAIR_REF.x + CUT.chair.x, hy - CHAIR_REF.y + CUT.chair.y, 'b1_chair').setOrigin(0).setDepth(hy);
+      if (side === 'N') spr.setFlipX(false);
+      s.objs.push(spr);
+      this.chairs.push({ spr, hx, hy, x: hx, y: hy, side, i });
+    }
+    if (this.bossPhase >= 4) { this.doneStandup(true); }
+    else if (s.bg.done) s.bg.done.setAlpha(0);
+    if (!s.save.seen.includes('b1_standup')) {
+      s.save.seen.push('b1_standup'); writeSave(s.save);
+      s.time.delayedCall(900, () => { s.say('noor', 'Nobody is here. It keeps going.', 2200, { box: true }); s.say('fern', 'Then end it early.', 2000, { box: true }); });
+    }
+  }
+  private placeChair(c: Chair) {
+    c.spr.setPosition(c.x - CHAIR_REF.x + CUT.chair.x, c.y - CHAIR_REF.y + CUT.chair.y).setDepth(c.y);
+  }
+  private updateStandup(dt: number) {
+    const s = this.s;
+    const ph = this.readBossPhase();
+    const g = this.g; g.clear();
+    if (ph >= 3) {
+      // chairs calmed: tucked in at the table
+      for (const c of this.chairs) { c.x += (c.hx - c.x) * Math.min(1, dt * 4); c.y += (c.hy - c.y) * Math.min(1, dt * 4); this.placeChair(c); }
+      this.chState = 'idle';
+      if (ph >= 4 && this.finishT < 0 && !this.ended) this.finishT = 0;
+      if (this.finishT >= 0 && !this.ended) {
+        this.finishT += dt;
+        if (s.bg.done) s.bg.done.setAlpha(Math.min(1, this.finishT / 1.5));
+        if (this.finishT > 4.2 && !s.busy) { this.ended = true; showB1End(s); }
+      }
+      return;
+    }
+    const armed = this.graceT <= 0 && !this.calm && !s.dying && !s.busy;
+    if (this.chState === 'idle') {
+      for (const c of this.chairs) {
+        // phase 2: chairs drift out to the lane mouths
+        const tx = c.hx, ty = c.hy;
+        c.x += (tx - c.x) * Math.min(1, dt * 3); c.y += (ty - c.y) * Math.min(1, dt * 3); this.placeChair(c);
+      }
+      this.chCool -= dt;
+      if (armed && this.chCool <= 0) {
+        this.chState = 'tell'; this.chT = 0; this.rushHit = false;
+        const c = this.chairs[this.turn % this.chairs.length];
+        this.rushFrom = { x: c.x, y: c.y };
+        // rush along a straight lane toward Noor: horizontal if she is beside, else vertical, snapped to axis
+        const dx = s.x - c.x, dy = s.y - c.y;
+        if (Math.abs(dx) > Math.abs(dy)) this.rushTo = { x: Phaser.Math.Clamp(s.x, 80, 1200), y: c.y };
+        else this.rushTo = { x: c.x, y: Phaser.Math.Clamp(s.y, 300, 680) };
+        this.rushLane = this.laneRect(this.rushFrom, this.rushTo);
+        this.play('b1_turn', 0.45);
+      }
+      return;
+    }
+    const c = this.chairs[this.turn % this.chairs.length];
+    this.chT += dt;
+    const tell = ph === 2 ? 0.8 : 0.8;
+    if (this.chState === 'tell') {
+      const k = Math.min(1, this.chT / tell);
+      const L = this.rushLane!;
+      g.fillStyle(AMBER, 0.12 + 0.1 * k);
+      if (L.w >= L.h) g.fillRect(Math.min(this.rushFrom.x, this.rushTo.x), L.y, Math.abs(this.rushTo.x - this.rushFrom.x) * k + 20, L.h);
+      else g.fillRect(L.x, Math.min(this.rushFrom.y, this.rushTo.y), L.w, Math.abs(this.rushTo.y - this.rushFrom.y) * k + 20);
+      g.lineStyle(2, AMBER, 0.7); g.strokeRect(L.x, L.y, L.w, L.h);
+      // turn bar over the chair
+      this.top.clear(); this.top.fillStyle(AMBER, 0.9); this.top.fillRect(c.x - 18, c.y - 150, 36, 5);
+      if (this.chT >= tell) { this.chState = 'rush'; this.chT = 0; this.rushes++; this.play('b1_castor', 0.5); }
+      return;
+    }
+    const L = this.rushLane!;
+    g.lineStyle(2, AMBER, 0.45); g.strokeRect(L.x, L.y, L.w, L.h);
+    const speed = ph === 1 ? 0.55 : 0.42;
+    if (this.chState === 'rush') {
+      const k = Math.min(1, this.chT / speed), e = k;
+      c.x = this.rushFrom.x + (this.rushTo.x - this.rushFrom.x) * e; c.y = this.rushFrom.y + (this.rushTo.y - this.rushFrom.y) * e;
+      this.placeChair(c);
+      if (!this.rushHit && Math.abs(s.x - c.x) < 34 && Math.abs(s.y - c.y) < 26) {
+        this.rushHit = true;
+        const ux = Math.sign(this.rushTo.x - this.rushFrom.x), uy = Math.sign(this.rushTo.y - this.rushFrom.y);
+        s.slide(ux * 60, uy * 40);
+        if (s.hurtNoor('chair')) this.rushHits++;
+      }
+      if (k >= 1) { this.chState = 'back'; this.chT = 0; }
+      return;
+    }
+    if (this.chState === 'back') {
+      const k = Math.min(1, this.chT / 0.7), e = k * k * (3 - 2 * k);
+      c.x = this.rushTo.x + (c.hx - this.rushTo.x) * e; c.y = this.rushTo.y + (c.hy - this.rushTo.y) * e;
+      this.placeChair(c);
+      if (k >= 1) { this.chState = 'idle'; this.chCool = ph === 1 ? 1.3 : 1.0; this.turn++; this.top.clear(); }
+    }
+  }
+  private laneRect(a: { x: number; y: number }, b: { x: number; y: number }) {
+    const half = 30;
+    if (Math.abs(a.y - b.y) < 1) return { x: Math.min(a.x, b.x) - 20, y: a.y - half, w: Math.abs(b.x - a.x) + 40, h: half * 2 };
+    return { x: a.x - half, y: Math.min(a.y, b.y) - 20, w: half * 2, h: Math.abs(b.y - a.y) + 40 };
+  }
+  private doneStandup(instant: boolean) {
+    const s = this.s;
+    if (s.bg.done) s.bg.done.setAlpha(1);
+    void instant;
+  }
+  nearStairs() { const c = B1.standup.stairs; return this.id === 'standup' && this.readBossPhase() >= 4 && Math.abs(this.s.x - c.x) < 110 && Math.abs(this.s.y - c.y) < 110; }
+
+  // ---------------------------------------------------------------- trades
+  private onTrade() {
+    const s = this.s;
+    if (this.id === 'calendar' && this.blockFree()) {
+      this.cbState = 'idle'; this.slideT = 0; this.slideFrom = this.blockX;
+      this.play('b1_rail', 0.6);
+      s.time.delayedCall(2400, () => s.say('fern', 'The slot is free. So is the door.', 2400, { box: true }));
+    }
+    if (this.id === 'logroom' && this.clockEarly()) {
+      this.bands = []; s.b1Slow = 1;
+      if (s.bg.calm) s.tweens.add({ targets: s.bg.calm, alpha: 1, duration: 1400, ease: 'Sine.easeInOut' });
+      this.play('b1_tick', 0.4);
+      s.time.delayedCall(1500, () => s.say('fern', 'The meeting is early. Read the log.', 2600, { box: true }));
+    }
+    if (this.id === 'standup') {
+      const was = this.bossPhase, now = this.readBossPhase();
+      this.bossPhase = now;
+      if (now !== was) {
+        this.chState = 'idle'; this.top.clear(); this.g.clear();
+        s.cameras.main.shake(220, 0.003);
+        if (now === 2) s.time.delayedCall(900, () => s.say('fern', 'Shorter now. The chairs are still busy.', 2600, { box: true }));
+        if (now === 3) { this.play('b1_castor', 0.5); s.time.delayedCall(900, () => s.say('fern', 'The chairs are back. The log is sealed.', 2600, { box: true })); }
+        if (now === 4) {
+          this.finishT = 0;
+          s.save.defeated.includes('standup') || s.save.defeated.push('standup');
+          if (!s.save.seen.includes('b1_done')) s.save.seen.push('b1_done');
+          writeSave(s.save);
+          s.time.delayedCall(1200, () => s.say('noor', 'Same date. Before the fire.', 2200, { box: true }));
+        }
+      }
+    }
+    this.refreshCards();
+  }
+
+  // ---------------------------------------------------------------- per frame
+  update(dt: number) {
+    const s = this.s;
+    this.graceT = Math.max(0, this.graceT - dt);
+    if (this.id === 'calendar') this.updateCalendar(dt);
+    if (this.id === 'logroom') this.updateLog(dt);
+    if (this.id === 'standup') this.updateStandup(dt);
+    const ride = !!this.carried && (this.phase === 'carry' || this.phase === 'home' || this.phase === 'toW' || this.phase === 'inW' || this.phase === 'bounce');
+    this.slip.setVisible(ride);
+    if (ride) {
+      const word = this.carried!.word, bob = Math.sin(s.t * 4) * 1.5;
+      if (this.slipText.text !== word) this.slipText.setText(word);
+      const w = Math.max(40, this.slipText.width + 14), g = this.slipG; g.clear();
+      g.fillStyle(0x78e4e8, 0.9).fillRect(-1, 11, 2, 15);
+      g.fillStyle(0x0a0e14, 0.5).fillRect(-w / 2 + 2, -8, w, 20);
+      g.fillStyle(0xe8e0cc, 1).fillRect(-w / 2, -10, w, 20); g.lineStyle(1, 0x3a3226, 1).strokeRect(-w / 2, -10, w, 20);
+      g.fillStyle(0x78e4e8, 1).fillRect(-w / 2, 9, w, 3);
+      this.slip.setPosition(s.caret.x + 1, s.caret.y - 58 + bob);
+      if (this.phase === 'carry') s.caret.setTint(0xc8fbfc); else s.caret.clearTint();
+    } else s.caret.clearTint();
+    if (this.phase === 'carry' || this.phase === 'idle') this.refreshCards();
+    for (const c of Object.values(this.cards)) c!.setGlow(0.55 + 0.45 * Math.sin(s.t * 4));
+    this.updateChip();
+  }
+  private updateChip() {
+    const s = this.s; let show: [number, number, string, number, string] | null = null;
+    const side = (c: StaffCard) => { const b = c.bounds(0); return { x: b.x0 - 34, y: (b.y0 + b.y1) / 2 - 4 }; };
+    const touch = s.ctl.last === 'touch', E = touch ? 'READ' : 'E', F = touch ? 'TAP' : 'F';
+    if (!s.dialogue?.busy && !this.ended && s.caretOwned) {
+      if (this.phase === 'in' && this.sel === SLOT && this.inCard) { const p = side(this.cards[this.inCard]!); show = [p.x, p.y, 'take', this.takeT / TAKE_HOLD, E]; }
+      else if (this.phase === 'idle' && s.caretMode === 'follow') { const t = this.sendTarget(); if (t) { const p = side(this.cards[t]!); show = [p.x, p.y, 'send', 0, F]; } }
+      else if (this.phase === 'carry') { const t = this.writeTarget(); if (t) { const p = side(this.cards[t]!); show = [p.x, p.y, 'send', 0, F]; } }
+      else if (this.phase === 'inW' && this.sel === SLOT && this.inCard) { const p = side(this.cards[this.inCard]!); show = [p.x, p.y, 'write', 0, F]; }
+    }
+    if (show) this.chip.show(show[0], show[1], show[2], show[3], show[4]); else this.chip.hide();
+  }
+
+  debug(cmd: string) {
+    if (cmd === 'calm') { CALM = true; return true; }
+    if (cmd === 'fierce') { CALM = false; return true; }
+    if (cmd === 'close') { this.cbCool = 0; return true; }
+    if (cmd === 'band') { this.bandCool = 0; return true; }
+    if (cmd === 'rush') { this.chCool = 0; return true; }
+    return false;
+  }
+  state() {
+    const cs: Record<string, unknown> = {};
+    for (const [id, c] of Object.entries(this.cards)) cs[id] = { ...c!.testState(), out: this.cardOn(id as CardId), bounds: c!.bounds(0), words: this.s.plateById(id)?.words.join(' ') };
+    return {
+      room: this.id, phase: this.phase, carried: this.carried?.word ?? null, from: this.carried?.from ?? null, inCard: this.inCard, sel: this.sel, trades: this.trades,
+      sendTarget: this.phase === 'idle' ? this.sendTarget() : null, writeTarget: this.phase === 'carry' ? this.writeTarget() : null,
+      blockFree: this.blockFree(), blockX: Math.round(this.blockX), slide: +this.slide.toFixed(2), cbState: this.cbState, cbCloses: this.cbCloses, cbHits: this.cbHits,
+      clockEarly: this.clockEarly(), bands: this.bands.length, bandsMade: this.bandsMade, slow: this.s.b1Slow, revealed: this.revealed, revealRunning: this.revealRunning,
+      bossPhase: this.id === 'standup' ? this.readBossPhase() : null, chState: this.chState, rushes: this.rushes, rushHits: this.rushHits,
+      chairs: this.chairs.map(c => ({ x: Math.round(c.x), y: Math.round(c.y) })),
+      exitOpen: this.exitOpen(), ended: this.ended, calm: this.calm, calendarRead: this.calendarRead, cards: cs,
+    };
+  }
+}

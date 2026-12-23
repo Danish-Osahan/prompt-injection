@@ -74,7 +74,10 @@ export class BootScene extends Phaser.Scene {
     this.load.image('noor_read', 'assets/sprites/noor_read.png');   // the phase 3 reading beat: Noor sitting with the letter (art/tools/inbox/noor_read.py)
     this.load.audio('ib_read', 'assets/mailroom/ib_read.ogg');
     for (const k of ['mr_typing', 'mr_spit', 'mr_fold', 'mr_flip', 'mr_flap', 'mr_rustle']) this.load.audio(k, `assets/mailroom/${k}.ogg`);
-    const AMB = ['office','hub','hub_wind','corridor','archive','arena','message','stairwell','sorting','deadletter','outbox','inbox'];
+    // Level 3 (B1): block and chair cut-outs, beds and one-shots (art/tools/b1/b1_rooms.py, b1_sound.py)
+    for (const k of ['block_busy', 'block_free', 'chair']) this.load.image('b1_' + k, 'assets/b1/' + k + '.png');
+    for (const k of ['b1_rail', 'b1_clack', 'b1_tick', 'b1_turn', 'b1_castor', 'b1_key']) this.load.audio(k, 'assets/b1/' + k + '.ogg');
+    const AMB = ['office','hub','hub_wind','corridor','archive','arena','message','stairwell','sorting','deadletter','outbox','inbox','b1landing','calendar','logroom','standup'];
     for (const f of AMB) this.load.audio('amb_' + f, `assets/ambience/${f === 'archive' ? 'archive13' : f}.ogg`);
     for (const f of ['slam','creak','pipe','lift','murmur','boom','paper','buzz']) this.load.audio('ambspot_' + f, `assets/ambience/spots/${f}.ogg`);
     this.load.audio('music_office', 'assets/music/office.ogg');

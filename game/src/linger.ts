@@ -132,5 +132,9 @@ export const LINGER: Record<RoomId, Linger> = {
   sorting: { plates: [], idle: ['The belts don\u2019t care where it\u2019s going. They care that it goes.', 'Somewhere in the stack, a letter with your name on it is still deciding.'], all: { say: '', code: '', val: '', sx: 0, sy: 0 }, toy: '', toyBack: '' },
   deadletter: { plates: [], idle: ['Nobody comes down here on purpose. The letters know.', 'The stamp hasn\u2019t moved. It\u2019s waiting to be asked.'], all: { say: '', code: '', val: '', sx: 0, sy: 0 }, toy: '', toyBack: '' },
   inbox: { plates: [], idle: ['It never stops arriving. That was always the problem.', 'Every one of these is addressed to me.'], all: { say: '', code: '', val: '', sx: 0, sy: 0 }, toy: '', toyBack: '' },
+  b1landing: { plates: [], idle: ['The calendar has not turned since August.', 'The stairs behind you go up. The floor ahead is booked.'], all: { say: '', code: '', val: '', sx: 0, sy: 0 }, toy: '', toyBack: '' },
+  calendar: { plates: [], idle: ['Every slot on the board says BUSY. Nobody is here.', 'The rails remember every slide. Nobody booked this one.'], all: { say: '', code: '', val: '', sx: 0, sy: 0 }, toy: '', toyBack: '' },
+  logroom: { plates: [], idle: ['The logs are in order. That is the worst part.', 'Every page is dated. None of them waited.'], all: { say: '', code: '', val: '', sx: 0, sy: 0 }, toy: '', toyBack: '' },
+  standup: { plates: [], idle: ['Six chairs. No one sat down. The meeting went on.', 'The agenda is short now. The room is not.'], all: { say: '', code: '', val: '', sx: 0, sy: 0 }, toy: '', toyBack: '' },
   outbox: { plates: [], idle: ['Everything in this hall is ready to leave. Almost everything.', 'The terminal holds its breath while you\u2019re near.'], all: { say: '', code: '', val: '', sx: 0, sy: 0 }, toy: '', toyBack: '' },
 };

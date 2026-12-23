@@ -9,3 +9,7 @@ export function greyboxOff() { devGreyboxOn = false; }
 export let devInboxP2Grace = false;
 export function setDevInboxP2Grace(on: boolean) { devInboxP2Grace = on; }
 export function takeDevInboxP2Grace() { const on = devInboxP2Grace; devInboxP2Grace = false; return on; }
+// Level 3: set by the B1 dev jumps into rooms with active blocks / clock bands / chairs; the next B1 room holds attacks ~3.5 s.
+export let devB1Grace = false;
+export function setDevB1Grace(on: boolean) { devB1Grace = on; }
+export function takeDevB1Grace() { const on = devB1Grace; devB1Grace = false; return on; }

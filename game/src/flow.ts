@@ -24,6 +24,10 @@ export const ROOM_CARD: Record<RoomId, string> = {
   deadletter: 'THE DEAD LETTER OFFICE',
   outbox: 'THE OUTBOX',
   inbox: 'THE INBOX',
+  b1landing: 'B1 — THE SCHEDULE',
+  calendar: 'CALENDAR HALL',
+  logroom: 'THE LOG ROOM',
+  standup: 'THE STANDUP',
 };
 
 export function formatPlayTime(ms: number) {
@@ -156,9 +160,13 @@ export function showMailEnd(s: GameScene) {
   const time = s.add.text(640, 336, `Time  ${formatPlayTime(s.save.playMs ?? 0)}`, { fontFamily: UI, fontSize: '20px', color: C.ink }).setOrigin(0.5);
   const down = s.add.text(640, 392, 'The stairs lead down to B1.', { fontFamily: UI, fontSize: '19px', color: C.ink }).setOrigin(0.5);
   const tbc = s.add.text(640, 428, 'To be continued.', { fontFamily: UI, fontSize: '18px', color: C.dim }).setOrigin(0.5);
-  const btn = s.add.rectangle(640, 530, 320, 56, 0x78e4e8, 0.08).setStrokeStyle(1.5, 0x78e4e8, 0.8).setInteractive({ useHandCursor: true });
-  const lab = s.add.text(640, 530, 'Back to menu', { fontFamily: FONT, fontSize: '18px', color: C.inkBright }).setOrigin(0.5);
-  c.add([dim, kicker, title, time, down, tbc, btn, lab]);
+  const btn = s.add.rectangle(640, 510, 320, 52, 0x78e4e8, 0.08).setStrokeStyle(1.5, 0x78e4e8, 0.8).setInteractive({ useHandCursor: true });
+  const lab = s.add.text(640, 510, 'Back to menu', { fontFamily: FONT, fontSize: '18px', color: C.inkBright }).setOrigin(0.5);
+  // Level 3: the stairs go on down to B1 — THE SCHEDULE
+  const b1 = s.add.rectangle(640, 576, 320, 48, 0x78e4e8, 0.04).setStrokeStyle(1, 0x78e4e8, 0.5).setInteractive({ useHandCursor: true });
+  const b1Lab = s.add.text(640, 576, 'Take the stairs down to B1', { fontFamily: FONT, fontSize: '16px', color: C.ink }).setOrigin(0.5);
+  b1.on('pointerdown', () => goDownToB1(s));
+  c.add([dim, kicker, title, time, down, tbc, btn, lab, b1, b1Lab]);
   c.setAlpha(0);
   s.endScreen = c; s.endLinesText = 'mail';
   s.tweens.add({ targets: c, alpha: 1, duration: 600 });
@@ -182,3 +190,38 @@ export function backToTitle(s: GameScene) {
 }
 
 function hex(col: string) { return parseInt(col.slice(1), 16); }
+
+/** Level 3: leave the Level 2 end card and take the stairs down to B1 — THE SCHEDULE. */
+export function goDownToB1(s: GameScene) {
+  if (!s.endScreen || s.ending || s.transitioning || s.room?.id !== 'inbox') return false;
+  try { sfx('key'); } catch { /* */ }
+  s.endScreen.destroy(); s.endScreen = undefined; s.endLinesText = undefined;
+  s.busy = false; s.cutscene = null;
+  s.goRoom('b1landing');
+  return true;
+}
+
+/** Level 3's end card, after The Standup. The stairs go on down to B2 (Level 4). */
+export function showB1End(s: GameScene) {
+  if (s.endScreen || s.room?.id !== 'standup' || s.transitioning || s.ending) return;
+  flushPlay(s);
+  writeSave(s.save);
+  s.busy = true;
+  s.cutscene = { id: 'end', skip: () => backToTitle(s) };
+  const c = s.add.container(0, 0).setScrollFactor(0).setDepth(8600);
+  const dim = s.add.rectangle(640, 360, 1280, 720, 0x04080c, 0.96).setInteractive();
+  const kicker = s.add.text(640, 210, 'B1 \u2014 THE SCHEDULE', { fontFamily: FONT, fontSize: '16px', color: C.cyan, letterSpacing: 6 } as Phaser.Types.GameObjects.Text.TextStyle).setOrigin(0.5);
+  const title = s.add.text(640, 262, 'THE STANDUP', { fontFamily: FONT, fontSize: '48px', fontStyle: 'bold', color: C.inkBright, letterSpacing: 8 } as Phaser.Types.GameObjects.Text.TextStyle).setOrigin(0.5);
+  const time = s.add.text(640, 336, 'Time  ' + formatPlayTime(s.save.playMs ?? 0), { fontFamily: UI, fontSize: '20px', color: C.ink }).setOrigin(0.5);
+  const down = s.add.text(640, 392, 'The stairs lead down to B2.', { fontFamily: UI, fontSize: '19px', color: C.ink }).setOrigin(0.5);
+  const tbc = s.add.text(640, 428, 'To be continued.', { fontFamily: UI, fontSize: '18px', color: C.dim }).setOrigin(0.5);
+  const btn = s.add.rectangle(640, 530, 320, 56, 0x78e4e8, 0.08).setStrokeStyle(1.5, 0x78e4e8, 0.8).setInteractive({ useHandCursor: true });
+  const lab = s.add.text(640, 530, 'Back to menu', { fontFamily: FONT, fontSize: '18px', color: C.inkBright }).setOrigin(0.5);
+  c.add([dim, kicker, title, time, down, tbc, btn, lab]);
+  c.setAlpha(0);
+  s.endScreen = c; s.endLinesText = 'b1';
+  s.tweens.add({ targets: c, alpha: 1, duration: 600 });
+  try { sfx('win'); } catch { /* */ }
+  const go = () => backToTitle(s);
+  btn.on('pointerdown', go); dim.on('pointerdown', go);
+}

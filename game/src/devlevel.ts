@@ -1,4 +1,4 @@
-import { setDevMenuOpen, setDevGreybox, devGreyboxOn, setDevInboxP2Grace } from './devflag';
+import { setDevMenuOpen, setDevGreybox, devGreyboxOn, setDevInboxP2Grace, setDevB1Grace } from './devflag';
 // Dev-only level select / jump menu (a testing aid, in the title menu's style: boxes, a '>' cursor, no circles).
 // Included only in dev builds: every caller reaches this module through a dynamic import behind `import.meta.env.DEV`,
 // so `vite build` drops the chunk. Jumps use a separate dev save slot (pi.devsave.v1, see save.ts); the real save
@@ -20,20 +20,20 @@ export interface JumpPoint {
   /** progress steps already done when you arrive (see STEP) */
   done: Step[];
   plates?: Record<string, string>;
-  end?: 'l1' | 'mail';
+  end?: 'l1' | 'mail' | 'b1';
   greybox?: boolean;
   /** start as New Game would: the office intro cutscene plays (fresh dev save) */
   intro?: boolean;
   /** where Noor stands on arrival (default: the room's spawn) */
   at?: { x: number; y: number };
 }
-type Step = 'office' | 'hub' | 'corridor' | 'archive' | 'draft' | 'l1' | 'stairwell' | 'sorting' | 'ra' | 'belts' | 'deadletter' | 'read' | 'gate' | 'ib1' | 'ib2';
+type Step = 'office' | 'hub' | 'corridor' | 'archive' | 'draft' | 'l1' | 'stairwell' | 'sorting' | 'ra' | 'belts' | 'deadletter' | 'read' | 'gate' | 'ib1' | 'ib2' | 'ib3' | 'b1in' | 'cal' | 'log' | 'reveal' | 'su1' | 'su2';
 
 // the Sorting Hall as a player leaves it: Reply-All answers ONE, and the exit's one EAST turned belt A
 const SORTING_DONE = { m_reply: 'ONE', m_slot: 'ALL', m_beltA: 'EAST', m_exit: 'WEST' };
 /** each room's arrival lines / cutscene flags (game.ts setupRoom, mailroom.ts build*) */
-const ENTRY_SEEN: Partial<Record<RoomId, string[]>> = { office: ['sc1'], hub: ['sc3', 'gap_pan'], archive: ['a13intro'], stairwell: ['mr_stairs'], deadletter: ['mr_desk'], inbox: ['ib_in'] };
-const F2 = 'FLOOR 2  ·  LEVEL 1', F1 = 'FLOOR 1  ·  THE MAILROOM';
+const ENTRY_SEEN: Partial<Record<RoomId, string[]>> = { office: ['sc1'], hub: ['sc3', 'gap_pan'], archive: ['a13intro'], stairwell: ['mr_stairs'], deadletter: ['mr_desk'], inbox: ['ib_in'], b1landing: ['b1_in'], calendar: ['b1_hall'], logroom: ['b1_log'], standup: ['b1_standup'] };
+const F2 = 'FLOOR 2  ·  LEVEL 1', F1 = 'FLOOR 1  ·  THE MAILROOM', B1G = 'B1  ·  THE SCHEDULE';
 const UPTO_HUB: Step[] = ['office'];
 const UPTO_CORRIDOR: Step[] = ['office', 'hub'];
 const UPTO_ARCHIVE: Step[] = ['office', 'hub', 'corridor'];
@@ -44,6 +44,13 @@ const MAIL_IN: Step[] = [...L1_DONE, 'stairwell'];
 const OUTBOX_DONE = { ...SORTING_DONE, m_badge: 'READ', m_stamp: 'UNREAD' };
 const INBOX_IN: Step[] = [...MAIL_IN, 'ra', 'belts', 'read', 'gate'];
 const IB1 = { m_inbox: 'EMPTY', m_bin: 'FULL' }, IB2 = { m_sender: 'PAPA', m_env: 'UNKNOWN' };
+const L2_DONE: Step[] = [...INBOX_IN, 'ib1', 'ib2', 'ib3'];
+const L2_PLATES = { ...OUTBOX_DONE, ...IB1, ...IB2, m_message: 'READ', m_kept: 'UNREAD' };
+const CAL_FREE = { b_slot: 'FREE', b_room: 'BUSY' };
+const LOG_EARLY = { ...CAL_FREE, b_late: 'EARLY', b_early: 'LATE' };
+const SU1 = { ...LOG_EARLY, b_long: 'SHORT', b_short: 'LONG' };
+const SU2 = { ...SU1, b_busy: 'FREE', b_free2: 'BUSY' };
+const SU3 = { ...SU2, b_sealed: 'OPEN', b_open: 'SEALED' };
 
 export const JUMPS: JumpPoint[] = [
   { id: 'office_intro', group: F2, label: 'The real office + intro', room: 'office', done: [], intro: true },
@@ -67,6 +74,15 @@ export const JUMPS: JumpPoint[] = [
   { id: 'inbox_p2', group: F1, label: 'The Inbox: phase 2 (sender)', room: 'inbox', done: [...INBOX_IN, 'ib1'], plates: { ...OUTBOX_DONE, ...IB1 } },
   { id: 'inbox_p3', group: F1, label: 'The Inbox: phase 3 (the letter)', room: 'inbox', done: [...INBOX_IN, 'ib1', 'ib2'], plates: { ...OUTBOX_DONE, ...IB1, ...IB2 } },
   { id: 'mailend', group: F1, label: 'Level 2 end card', room: 'inbox', done: [...INBOX_IN, 'ib1', 'ib2'], plates: { ...OUTBOX_DONE, ...IB1, ...IB2, m_message: 'READ', m_kept: 'UNREAD' }, end: 'mail' },
+  { id: 'b1landing', group: B1G, label: 'B1 Landing', room: 'b1landing', done: L2_DONE, plates: L2_PLATES },
+  { id: 'calendar', group: B1G, label: 'Calendar Hall', room: 'calendar', done: [...L2_DONE, 'b1in'], plates: L2_PLATES },
+  { id: 'calendar_free', group: B1G, label: 'Calendar Hall: FREE', room: 'calendar', done: [...L2_DONE, 'b1in'], plates: { ...L2_PLATES, ...CAL_FREE }, at: { x: 560, y: 600 } },
+  { id: 'logroom', group: B1G, label: 'The Log Room', room: 'logroom', done: [...L2_DONE, 'b1in', 'cal'], plates: { ...L2_PLATES, ...CAL_FREE } },
+  { id: 'logroom_reveal', group: B1G, label: 'The Log Room: the reveal', room: 'logroom', done: [...L2_DONE, 'b1in', 'cal', 'log'], plates: { ...L2_PLATES, ...LOG_EARLY }, at: { x: 608, y: 580 } },
+  { id: 'standup', group: B1G, label: 'The Standup (boss)', room: 'standup', done: [...L2_DONE, 'b1in', 'cal', 'log', 'reveal'], plates: { ...L2_PLATES, ...LOG_EARLY } },
+  { id: 'standup_p2', group: B1G, label: 'The Standup: phase 2', room: 'standup', done: [...L2_DONE, 'b1in', 'cal', 'log', 'reveal', 'su1'], plates: { ...L2_PLATES, ...SU1 } },
+  { id: 'standup_p3', group: B1G, label: 'The Standup: phase 3', room: 'standup', done: [...L2_DONE, 'b1in', 'cal', 'log', 'reveal', 'su1', 'su2'], plates: { ...L2_PLATES, ...SU2 } },
+  { id: 'b1end', group: B1G, label: 'Level 3 end card', room: 'standup', done: [...L2_DONE, 'b1in', 'cal', 'log', 'reveal', 'su1', 'su2'], plates: { ...L2_PLATES, ...SU3 }, end: 'b1' },
 ];
 
 /** A save as if everything before the jump point had been played (and nothing after it). */
@@ -86,6 +102,11 @@ export function buildSave(j: JumpPoint): Save {
   if (d.has('deadletter')) { seen.add('mr_desk'); rooms.push('outbox'); }
   if (d.has('read')) seen.add('mr_end');
   if (d.has('gate')) { seen.add('ib_in'); rooms.push('inbox'); }
+  if (d.has('ib3')) { seen.add('ib_done'); seen.add('mr_done'); rooms.push('b1landing'); }
+  if (d.has('b1in')) { seen.add('b1_in'); seen.add('b1_fern'); rooms.push('calendar'); }
+  if (d.has('cal')) { seen.add('b1_hall'); rooms.push('logroom'); }
+  if (d.has('log')) { seen.add('b1_log'); }
+  if (d.has('reveal')) { seen.add('b1_reveal'); rooms.push('standup'); }
   // the optional extras a player who looks around picks up on the way (Fern grows from them): every lore plate and
   // story object in a room already left behind, plus the toy rooms played with
   const passed = rooms.filter(r => r !== j.room);
@@ -113,7 +134,8 @@ export function buildSave(j: JumpPoint): Save {
 export function jumpTo(scene: Phaser.Scene, id: string): boolean {
   const j = JUMPS.find(x => x.id === id); if (!j) return false;
   setDevSaveSlot(true);
-  setDevInboxP2Grace(id === 'inbox_p2');   // GB-23: minions hold their attacks ~3.5 s so Noor settles at full HP
+  setDevInboxP2Grace(id === 'inbox_p2');
+  setDevB1Grace(['calendar', 'logroom', 'standup', 'standup_p2'].includes(id));   // Level 3: blocks, clock bands and chairs hold ~3.5 s on arrival   // GB-23: minions hold their attacks ~3.5 s so Noor settles at full HP
   if (j.intro) {   // New Game in the dev slot: a fresh save and the game scene restarted in 'new' mode, so the intro plays
     writeSave(freshSave()); setDevGreybox(false);
     try { sessionStorage.setItem('pi.devjump', JSON.stringify({ id, greybox: false })); } catch { /* */ }
@@ -123,7 +145,7 @@ export function jumpTo(scene: Phaser.Scene, id: string): boolean {
   writeSave(buildSave(j));
   setDevGreybox(!!j.greybox);
   try { sessionStorage.setItem('pi.devjump', JSON.stringify({ id, greybox: !!j.greybox })); } catch { /* */ }
-  const game = scene.scene.get('game') as GameScene & { devJump?: (room: string, end?: 'l1' | 'mail') => void };
+  const game = scene.scene.get('game') as GameScene & { devJump?: (room: string, end?: 'l1' | 'mail' | 'b1') => void };
   if (scene.scene.isActive('game') && game.devJump) game.devJump(j.room, j.end);
   else scene.scene.start('game', { fromTitle: true, mode: 'continue', devEnd: j.end });
   return true;
@@ -168,17 +190,18 @@ export function showMenu(scene: Phaser.Scene) {
   c.add(scene.add.text(640, 56, 'LEVEL SELECT', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: C.inkBright, letterSpacing: 6 } as Phaser.Types.GameObjects.Text.TextStyle).setOrigin(0.5));
   c.add(scene.add.text(640, 92, 'DEV  ·  uses the dev save slot: your real save is kept', { fontFamily: UI, fontSize: '14px', color: C.cyan, letterSpacing: 2 } as Phaser.Types.GameObjects.Text.TextStyle).setOrigin(0.5));
   const groups = [...new Set(JUMPS.map(j => j.group))];
-  const xs = [340, 940];
+  const xs = groups.length > 2 ? [222, 640, 1058] : [340, 940];
+  const bw = groups.length > 2 ? 396 : 520;
   const rows: { j: JumpPoint; box: Phaser.GameObjects.Rectangle; lab: Phaser.GameObjects.Text; car: Phaser.GameObjects.Text }[] = [];
   groups.forEach((g, gi) => {
     const x = xs[gi];
     c.add(scene.add.text(x - 250, 140, g, { fontFamily: UI, fontSize: '15px', color: C.lamp, letterSpacing: 2 } as Phaser.Types.GameObjects.Text.TextStyle).setOrigin(0, 0.5));
-    const rowH = JUMPS.filter(j => j.group === g).length > 10 ? 40 : 45;   // the Mailroom column is longer (the boss jumps)
+    const rowH = Math.max(...groups.map(gg => JUMPS.filter(j => j.group === gg).length)) > 10 ? 40 : 45;   // the Mailroom column is longer (the boss jumps)
     JUMPS.filter(j => j.group === g).forEach((j, i) => {
       const y = 176 + i * rowH;
-      const box = scene.add.rectangle(x, y, 520, rowH - 6, 0x78e4e8, 0.0).setStrokeStyle(1, 0x78e4e8, 0.25).setInteractive({ useHandCursor: true });
-      const car = scene.add.text(x - 244, y, ' ', { fontFamily: FONT, fontSize: '18px', color: C.cyan }).setOrigin(0, 0.5);
-      const lab = scene.add.text(x - 222, y, j.label, { fontFamily: FONT, fontSize: '18px', color: C.ink }).setOrigin(0, 0.5);
+      const box = scene.add.rectangle(x, y, bw, rowH - 6, 0x78e4e8, 0.0).setStrokeStyle(1, 0x78e4e8, 0.25).setInteractive({ useHandCursor: true });
+      const car = scene.add.text(x - bw / 2 + 16, y, ' ', { fontFamily: FONT, fontSize: '18px', color: C.cyan }).setOrigin(0, 0.5);
+      const lab = scene.add.text(x - bw / 2 + 38, y, j.label, { fontFamily: FONT, fontSize: '18px', color: C.ink }).setOrigin(0, 0.5);
       c.add([box, car, lab]);
       const idx = JUMPS.indexOf(j);
       box.on('pointerover', () => { cursor = idx; paint(); });

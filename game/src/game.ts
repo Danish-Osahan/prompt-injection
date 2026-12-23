@@ -25,7 +25,8 @@ import type { TitleStartData } from './title';
 import { IntroCutscene, OPENING_EXCHANGE } from './intro';
 import { Dialogue, type SayWho } from './dialogue';
 import { GlassRain } from './rain';
-import { showRoomCard, showEndScreen, backToTitle, flushPlay, goDownstairs, showMailEnd } from './flow';
+import { showRoomCard, showEndScreen, backToTitle, flushPlay, goDownstairs, showMailEnd, showB1End, goDownToB1 } from './flow';
+import { B1Room, isB1Room } from './b1';
 import { loadSettings } from './settings';
 import { StealPlay, STEAL_ROOMS } from './impact/StealPlay';
 import { ArenaWalls } from './arenaWalls';
@@ -258,7 +259,9 @@ export class GameScene extends Phaser.Scene {
   stealPlay: StealPlay | null = null;
   /** GB-5 flooded archive controller (Keeper, Dez, lamp sweep, the trade) */
   archive: ArchiveRoom | null = null;
-  mail: MailRoom | null = null;   // Level 2: Mailroom M0 rooms (stairwell, sorting, deadletter, outbox)
+  mail: MailRoom | null = null;
+  b1: B1Room | null = null;   // Level 3: B1 rooms (b1landing, calendar, logroom, standup)
+  b1Slow = 1;                 // Meeting Clock slow-time bands   // Level 2: Mailroom M0 rooms (stairwell, sorting, deadletter, outbox)
   bridgeDown = false;
   /** ?impact=1 — isolated in-memory lab; never touches localStorage. */
   labMode = false;
@@ -281,13 +284,13 @@ export class GameScene extends Phaser.Scene {
   init(data?: TitleStartData) {
     this.fromTitle = !!data?.fromTitle;
     this.startMode = data?.mode ?? '';
-    this.devEnd = (data as { devEnd?: 'l1' | 'mail' } | undefined)?.devEnd;
+    this.devEnd = (data as { devEnd?: 'l1' | 'mail' | 'b1' } | undefined)?.devEnd;
   }
 
   /** dev level select: the end card to show on arrival (Level 1 complete / the Mailroom end), once */
-  devEnd?: 'l1' | 'mail';
+  devEnd?: 'l1' | 'mail' | 'b1';
   /** dev level select: rebuild the room from the dev save slot */
-  devJump(room: string, end?: 'l1' | 'mail') {
+  devJump(room: string, end?: 'l1' | 'mail' | 'b1') {
     this.endTimer?.remove(false);
     this.endScreen?.destroy(); this.endScreen = undefined; this.endLinesText = undefined;
     this.cutscene = null; this.busy = false; this.paused = false; this.transitioning = false; this.dying = false;
@@ -992,6 +995,7 @@ export class GameScene extends Phaser.Scene {
     this.glassRain?.destroy(); this.glassRain = null;
     this.archive?.destroy(); this.archive = null; this.bridgeDown = false;
     this.mail?.snapAll(); this.mail?.destroy(); this.mail = null;
+    this.b1?.snapAll(); this.b1?.destroy(); this.b1 = null; this.b1Slow = 1;
     this.amb = []; this.toyFx = {}; this.refl = null; this.hubCopyBounds = null; this.clockWord = undefined; this.dummyDodges = 0; this.hist = []; this.motes = []; this.motesG = null; this.moteRect = null; this.idleT = 0; this.idleSaid = false; this.copyWarm = 0; this.copySeen = 0; this.copyGlintT = 0; this.copyWasVis = false; this.hubFern = undefined; this.hubFernGlow = undefined; this.copyGlint = undefined;
     this.impactLab?.stop(); this.impactLab = null; this.explore?.destroy(); this.explore = null; this.stealPlay?.stop(); this.stealPlay = null; this.arenaWalls = null; this.office = null; this.clar = null; this.vm = null; this.vsaved.length = 0; this.atkPending = false; this.chargeG = null; this.aimG = null;
     { if (this.labMode) this.setupStaticCamera(); else this.setupStaticCamera(); }
@@ -1061,6 +1065,7 @@ export class GameScene extends Phaser.Scene {
       const e = this.devEnd; this.devEnd = undefined;
       this.endTimer?.remove(false);
       if (e === 'l1') { this.plateById('m_stairs')?.setVisibleState(true); this.endTimer = this.time.delayedCall(700, () => showEndScreen(this)); }
+      else if (e === 'b1') { if (this.b1) this.b1.ended = true; this.endTimer = this.time.delayedCall(700, () => showB1End(this)); }
       else { if (this.mail) this.mail.ended = true; this.endTimer = this.time.delayedCall(700, () => showMailEnd(this)); }
     }
     this.clar?.start();
@@ -1189,6 +1194,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
     if (isMailRoom(id)) this.mail = new MailRoom(this, id);
+    if (isB1Room(id)) this.b1 = new B1Room(this, id);
     if (id === 'arena') {
       if (!this.art) { const lamp = this.add.image(640, 420, 'pool').setScale(3.2, 2.2).setTint(0xf6c684).setAlpha(0.35).setBlendMode(Phaser.BlendModes.ADD).setDepth(-800); this.objs.push(lamp); }
       this.dyn.arenaDoor = s.defeated.includes('draft') ? null : { x: 590, y: 150, w: 100, h: 20 };
@@ -1281,6 +1287,7 @@ export class GameScene extends Phaser.Scene {
     if (card) { const b = card.bounds(6); out.push({ ...b, x1: b.x1 + 26 }); }   // + the Caret's standing room past the right edge
     if (this.archive) out.push(...this.archive.cardBounds());
     if (this.mail) out.push(...this.mail.cardBounds());
+    if (this.b1) out.push(...this.b1.cardBounds());
     // l26: the Draft's toss landing shadows (page-shaped, about 68 x 38 px) — the hint chip moves aside instead of covering one
     for (const l of this.fight?.landingSpots() ?? []) out.push({ x0: l.x - 40, y0: l.y - 26, x1: l.x + 40, y1: l.y + 26 });
     return out;
@@ -1420,7 +1427,7 @@ export class GameScene extends Phaser.Scene {
     return card.wordBox(i);
   }
   /** The Caret is inside the guard's line, choosing a word. */
-  caretInLine() { return (this.caretMode === 'sent' && this.caretWriting === 'c_dummy' && !this.flags.still) || (!!this.archive && this.archive.inLine()) || (!!this.mail && this.mail.inLine()); }
+  caretInLine() { return (this.caretMode === 'sent' && this.caretWriting === 'c_dummy' && !this.flags.still) || (!!this.archive && this.archive.inLine()) || (!!this.mail && this.mail.inLine()) || (!!this.b1 && this.b1.inLine()); }
   /** The Caret is away from Noor (flying or inside something): no dash. */
   caretOut() { return this.caretOwned && (this.caretMode === 'travel' || (this.caretMode === 'sent' && !!this.caretWriting)); }
   /** Move the selection along the line. */
@@ -1434,6 +1441,7 @@ export class GameScene extends Phaser.Scene {
   recallCaret() {
     if (this.archive) return this.archive.recall();
     if (this.mail) return this.mail.recall();
+    if (this.b1) return this.b1.recall();
     if (!this.caretWriting && this.caretMode !== 'sent') return false;
     this.caretWriting = undefined; this.caretMode = 'follow'; this.caret?.setAlpha(1);
     sfx('impact_whoosh', 0.35);
@@ -1790,7 +1798,7 @@ export class GameScene extends Phaser.Scene {
   }
   die() {
     if (this.dying) return;
-    this.dying = true; this.deathAt = performance.now(); this.save.deaths++; this.stealPlay?.snapHeld(); this.mail?.snapAll();
+    this.dying = true; this.deathAt = performance.now(); this.save.deaths++; this.stealPlay?.snapHeld(); this.mail?.snapAll(); this.b1?.snapAll();
     if (this.fight && !this.fight.won) { if (this.fight.real.hp <= DRAFT.bar) this.save.draftLastBarDeath = true; this.save.checkpoint = { room: 'arena', x: this.room.spawn.x, y: this.room.spawn.y, plate: null }; }
     this.cameras.main.shake(160, 0.01);
     const parts = [hex(C.cyan), hex(C.fern), 0xffffff].map((c, i) => {
@@ -2219,7 +2227,7 @@ export class GameScene extends Phaser.Scene {
   setupCaretForRoom(id: string) {
     this.caretBox?.destroy(); this.caretBox = undefined;
     if (id === 'corridor' && !this.save.seen.includes('caret')) this.save.seen.push('caret');   // the Caret always leaves the hub with her
-    if (isMailRoom(id) && !this.save.seen.includes('caret')) this.save.seen.push('caret');   // Level 2 starts with the Caret
+    if ((isMailRoom(id) || isB1Room(id)) && !this.save.seen.includes('caret')) this.save.seen.push('caret');   // Level 2 starts with the Caret
     const owned = this.save.seen.includes('caret');
     this.caretOwned = owned;
     if (id === 'hub' && !owned) { this.placeTrappedCaret(); return; }
@@ -2363,6 +2371,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.caret.visible) { this.drawCaretMark(); return; }
     if (this.caretMode === 'sent' && this.archive) { this.archive.updateCaretSent(dt); this.drawCaretMark(); return; }
     if (this.caretMode === 'sent' && this.mail) { this.mail.updateCaretSent(dt); this.drawCaretMark(); return; }
+    if (this.caretMode === 'sent' && this.b1) { this.b1.updateCaretSent(dt); this.drawCaretMark(); return; }
     if (this.caretMode === 'sent') {
       // The rendered Caret itself sits in the line, on the selected word, blinking softly.
       this.caret.setDepth(3600).setAlpha(0.7 + 0.3 * (Math.sin(this.t * 7) > -0.3 ? 1 : 0));
@@ -3051,9 +3060,9 @@ export class GameScene extends Phaser.Scene {
     }
     if (control && f.root) this.fernRoot();
     this.drawAim();
-    let vx = mx * WALK, vy = my * WALK;
+    let vx = mx * WALK * this.b1Slow, vy = my * WALK * this.b1Slow;
     if (this.swingT > 0 || this.selecting) { vx *= 0.35; vy *= 0.35; }
-    if (this.dashT > 0) { this.dashTrail(dt); this.hairEcho(dt); this.dashT -= dt; vx = this.dashVec.x * DASH_SPEED; vy = this.dashVec.y * DASH_SPEED; if (this.dashT <= 0) this.sinceDash = 0; }
+    if (this.dashT > 0) { this.dashTrail(dt); this.hairEcho(dt); this.dashT -= dt; vx = this.dashVec.x * DASH_SPEED * this.b1Slow; vy = this.dashVec.y * DASH_SPEED * this.b1Slow; if (this.dashT <= 0) this.sinceDash = 0; }
     if (this.bsT > 0) { this.bsT -= dt; for (const e of this.enemies) if (!e.dead && !this.bsHit.has(e) && Math.hypot(e.x - this.x, e.y - this.y) < 70) { this.bsHit.add(e); const a = Math.atan2(e.y - this.y, e.x - this.x); this.hurtEnemy(e, 1, Math.cos(a) * 520, Math.sin(a) * 520, false, 'erase'); } }
     if (!this.dying) this.unstick();
     const ox = this.x, oy = this.y;
@@ -3114,7 +3123,7 @@ export class GameScene extends Phaser.Scene {
     // Only consume F when the Caret is owned AND a send target is in range.
     // JustDown is per-Key and shared with ImpactLab / StealPlay / OfficeExplore,
     // so calling it earlier used to swallow the Level 1 spark throw.
-    if (this.caretKeyF && this.caretOwned && !this.hand && !this.stealPlay?.held && !this.archive && !this.mail
+    if (this.caretKeyF && this.caretOwned && !this.hand && !this.stealPlay?.held && !this.archive && !this.mail && !this.b1
         && !this.impactLab?.carrying && !this.explore?.carrying && !this.composer && control) {
       const sendTo = this.caretSendTarget();
       if (sendTo && Phaser.Input.Keyboard.JustDown(this.caretKeyF)) this.sendCaret(sendTo);
@@ -3124,6 +3133,7 @@ export class GameScene extends Phaser.Scene {
     // The archive owns F / arrows / Q / E-hold for its two cards (ArchiveRoom.input).
     if (this.archive) this.archive.input(dt, !this.dying && !this.transitioning && !this.clar?.modal && !this.busy, !!f.interactHeld);
     else if (this.mail) this.mail.input(dt, !this.dying && !this.transitioning && !this.clar?.modal && !this.busy, !!f.interactHeld);
+    else if (this.b1) this.b1.input(dt, !this.dying && !this.transitioning && !this.clar?.modal && !this.busy, !!f.interactHeld);
     else if (this.caretInLine() && !this.dying && !this.transitioning && !this.clar?.modal && this.caretKeys) {   // works while Fern talks
       if (Phaser.Input.Keyboard.JustDown(this.caretKeys.L)) this.caretSelect(this.caretSel - 1);
       if (Phaser.Input.Keyboard.JustDown(this.caretKeys.R)) this.caretSelect(this.caretSel + 1);
@@ -3136,7 +3146,7 @@ export class GameScene extends Phaser.Scene {
         if (hov >= 0 && hov !== this.caretHover) this.caretSelect(hov);
         this.caretHover = hov;
       }
-    } else if (this.caretKeys && !this.archive && !this.mail) { Phaser.Input.Keyboard.JustDown(this.caretKeys.Q); }
+    } else if (this.caretKeys && !this.archive && !this.mail && !this.b1) { Phaser.Input.Keyboard.JustDown(this.caretKeys.Q); }
     // First sight of the guard: the Caret's job, said once, in one line each, by a named speaker.
     if (this.room?.id === 'corridor' && control && this.x > 840 && !this.save.seen.includes('guardIntro') && this.caretSendTarget()) {
       this.save.seen.push('guardIntro');
@@ -3153,6 +3163,8 @@ export class GameScene extends Phaser.Scene {
       else if (this.tryCollectNearLine()) { /* a floor note wins over lookables */ }
       else if (this.nearWallNote()) this.readWallNote(this.nearWallNote()!);
       else if (this.stealOn()) readIt = !!this.explore?.tryTap() || this.lookNear();   // GB-7: the HUD `R look` hint covers every plain lookable, so R must answer at each of them
+      else if (this.b1 && this.b1.nearCalendar()) readIt = this.b1.readCalendar();
+      else if (this.b1 && this.b1.nearLog()) readIt = this.b1.readLog();
       else readIt = this.readNear();
       if (readIt && touchRead) f.interact = false;
     }
@@ -3168,6 +3180,7 @@ export class GameScene extends Phaser.Scene {
     this.stealPlay?.update(dt);
     this.archive?.update(dt);
     this.mail?.update(dt);
+    this.b1?.update(dt);
     if (this.office) {
       this.office.update(dt, moving || Math.hypot(mx, my) > 0.1, mx, my, control && f.interact);
     }
@@ -3176,7 +3189,7 @@ export class GameScene extends Phaser.Scene {
 
     this.fight?.update(dt, edt);
     this.arenaWalls?.update(dt);
-    if (this.room.exit && control && inR(this.room.exit.rect, this.x, this.y) && (!this.hubBadge || this.hubBadge.open) && this.exitGate()) this.goRoom(this.room.exit.to);   // l33: the hub door opens with Noor's badge
+    if (this.room.exit && control && inR(this.room.exit.rect, this.x, this.y) && (!this.hubBadge || this.hubBadge.open) && (this.b1 ? true : this.exitGate())) { if (this.b1) this.b1.tryExit(); else this.goRoom(this.room.exit.to); }   // l33: the hub door opens with Noor's badge
     this.updateHint(dt);
     this.updatePrompts();
     this.updateHud();
@@ -3185,9 +3198,11 @@ export class GameScene extends Phaser.Scene {
   exitGate() {
     if (this.room.id === 'message') return !!this.save.phaseComplete && !this.endScreen && !this.cutscene;
     if (this.mail) return this.mail.exitOpen();
+    if (this.b1) return this.b1.exitOpen();
     return true;
   }
   showMailEnd() { showMailEnd(this); }
+  showB1End() { showB1End(this); }
   dirVec() { const i = DIRS.indexOf(this.dir); const a = i * Math.PI / 4; return { x: Math.cos(a), y: Math.sin(a) }; }
 
   /** combo-preview: J, J, J, then a 4th J inside the window punches the card. Ready only if the third hit landed. */
@@ -3494,7 +3509,7 @@ export class GameScene extends Phaser.Scene {
       dashCd: this.dashCd, dashing: this.dashT > 0, iframes: this.iframes, dying: this.dying, undoShown: this.undoShown, lastRespawnMs: this.lastRespawnMs,
       caption: this.words.segs.map(q => q.full).join(''), heading: this.words.heading.text, chips: this.words.chipPositions(), handChip: { x: this.hud.hand.x, y: this.hud.hand.y },
       codeView: this.words.codeA > 0.5, codeLines: this.words.codeLines.map(l => l.objs.map(t => t.text).join('')), noorLine: this.words.codeA > 0.5 ? this.words.noorLine?.text : null, lens: this.words.lensA > 0.5 && !!this.words.secret, secretText: (this.words.secretText?.alpha ?? 0) > 0.5 ? this.words.secretText!.text : null, secrets: this.words.secretsFound(),
-      hand: this.hand, flags: { ...this.flags }, archive: this.archive ? this.archive.state() : null, mail: this.mail ? this.mail.state() : null, bridgeDown: this.bridgeDown, steal: this.stealPlay ? this.stealPlay.state() : null, lureChip: this.stealPlay?.lure?.chipState() ?? null, liftDone: !!this.impactLab?.done, doorOpen: !!this.clar?.doorOpen, lab: this.impactLab ? this.impactLab.state() : null, explore: this.explore ? this.explore.state() : null, lookedNear: this.lookedNear, hudLook: (() => { try { return this.nearHintInteract(); } catch { return false; } })(),
+      hand: this.hand, flags: { ...this.flags }, archive: this.archive ? this.archive.state() : null, mail: this.mail ? this.mail.state() : null, b1: this.b1 ? this.b1.state() : null, bridgeDown: this.bridgeDown, steal: this.stealPlay ? this.stealPlay.state() : null, lureChip: this.stealPlay?.lure?.chipState() ?? null, liftDone: !!this.impactLab?.done, doorOpen: !!this.clar?.doorOpen, lab: this.impactLab ? this.impactLab.state() : null, explore: this.explore ? this.explore.state() : null, lookedNear: this.lookedNear, hudLook: (() => { try { return this.nearHintInteract(); } catch { return false; } })(),
       cam: { x: this.cameras.main.x, y: this.cameras.main.y, w: this.cameras.main.width, h: this.cameras.main.height, zoom: this.cameras.main.zoom, bottom: Math.min(this.cameras.main.y + this.cameras.main.height, this.vm ? 9999 : this.toScreen(640, 720).y), barY: BAR_Y },
       office9: this.office ? this.office.state() : null, clar: this.clar ? this.clar.state() : null, combat: this.combat ? this.combat.state() : null, beamN: this.beamN, beamHits: this.beamHits, comboBolt: { n: this.comboBoltN, hits: this.comboBoltHits, log: this.comboBoltLog.slice(-6) }, attackPending: this.atkPending, sub: this.hud.sub.visible ? this.hud.sub.text : '', captionRows: this.words.rowInfo(),
       amb: this.amb.map(a => ({ name: a.def.name, w: a.def.w, h: a.def.h, state: a.def.state, visible: a.spr.visible, frame: Number(a.spr.frame.name), frames: a.def.frames, dir: a.dir })),
@@ -3548,6 +3563,8 @@ export class GameScene extends Phaser.Scene {
       endScreen: () => { showEndScreen(this); return true; },
       goDown: () => goDownstairs(this),
       mail: (cmd: string) => this.mail ? this.mail.debug(cmd) : null,
+      b1: (cmd: string) => this.b1 ? this.b1.debug(cmd) : null,
+      goB1: () => goDownToB1(this),
       heal: () => { this.hp = MAX_HP; this.iframes = 0; return this.hp; },
       toMenu: () => { backToTitle(this); return true; },
       ...(import.meta.env.DEV ? {
