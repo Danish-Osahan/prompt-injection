@@ -45,7 +45,7 @@ export class WordUI {
   constructor(private s: GameScene) {
     const sc = s;
     sc.input.dragDistanceThreshold = 8;
-    this.bar = sc.add.graphics().setScrollFactor(0).setDepth(D);
+    this.bar = sc.add.graphics().setScrollFactor(0).setDepth(D).setVisible(false);   // GB-26: the bottom black strip is gone; the room fills the frame
     this.bar.fillStyle(0x02060a, 1).fillRect(0, BAR_Y, 1280, 720 - BAR_Y);
     this.bar.lineStyle(1, hex(C.faint), 0.55).lineBetween(420, BAR_Y + 4, 860, BAR_Y + 4);
     // World camera is full-width above the caption bar; only a hairline separates room from bar (no side pillars).
@@ -184,7 +184,7 @@ export class WordUI {
     const s = this.s;
     const hide = s.busy && !!s.composer;
     const vis = !s.composer && !s.paused;
-    this.bar.setVisible(!this.quiet); this.heading.setVisible(vis && !this.quiet); this.chipG.setVisible(vis && !this.quiet); this.pil.setVisible(!this.quiet);
+    this.bar.setVisible(false); this.heading.setVisible(false); this.chipG.setVisible(vis && !this.quiet); this.pil.setVisible(false);   // GB-26: no bottom black strip, no INT. caption
     if (this.quiet) {
       if (this.key !== 'quiet') { this.key = 'quiet'; this.clearLine(); }
       for (const p of s.plates) p.setFocus(false);

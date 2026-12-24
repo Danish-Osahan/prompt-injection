@@ -47,3 +47,9 @@ Unfinished work that was never sent. 3 health bars, ~25–30 Caret hits.
 | 5 | FINAL: The Model | the AI that wrote Noor | NOOR→YOU | arena loses words one by one |
 
 > Inbox boss (2026-12-16, built): three trade phases (docs/story/inbox-boss.md). Phase 1 volleys three telegraphed lanes of envelopes; phase 2 sends small mail minions with their own art (two tied letter bundles on paper feet with a short lane blast, one sealed envelope on paper feet with a red tab that drops a square; idle, tell, attack and fold frames), two J hits each, all fold on PAPA; phase 3 has no attacks.
+
+## Boss attack visuals and screen framing (GB-26, applies to every boss)
+
+- Every boss (The Draft, The Inbox, The Standup, and the B2 / B3 bosses to come) attacks with bespoke animated visuals that belong to its room: a wind-up telegraph, a motion phase, and an impact / aftermath. The Inbox throws folded envelopes and sealed letters (they lift and tilt toward Noor with a paper flutter and an amber-red glint, fly with speed streaks and flutter, then crumple and scatter). The Standup's chairs pull back and rattle on their casters while chevrons run down a straight rail lane, lean and streak during the rush, then skid, recoil and kick up dust and sparks.
+- Never plain rectangular blocks, bare lane fills or flat squares as the attack itself. Lane and floor tells stay rectangular / linear (no circles or rings anywhere), but they are dressed with the boss's own props.
+- No bottom black strip and no `INT. ...` room-name caption: the room art fills the whole 1280x720 frame in every room.

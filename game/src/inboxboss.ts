@@ -202,19 +202,20 @@ export class InboxBoss {
     const along = dx * ux + dy * uy, perp = Math.abs(-dx * uy + dy * ux);
     return along > -10 && along < len + 10 && perp < half + 10;
   }
-  private burst(o: { x: number; y: number }, ang: number, len: number, n: number) {
-    const s = this.s, ux = Math.cos(ang), uy = Math.sin(ang), nx = -uy, ny = ux;
+  /** GB-26: paper crumple / scatter where an envelope lands: folded scraps tumble out and fade */
+  private crumple(x: number, y: number, ang: number, n = 6) {
+    const s = this.s;
     for (let i = 0; i < n; i++) {
-      const off = (i - (n - 1) / 2) * 7;
-      const r = s.add.image(o.x + nx * off, o.y + ny * off, 'mr_rider', i % 3).setScale(0.22).setRotation(ang + (i - 1) * 0.15).setDepth(3000);
-      s.objs.push(r);
-      s.tweens.add({ targets: r, x: o.x + ux * (len - i * 16) + nx * off * 1.5, y: o.y + uy * (len - i * 16) + ny * off * 1.5, alpha: 0, duration: 320 + i * 34, ease: 'Quad.easeOut', onComplete: () => r.destroy() });
+      const a = ang + Math.PI + (i - (n - 1) / 2) * 0.42 + (Math.random() - 0.5) * 0.3, d = 26 + Math.random() * 34;
+      const bit = s.add.image(x, y, 'mr_rider', i % 3).setScale(0.1 + Math.random() * 0.06).setRotation(Math.random() * 6).setDepth(3001).setAlpha(0.95);
+      s.objs.push(bit);
+      s.tweens.add({ targets: bit, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d * 0.6 + 8, rotation: bit.rotation + (Math.random() - 0.5) * 7, scaleX: 0.05, scaleY: 0.07, alpha: 0, duration: 380 + Math.random() * 220, ease: 'Quad.easeOut', onComplete: () => bit.destroy() });
     }
   }
   /** phase 1: three lanes fan out toward Noor from the spill, fill (the tell), then the mail flies down them */
   private updateVolley(dt: number) {
     const s = this.s, o = IB.origin, g = this.g;
-    if (!this.armed()) { if (this.vTell >= 0) { this.vTell = -1; g.clear(); } return; }
+    if (!this.armed()) { if (this.vTell >= 0) { this.vTell = -1; g.clear(); } this.hidePool(this.tellFx); return; }
     if (this.vTell < 0) {
       this.vCool -= dt;
       if (this.vCool <= 0 && !this.host.carrying()) { this.vTell = 0; this.vFired = false; this.vAng = Math.atan2(s.y - o.y, s.x - o.x); this.host.play('mr_rustle', 0.55); }
@@ -223,22 +224,85 @@ export class InboxBoss {
     this.vTell += dt; g.clear();
     const angs = [this.vAng - VOL_SPREAD, this.vAng, this.vAng + VOL_SPREAD];
     if (this.vTell < VOL_TELL) {
-      const k = this.vTell / VOL_TELL, blink = Math.sin(this.vTell * 28) > 0 ? 1 : 0;
-      for (const a of angs) {
-        g.fillStyle(0xe8e2d0, 0.08 + 0.10 * k); g.fillPoints(this.lane(o, a, VOL_LEN * Math.min(1, k * 1.4), VOL_HALF), true);
-        g.lineStyle(2, 0xe8e2d0, 0.3 + 0.4 * blink); g.strokePoints(this.lane(o, a, VOL_LEN, VOL_HALF), true);
-      }
+      // GB-26 wind-up: envelopes lift out of the spill, tilt toward Noor and flutter; a lane of faint envelope
+      // ghosts marks where each one will fly (no bare lane rectangles)
+      const k = this.vTell / VOL_TELL;
+      this.volleyTellFx(angs, k);
       return;
     }
+    this.hidePool(this.tellFx);
     if (!this.vFired) {
       this.vFired = true; this.volleys++; this.host.play('mr_spit', 0.8); s.cameras.main.shake(90, 0.002);
-      for (const a of angs) this.burst(o, a, VOL_LEN, 4);
       const hit = angs.find(a => this.inLane(o, a, VOL_LEN, VOL_HALF));
+      for (const a of angs) this.flyVolley(o, a, VOL_LEN, 5, 0.5, a === hit);
       if (hit !== undefined && s.hurtNoor('inbox')) { this.volleyHits++; s.slide(Math.cos(hit) * 60, Math.sin(hit) * 60); }
     }
-    const k = Math.min(1, (this.vTell - VOL_TELL) / 0.3);
-    g.fillStyle(0xe8e2d0, 0.24 * (1 - k)); for (const a of angs) g.fillPoints(this.lane(o, a, VOL_LEN, VOL_HALF), true);
-    if (k >= 1) { this.vTell = -1; this.vCool = VOL_COOL; g.clear(); }
+    if (this.vTell - VOL_TELL >= 0.62) { this.vTell = -1; this.vCool = VOL_COOL; }
+  }
+  // ---------------- GB-26: animated envelope attacks ----------------
+  private tellFx: Phaser.GameObjects.Image[] = [];
+  private miniFx = new Map<Mini, Phaser.GameObjects.Image[]>();
+  private markFx = new Map<Mini, Phaser.GameObjects.Image>();
+  private poolImg(pool: Phaser.GameObjects.Image[], i: number, frame: number, depth: number) {
+    let im = pool[i];
+    if (!im || !im.active) { im = this.s.add.image(0, 0, 'mr_rider', frame); this.s.objs.push(im); pool[i] = im; }
+    im.setFrame(frame).setDepth(depth).setVisible(true);
+    return im;
+  }
+  private hidePool(pool: Phaser.GameObjects.Image[], from = 0) { for (let i = from; i < pool.length; i++) pool[i]?.setVisible(false); }
+  /** wind-up telegraph for a lane: the lead envelope rises and tilts toward the target with a paper flutter and an
+   *  amber-red glint; envelope ghosts step down the lane as the tell fills */
+  private laneTellFx(pool: Phaser.GameObjects.Image[], base: number, o: { x: number; y: number }, a: number, len: number, k: number, t: number, scale: number) {
+    const ux = Math.cos(a), uy = Math.sin(a);
+    const flutter = Math.sin(t * 26), glint = 0.5 + 0.5 * Math.sin(t * 14);
+    const lead = this.poolImg(pool, base, 1, 3000);
+    lead.setPosition(o.x + ux * 14, o.y + uy * 14 - 14 - 18 * k - 2 * flutter).setRotation(a + 0.12 * flutter)
+      .setScale(scale * (1.0 + 0.3 * k), scale * (1.0 + 0.3 * k) * (1 + 0.06 * flutter)).setAlpha(0.95).clearTint();
+    if (glint > 0.55) lead.setTint(glint > 0.85 ? 0xffb08a : 0xffd2a8);
+    const N = 4;
+    for (let j = 0; j < N; j++) {
+      const gh = this.poolImg(pool, base + 1 + j, j % 2 ? 0 : 2, -890);
+      const d = 70 + (len - 90) * (j / (N - 1));
+      const on = k * 1.15 > j / N;
+      gh.setPosition(o.x + ux * d, o.y + uy * d).setRotation(a + Math.sin(t * 9 + j) * 0.08).setScale(scale * 1.05).setAlpha(on ? 0.62 + 0.25 * k + 0.08 * Math.sin(t * 18 + j) : 0.25).setTint(0xffd0a4);
+    }
+    return 1 + N;
+  }
+  private volleyTellFx(angs: number[], k: number) {
+    let i = 0;
+    for (const a of angs) i += this.laneTellFx(this.tellFx, i, IB.origin, a, VOL_LEN, k, this.s.t, 0.5);
+    this.hidePool(this.tellFx, i);
+  }
+  /** envelopes fly down a lane: each one tilted along its path, fluttering, with paper speed streaks trailing behind */
+  private flyVolley(o: { x: number; y: number }, a: number, len: number, n: number, scale: number, hitLane: boolean) {
+    const s = this.s, ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux;
+    for (let i = 0; i < n; i++) {
+      const off = (i - (n - 1) / 2) * 9, delay = i * 26, dur = 300 + i * 22;
+      const ex = o.x + ux * (len - i * 14) + nx * off * 1.4, ey = o.y + uy * (len - i * 14) + ny * off * 1.4;
+      const env = s.add.image(o.x + nx * off, o.y + ny * off, 'mr_rider', i % 3 === 1 ? 0 : 1).setScale(scale).setRotation(a).setDepth(3000);
+      const trail = s.add.graphics().setDepth(2999);
+      s.objs.push(env, trail);
+      const ph = Math.random() * 6;
+      s.tweens.add({
+        targets: env, x: ex, y: ey, duration: dur, delay, ease: 'Quad.easeOut',
+        onUpdate: tw => {
+          const p = tw.progress, fl = Math.sin(p * 22 + ph);
+          env.setRotation(a + 0.22 * fl).setScale(scale * (1 + 0.05 * fl), scale * (1 - 0.12 * Math.abs(fl)));
+          trail.clear();
+          for (let q = 1; q <= 3; q++) {
+            const back = 16 * q + 10, side = (q - 2) * 5;
+            const x1 = env.x - ux * back + nx * side, y1 = env.y - uy * back + ny * side;
+            trail.lineStyle(q === 2 ? 2.2 : 1.4, q === 2 ? 0xfff4dc : 0xe8dcc0, 0.55 * (1 - q * 0.22) * (1 - p * 0.5));
+            trail.lineBetween(x1, y1, x1 - ux * (26 - q * 4), y1 - uy * (26 - q * 4));
+          }
+        },
+        onComplete: () => {
+          trail.destroy();
+          this.crumple(env.x, env.y, a, hitLane && i === 2 ? 8 : 5);
+          s.tweens.add({ targets: env, alpha: 0, scaleX: scale * 0.6, scaleY: scale * 0.8, rotation: env.rotation + 0.8, duration: 160, onComplete: () => env.destroy() });
+        },
+      });
+    }
   }
   private updateMini(m: Mini, dt: number) {
     const s = this.s;
@@ -255,7 +319,7 @@ export class InboxBoss {
     } else if (m.kind === 'ub') { m.x = h.x + Math.sin(m.t * 0.7 + m.slot) * 40; m.y = h.y + Math.sin(m.t * 1.1) * 8; }
     m.root.setPosition(m.x, m.y - (m.kind === 'ub' ? 10 + Math.sin(m.t * 3) * 3 : 0)).setDepth(m.y);
     this.animateMini(m);
-    if (!this.armed()) { m.tell = -1; m.mark = null; return; }
+    if (!this.armed()) { m.tell = -1; m.mark = null; const pool = this.miniFx.get(m); if (pool) this.hidePool(pool); this.markFx.get(m)?.setVisible(false); return; }
     if (m.tell < 0) {
       m.cool -= dt;
       if (m.cool <= 0 && !this.host.carrying() && d < 620) {
@@ -268,32 +332,55 @@ export class InboxBoss {
     m.tell += dt;
     if (m.kind === 'ra') {
       const o = { x: m.x, y: m.y - 8 };
+      let pool = this.miniFx.get(m); if (!pool) { pool = []; this.miniFx.set(m, pool); }
       if (m.tell < MR_TELL) {
-        const k = m.tell / MR_TELL, blink = Math.sin(m.tell * 28) > 0 ? 1 : 0;
-        this.g.fillStyle(0xe8e2d0, 0.08 + 0.10 * k); this.g.fillPoints(this.lane(o, m.ang, MR_LEN * Math.min(1, k * 1.4), MR_HALF), true);
-        this.g.lineStyle(2, 0xe8e2d0, 0.3 + 0.4 * blink); this.g.strokePoints(this.lane(o, m.ang, MR_LEN, MR_HALF), true);
+        // GB-26: the stack lifts a letter toward Noor (flutter + glint); envelope ghosts mark the short lane
+        const k = m.tell / MR_TELL;
+        this.laneTellFx(pool, 0, o, m.ang, MR_LEN, k, s.t + m.slot, 0.4);
         return;
       }
+      this.hidePool(pool);
       if (!m.fired) {
-        m.fired = true; this.miniBlasts++; this.host.play('mr_spit', 0.5); this.burst(o, m.ang, MR_LEN, 3);
+        m.fired = true; this.miniBlasts++; this.host.play('mr_spit', 0.5);
+        const hit = this.inLane(o, m.ang, MR_LEN, MR_HALF);
+        this.flyVolley(o, m.ang, MR_LEN, 3, 0.4, hit);
+        if (hit && s.hurtNoor('reply all')) { this.miniHits++; s.slide(Math.cos(m.ang) * 50, Math.sin(m.ang) * 50); }
         if (this.inLane(o, m.ang, MR_LEN, MR_HALF) && s.hurtNoor('reply all')) { this.miniHits++; s.slide(Math.cos(m.ang) * 50, Math.sin(m.ang) * 50); }
       }
       if (m.tell > MR_TELL + 0.3) { m.tell = -1; m.cool = MR_COOL; }
       return;
     }
-    const mk = m.mark!, blink = Math.sin(m.tell * 24) > 0 ? 0.85 : 0.35, g = this.top;
-    if (m.tell < MU_TELL) { g.lineStyle(3, 0xe0463c, blink); g.strokeRect(mk.x - 30, mk.y - 14, 60, 28); g.fillStyle(0xe0463c, 0.18 * blink); g.fillRect(mk.x - 30, mk.y - 14, 60, 28); return; }
+    // GB-26: the sealed envelope's drop reads as paper: a blinking envelope outline-ghost on the floor marks the spot,
+    // then a sealed envelope (wax flap) drops onto it, spinning slightly, and crumples / scatters on landing
+    const mk = m.mark!, blink = Math.sin(m.tell * 24) > 0 ? 0.85 : 0.35;
+    let ghost = this.markFx.get(m);
+    if (!ghost || !ghost.active) { ghost = s.add.image(0, 0, 'mr_rider', 1); s.objs.push(ghost); this.markFx.set(m, ghost); }
+    let pool = this.miniFx.get(m); if (!pool) { pool = []; this.miniFx.set(m, pool); }
+    if (m.tell < MU_TELL) {
+      const k = m.tell / MU_TELL;
+      ghost.setFrame(1).setPosition(mk.x, mk.y - 8).setRotation(0).setScale(0.62, 0.5).setDepth(-890).setVisible(true).setTint(0xff6a58).setAlpha(0.25 + 0.45 * blink);
+      // the sealed envelope hovers over the minion, tilting toward the mark, fluttering
+      const hov = this.poolImg(pool, 0, 1, 3000);
+      hov.setPosition(m.x, m.y - 58 - 10 * k - 2 * Math.sin(s.t * 22)).setRotation(0.18 * Math.sin(s.t * 18)).setScale(0.42 + 0.08 * k).setAlpha(0.95).clearTint();
+      this.hidePool(pool, 1);
+      return;
+    }
     const fall = Math.min(1, (m.tell - MU_TELL) / 0.16);
+    const drop = this.poolImg(pool, 0, 1, 3000);
     if (!m.fired) {
-      g.fillStyle(0xe0463c, 0.95); g.fillRect(mk.x - 14, mk.y - 30 - 230 * (1 - fall), 28, 28);
+      ghost.setVisible(true).setAlpha(0.7);
+      drop.setPosition(mk.x, mk.y - 30 - 230 * (1 - fall * fall)).setRotation((1 - fall) * 1.2).setScale(0.5 + 0.06 * (1 - fall)).setAlpha(1).clearTint();
       if (fall >= 1) {
         m.fired = true; this.miniPings++; sfx('block', 0.4);
+        this.crumple(mk.x, mk.y - 8, -Math.PI / 2, 7);
         if (Math.abs(s.x - mk.x) < 30 && Math.abs(s.y - mk.y) < 20 && s.hurtNoor('unread')) { this.miniHits++; s.slide(0, 30); }
       }
       return;
     }
-    g.fillStyle(0xe0463c, Math.max(0, 0.6 - (m.tell - MU_TELL - 0.16) * 2)); g.fillRect(mk.x - 14, mk.y - 30, 28, 28);
-    if (m.tell > MU_TELL + 0.5) { m.tell = -1; m.mark = null; m.cool = MU_COOL; }
+    const fade = Math.max(0, 1 - (m.tell - MU_TELL - 0.16) / 0.34);
+    drop.setPosition(mk.x, mk.y - 12).setRotation(0.1).setScale(0.52, 0.36).setAlpha(fade).setTint(0xffb0a0);
+    ghost.setVisible(true).setAlpha(0.5 * fade);
+    if (m.tell > MU_TELL + 0.5) { m.tell = -1; m.mark = null; m.cool = MU_COOL; drop.setVisible(false); ghost.setVisible(false); }
   }
   /** the minion's frame from its state: idle loop, the tell (sheet / flap lifting), the attack (snap), settle */
   private animateMini(m: Mini) {

@@ -42,6 +42,7 @@ const BLOCK_BUSY_X = 640, BLOCK_FREE_X = 345, RAIL_Y = 470;
 const BLOCK_HALF_W = 132;
 // chair cut-out rendered at world origin: its foot (screen) is where the anchor says
 const CHAIR_REF = { x: 640, y: 416.3 };
+const CHAIR_HALF = { x: 303 / 2, y: 202 / 2 };   // GB-26: chairs pivot at their centre (lean / recoil)
 
 export const B1 = {
   landing: { calendar: { x: 470, y: 300 }, doorE: { x: 1130, y: 262 }, stairs: { x: 150, y: 420 } },
@@ -595,7 +596,7 @@ export class B1Room {
     this.bossPhase = this.readBossPhase();
     for (let i = 0; i < B1.standup.chairs.length; i++) {
       const [hx, hy, side] = B1.standup.chairs[i];
-      const spr = s.add.image(hx - CHAIR_REF.x + CUT.chair.x, hy - CHAIR_REF.y + CUT.chair.y, 'b1_chair').setOrigin(0).setDepth(hy);
+      const spr = s.add.image(hx - CHAIR_REF.x + CUT.chair.x + CHAIR_HALF.x, hy - CHAIR_REF.y + CUT.chair.y + CHAIR_HALF.y, 'b1_chair').setOrigin(0.5).setDepth(hy);
       if (side === 'N') spr.setFlipX(false);
       s.objs.push(spr);
       this.chairs.push({ spr, hx, hy, x: hx, y: hy, side, i });
@@ -607,8 +608,84 @@ export class B1Room {
       s.time.delayedCall(900, () => { s.say('noor', 'Nobody is here. It keeps going.', 2200, { box: true }); s.say('fern', 'Then end it early.', 2000, { box: true }); });
     }
   }
-  private placeChair(c: Chair) {
-    c.spr.setPosition(c.x - CHAIR_REF.x + CUT.chair.x, c.y - CHAIR_REF.y + CUT.chair.y).setDepth(c.y);
+  /** GB-26: (ox, oy) shifts the drawn chair only (wind-up pull-back, caster rattle, brake recoil); rot leans it */
+  private placeChair(c: Chair, ox = 0, oy = 0, rot = 0) {
+    c.spr.setPosition(c.x - CHAIR_REF.x + CUT.chair.x + CHAIR_HALF.x + ox, c.y - CHAIR_REF.y + CUT.chair.y + CHAIR_HALF.y + oy).setRotation(rot).setDepth(c.y);
+  }
+  // ---------------- GB-26: animated chair rush ----------------
+  private rushDir() {
+    const dx = this.rushTo.x - this.rushFrom.x, dy = this.rushTo.y - this.rushFrom.y, d = Math.hypot(dx, dy) || 1;
+    return { ux: dx / d, uy: dy / d, horiz: Math.abs(dx) >= Math.abs(dy) };
+  }
+  /** straight lane marked as a floor rail: two thin rail lines, amber chevrons running toward the target, a glint that
+   *  sweeps down the rails (linear / rectangular only) */
+  private drawRushLane(k: number, live: boolean) {
+    const g = this.g, L = this.rushLane!; const { ux, uy, horiz } = this.rushDir();
+    const a = live ? 0.55 : 0.45 + 0.4 * k;
+    g.lineStyle(2, AMBER, a); g.strokeRect(L.x, L.y, L.w, L.h);
+    // rails just inside the lane edges
+    g.lineStyle(1.5, 0xffc79a, a * 0.8);
+    if (horiz) { g.lineBetween(L.x + 4, L.y + 7, L.x + L.w - 4, L.y + 7); g.lineBetween(L.x + 4, L.y + L.h - 7, L.x + L.w - 4, L.y + L.h - 7); }
+    else { g.lineBetween(L.x + 7, L.y + 4, L.x + 7, L.y + L.h - 4); g.lineBetween(L.x + L.w - 7, L.y + 4, L.x + L.w - 7, L.y + L.h - 4); }
+    // chevrons marching toward the target
+    const len = horiz ? L.w : L.h, span = Math.max(1, len - 60), flow = (this.s.t * (live ? 260 : 90)) % 44;
+    const sx = horiz ? (ux > 0 ? L.x + 30 : L.x + L.w - 30) : L.x + L.w / 2, sy = horiz ? L.y + L.h / 2 : (uy > 0 ? L.y + 30 : L.y + L.h - 30);
+    const px = -uy, py = ux;
+    for (let d = flow; d < span; d += 44) {
+      const cx = sx + ux * d, cy = sy + uy * d, tipx = cx + ux * 11, tipy = cy + uy * 11;
+      const fade = live ? 0.75 : 0.35 + 0.55 * Math.min(1, k * 1.3 - d / span * 0.6);
+      g.lineStyle(3, AMBER, Math.max(0.1, fade));
+      g.lineBetween(cx + px * 12, cy + py * 12, tipx, tipy); g.lineBetween(cx - px * 12, cy - py * 12, tipx, tipy);
+    }
+    // glint sweeping along both rails during the wind-up
+    if (!live) {
+      const gd = 10 + (len - 40) * k;
+      g.lineStyle(3, 0xfff0d8, 0.85);
+      if (horiz) { const gx = ux > 0 ? L.x + gd : L.x + L.w - gd; g.lineBetween(gx - ux * 18, L.y + 7, gx, L.y + 7); g.lineBetween(gx - ux * 18, L.y + L.h - 7, gx, L.y + L.h - 7); }
+      else { const gy = uy > 0 ? L.y + gd : L.y + L.h - gd; g.lineBetween(L.x + 7, gy - uy * 18, L.x + 7, gy); g.lineBetween(L.x + L.w - 7, gy - uy * 18, L.x + L.w - 7, gy); }
+    }
+  }
+  /** speed streaks behind the chair and short caster blur ticks at the floor */
+  private drawRushStreaks(c: Chair, k: number) {
+    const t = this.top, { ux, uy, horiz } = this.rushDir();
+    const px = -uy, py = ux, fade = Math.sin(Math.min(1, k) * Math.PI) * 0.6 + 0.3;
+    for (let i = -2; i <= 2; i++) {
+      const side = i * 13, back = 34 + (i % 2 === 0 ? 0 : 14), len = 46 + (i % 2 === 0 ? 22 : 0) + 30 * k;
+      const x0 = c.x + px * side - ux * back, y0 = c.y - 40 + py * side - uy * back;
+      t.lineStyle(i === 0 ? 3 : 2, i % 2 === 0 ? 0xfff1dc : 0xffc79a, fade * (i === 0 ? 0.8 : 0.55));
+      t.lineBetween(x0, y0, x0 - ux * len, y0 - uy * len);
+    }
+    // caster blur: short ticks skimming the floor behind the base
+    for (let i = 0; i < 3; i++) {
+      const back = 26 + i * 16, x0 = c.x - ux * back, y0 = c.y + 4 - uy * back;
+      t.lineStyle(2, 0xd8e4ea, 0.45 * fade);
+      if (horiz) t.lineBetween(x0, y0 + (i - 1) * 3, x0 - ux * 22, y0 + (i - 1) * 3); else t.lineBetween(x0 + (i - 1) * 6, y0, x0 + (i - 1) * 6, y0 - uy * 16);
+    }
+  }
+  /** brake: skid marks on the floor behind the chair, a recoil rock, and dust + small sparks kicked up at the casters */
+  private brakeFx(c: Chair) {
+    const s = this.s, { ux, uy, horiz } = this.rushDir();
+    const px = -uy, py = ux;
+    const skid = s.add.graphics().setDepth(-890); s.objs.push(skid);
+    skid.lineStyle(3, 0x1a1f26, 0.55);
+    for (const side of [-14, 14]) {
+      const x1 = c.x + px * side - ux * 8, y1 = c.y + 6 + py * side - uy * 8;
+      skid.lineBetween(x1 - ux * 70, y1 - uy * 70, x1, y1);
+    }
+    s.tweens.add({ targets: skid, alpha: 0, duration: 900, delay: 300, onComplete: () => skid.destroy() });
+    for (let i = 0; i < 9; i++) {
+      const side = (i - 4) * 6, dust = s.add.rectangle(c.x + px * side - ux * 10, c.y + 6 + py * side * 0.4, 7 + (i % 3) * 3, 4 + (i % 2) * 2, i % 3 === 0 ? 0xffd9a8 : 0xb9c2c8, 0.7).setDepth(c.y + 1).setAngle(i * 17);
+      s.objs.push(dust);
+      s.tweens.add({ targets: dust, x: dust.x - ux * (18 + i * 5) + px * side * 1.6, y: dust.y - 14 - (i % 3) * 6 - uy * 10, alpha: 0, angle: dust.angle + 60, duration: 420 + i * 30, ease: 'Quad.easeOut', onComplete: () => dust.destroy() });
+    }
+    for (let i = 0; i < 5; i++) {   // sparks: thin bright slivers flicked back from the casters
+      const a = Math.atan2(-uy, -ux) + (i - 2) * 0.35, d = 22 + i * 7;
+      const sp = s.add.rectangle(c.x - ux * 8, c.y + 4, 9, 2, i % 2 ? 0xffe2a0 : 0xfff6e0, 1).setRotation(a).setDepth(c.y + 2);
+      s.objs.push(sp);
+      s.tweens.add({ targets: sp, x: sp.x + Math.cos(a) * d, y: sp.y + Math.sin(a) * d * 0.6 - 6, alpha: 0, duration: 240 + i * 30, ease: 'Quad.easeOut', onComplete: () => sp.destroy() });
+    }
+    void horiz;
+    this.play('b1_clack', 0.45);
   }
   private updateStandup(dt: number) {
     const s = this.s;
@@ -651,37 +728,43 @@ export class B1Room {
     this.chT += dt;
     const tell = ph === 2 ? 0.8 : 0.8;
     if (this.chState === 'tell') {
+      // GB-26 wind-up: the chair pulls back against the rush and rattles on its casters; chevrons run down the lane
       const k = Math.min(1, this.chT / tell);
-      const L = this.rushLane!;
-      g.fillStyle(AMBER, 0.12 + 0.1 * k);
-      if (L.w >= L.h) g.fillRect(Math.min(this.rushFrom.x, this.rushTo.x), L.y, Math.abs(this.rushTo.x - this.rushFrom.x) * k + 20, L.h);
-      else g.fillRect(L.x, Math.min(this.rushFrom.y, this.rushTo.y), L.w, Math.abs(this.rushTo.y - this.rushFrom.y) * k + 20);
-      g.lineStyle(2, AMBER, 0.7); g.strokeRect(L.x, L.y, L.w, L.h);
-      // turn bar over the chair
-      this.top.clear(); this.top.fillStyle(AMBER, 0.9); this.top.fillRect(c.x - 18, c.y - 150, 36, 5);
+      this.drawRushLane(k, false);
+      const { ux, uy, horiz } = this.rushDir();
+      const pull = 16 * k * k, rattle = Math.sin(this.chT * 70) * (1.2 + 2.2 * k);
+      this.top.clear();
+      this.placeChair(c, -ux * pull + (horiz ? 0 : rattle), -uy * pull + (horiz ? rattle * 0.5 : 0), (horiz ? -ux : uy) * 0.05 * k + Math.sin(this.chT * 55) * 0.012 * k);
       if (this.chT >= tell) { this.chState = 'rush'; this.chT = 0; this.rushes++; this.play('b1_castor', 0.5); }
       return;
     }
-    const L = this.rushLane!;
-    g.lineStyle(2, AMBER, 0.45); g.strokeRect(L.x, L.y, L.w, L.h);
+    this.drawRushLane(1, true);
     const speed = ph === 1 ? 0.55 : 0.42;
     if (this.chState === 'rush') {
       const k = Math.min(1, this.chT / speed), e = k;
       c.x = this.rushFrom.x + (this.rushTo.x - this.rushFrom.x) * e; c.y = this.rushFrom.y + (this.rushTo.y - this.rushFrom.y) * e;
-      this.placeChair(c);
+      // lean into the rush, with a small caster judder
+      const { ux, uy, horiz } = this.rushDir();
+      const lean = (horiz ? ux : -uy) * 0.11 * Math.sin(Math.min(1, k * 1.4) * Math.PI * 0.5);
+      this.placeChair(c, 0, Math.sin(this.chT * 60) * 1.2, lean + Math.sin(this.chT * 48) * 0.012);
+      this.top.clear(); this.drawRushStreaks(c, k);
       if (!this.rushHit && Math.abs(s.x - c.x) < 34 && Math.abs(s.y - c.y) < 26) {
         this.rushHit = true;
         const ux = Math.sign(this.rushTo.x - this.rushFrom.x), uy = Math.sign(this.rushTo.y - this.rushFrom.y);
         s.slide(ux * 60, uy * 40);
         if (s.hurtNoor('chair')) this.rushHits++;
       }
-      if (k >= 1) { this.chState = 'back'; this.chT = 0; }
+      if (k >= 1) { this.chState = 'back'; this.chT = 0; this.brakeFx(c); }
       return;
     }
     if (this.chState === 'back') {
       const k = Math.min(1, this.chT / 0.7), e = k * k * (3 - 2 * k);
       c.x = this.rushTo.x + (c.hx - this.rushTo.x) * e; c.y = this.rushTo.y + (c.hy - this.rushTo.y) * e;
-      this.placeChair(c);
+      // braking recoil: the chair rocks back against its travel, then settles upright
+      const { ux, uy, horiz } = this.rushDir();
+      const rock = k < 0.45 ? Math.sin(k / 0.45 * Math.PI) : 0;
+      this.top.clear();
+      this.placeChair(c, ux * 7 * rock, uy * 7 * rock, (horiz ? -ux : uy) * 0.09 * rock);
       if (k >= 1) { this.chState = 'idle'; this.chCool = ph === 1 ? 1.3 : 1.0; this.turn++; this.top.clear(); }
     }
   }
