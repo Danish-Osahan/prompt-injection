@@ -250,6 +250,8 @@ sign_back = mat("sign_back", (14, 18, 22), 0.5, 0.3)
 sign_text = mat("sign_text", (255, 236, 200), 0.4, emit=2.4, emit_rgb=(255, 226, 176))
 sign_edge = mat("sign_edge", (255, 196, 120), 0.4, emit=1.6, emit_rgb=(255, 186, 104))
 spill_warm = mat("spill_warm", (255, 190, 120), 0.5, emit=1.3, emit_rgb=(255, 184, 110))
+lock_bar_m = mat("lock_bar", (176, 112, 52), 0.35, 0.8)          # GB-29: amber-brass lock bar on a shut door
+lock_glow_m = mat("lock_glow", (255, 176, 96), 0.4, emit=1.1, emit_rgb=(255, 164, 84))   # dim amber lock indicator
 spill_teal = mat("spill_teal", (120, 226, 210), 0.5, emit=1.6, emit_rgb=(110, 222, 206))
 beyond_warm = mat("beyond_warm", (255, 206, 150), 0.6, emit=1.6, emit_rgb=(255, 200, 140))
 
@@ -308,12 +310,21 @@ def wall_door(sx, label, kind='shut', lit=False, side=1):
             push_bar(DX, lw)
             pull_handle(DX + DW / 2 - 0.14)
     box("door_thresh", (DX, Y_WALL - 0.17, 0.004), (DW + 0.30, 0.09, 0.008), chrome)
-    sp = spill_teal if (open_ and lit) else spill_warm
-    warm = sp is spill_warm
-    # floor light spill: a thin glowing line along the threshold; the soft pool on the floor comes from the spot below
-    box("door_spill", (DX, Y_WALL - 0.245, 0.004), (DW + 0.26, 0.035, 0.005), sp)
-    light('SPOT', (DX, Y_WALL - 0.75, 1.5), 150.0 if warm else 190.0, (1.0, 0.74, 0.46) if warm else (0.5, 0.95, 0.88),
-          size=0.5, aim=(DX, Y_WALL - 0.7, 0.0), spot=80, blend=0.9)
+    # GB-29: only an open, lit doorway spills light onto the floor (teal). A shut / locked door keeps a dark threshold,
+    # so its warm strip can no longer be mistaken for an open door.
+    if open_ and lit:
+        # floor light spill: a thin glowing line along the threshold; the soft pool on the floor comes from the spot below
+        box("door_spill", (DX, Y_WALL - 0.245, 0.004), (DW + 0.26, 0.035, 0.005), spill_teal)
+        light('SPOT', (DX, Y_WALL - 0.75, 1.5), 190.0, (0.5, 0.95, 0.88), size=0.5, aim=(DX, Y_WALL - 0.7, 0.0), spot=80, blend=0.9)
+    elif kind == 'shut':
+        # locked: a horizontal amber lock bar across the leaf on two short standoffs, a dim amber status strip on it,
+        # and a small dim amber lock lamp beside the pull handle
+        lz = 0.70
+        for s_ in (-1, 1):
+            box("door_lock_post", (DX + s_ * (DW / 2 - 0.10), Y_WALL + 0.03, lz), (0.04, 0.06, 0.05), anod)
+        box("door_lock_bar", (DX, Y_WALL - 0.015, lz), (DW - 0.10, 0.045, 0.075), lock_bar_m, bevel=0.006)
+        box("door_lock_strip", (DX, Y_WALL - 0.039, lz), (DW - 0.26, 0.004, 0.022), lock_glow_m)
+        box("door_lock_lamp", (DX + DW / 2 - 0.14, Y_WALL - 0.046, 1.40), (0.05, 0.008, 0.05), lock_glow_m)
     if label:
         lw_ = max(0.70, 0.080 * len(label) + 0.18)
         if kind == 'shut':

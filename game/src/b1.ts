@@ -472,6 +472,7 @@ export class B1Room {
     this.placeBlock();
     // tells and lane marks
     const g = this.g; g.clear();
+    this.drawGateBarrier();
     if (!free && (this.cbState === 'tell' || this.cbState === 'close')) {
       const x0 = Math.min(this.cbFrom, this.cbTo) - BLOCK_HALF_W, x1 = Math.max(this.cbFrom, this.cbTo) + BLOCK_HALF_W;
       const k = this.cbState === 'tell' ? Math.min(1, this.cbT / 0.9) : 1;
@@ -479,6 +480,73 @@ export class B1Room {
       g.lineStyle(2, AMBER, 0.55 + 0.3 * Math.sin(s.t * 10)); g.strokeRect(x0, RAIL_Y - 40, x1 - x0, 84);
     }
   }
+  // GB-29: the Calendar Block gate, drawn. While SLOT IS BUSY a visible floor barrier drops south from the block's base
+  // across the whole south aisle, centred on the b1Gate collision strip (x 620-660): an anodized dark floor channel with a
+  // slender amber beam, short rectangular posts and BUSY tick marks. A faint rail track runs west along the block's base
+  // line to where the block parks, so the barrier reads as something that slides left with the block. Once SLOT IS FREE the
+  // barrier rides west with the block, turns teal and retracts up into its base, gone exactly when b1Gate lifts (slide >= 1).
+  private gateBusy?: Phaser.GameObjects.Text; private gateFree?: Phaser.GameObjects.Text;
+  private drawGateBarrier() {
+    const s = this.s, g = this.g;
+    const free = this.blockFree();
+    const k = free ? Math.min(1, this.slide) : 0;
+    if (!this.gateBusy) {
+      const st = { fontFamily: 'IBM Plex Mono', fontSize: '11px', color: '#ffd2a0', letterSpacing: 2 } as Phaser.Types.GameObjects.Text.TextStyle;
+      this.gateBusy = s.add.text(0, 0, 'BUSY', st).setOrigin(0.5).setDepth(-895);
+      this.gateFree = s.add.text(0, 0, 'FREE', { ...st, color: '#9feee2' }).setOrigin(0.5).setDepth(-895);
+      s.objs.push(this.gateBusy, this.gateFree);
+    }
+    const tb = this.gateBusy!, tf = this.gateFree!;
+    if (k >= 1) { tb.setVisible(false); tf.setVisible(false); return; }
+    const cx = free ? this.blockX : BLOCK_BUSY_X;
+    const mix = (a: number, b: number) => {
+      const ch = (sh: number) => Math.round(((a >> sh) & 255) + (((b >> sh) & 255) - ((a >> sh) & 255)) * k);
+      return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+    };
+    const col = mix(AMBER, TEAL);
+    const y0 = 478;                          // right under the block's feet (the feet end at ~476)
+    const yEnd = 692;                        // bottom of the walkable floor (walk rect ends at 690)
+    const y1 = y0 + (yEnd - y0) * (1 - k);    // retracts up into the base as the block slides
+    const a = 1 - 0.35 * k;
+    // west rail track: a faint recessed channel along the base line, from the parked-west spot to the barrier
+    const tx0 = BLOCK_FREE_X - 6, tx1 = cx;
+    if (tx1 - tx0 > 8) {
+      const ty = RAIL_Y;   // the block's own floor rail line, so the track continues it west
+      g.fillStyle(0x0d1216, 0.55 * a); g.fillRect(tx0, ty - 5, tx1 - tx0, 10);
+      g.lineStyle(1, 0x9aaab4, 0.40 * a); g.lineBetween(tx0, ty - 5, tx1, ty - 5); g.lineBetween(tx0, ty + 5, tx1, ty + 5);
+      g.fillStyle(0x9aaab4, 0.45 * a); g.fillRect(tx0, ty - 9, 2, 18);
+      if (!free) { g.fillStyle(AMBER, 0.5); for (let x = tx0 + 26; x < tx1 - 22; x += 34) g.fillRect(x, ty - 1, 12, 2); }
+    }
+    if (y1 - y0 > 3) {
+      const len = y1 - y0;
+      // faint amber/teal floor wash either side of the channel, so the line reads across the aisle
+      g.fillStyle(col, 0.07 * a); g.fillRect(cx - 20, y0, 40, len);
+      // anodized dark channel
+      g.fillStyle(0x0c1014, 0.88 * a); g.fillRect(cx - 9, y0, 18, len);
+      g.fillStyle(0x2a343c, 0.9 * a); g.fillRect(cx - 9, y0, 2, len); g.fillRect(cx + 7, y0, 2, len);
+      // slender lit beam
+      g.fillStyle(col, 0.85 * a); g.fillRect(cx - 1.5, y0 + 2, 3, len - 4);
+      g.fillStyle(0xfff1dc, 0.35 * a); g.fillRect(cx - 0.5, y0 + 2, 1, len - 4);
+      // rectangular posts straddling the channel, and BUSY tick marks reaching out to the collision strip edges
+      for (let y = y0 + 26; y < y1 - 8; y += 38) {
+        // posts: short raised blocks set into the channel either side of the beam (not cross-rungs)
+        g.fillStyle(0x232d35, 0.95 * a); g.fillRect(cx - 7, y - 6, 5, 12); g.fillRect(cx + 2, y - 6, 5, 12);
+        g.lineStyle(1, 0x55636d, 0.9 * a); g.strokeRect(cx - 7, y - 6, 5, 12); g.strokeRect(cx + 2, y - 6, 5, 12);
+        g.fillStyle(col, 0.9 * a); g.fillRect(cx - 6, y - 1, 3, 2); g.fillRect(cx + 3, y - 1, 3, 2);
+        // BUSY tick marks out to the edges of the collision strip
+        g.fillStyle(col, 0.7 * a); g.fillRect(cx - 20, y - 1, 10, 2); g.fillRect(cx + 10, y - 1, 10, 2);
+      }
+      // end shoe at the south end of the barrier
+      if (len > 20) { g.fillStyle(0x1b232a, 0.95 * a); g.fillRect(cx - 14, y1 - 7, 28, 7); g.fillStyle(col, 0.9 * a); g.fillRect(cx - 14, y1 - 7, 28, 2); }
+    }
+    // base plate where the barrier meets the block, with the BUSY / FREE tag beside it
+    g.fillStyle(0x1b232a, 0.95); g.fillRect(cx - 16, y0 - 7, 32, 12);
+    g.lineStyle(1, 0x4a5862, 0.9); g.strokeRect(cx - 16, y0 - 7, 32, 12);
+    g.fillStyle(col, 0.9); g.fillRect(cx - 12, y0 - 2, 24, 3);
+    tb.setPosition(cx + 42, y0 + 12).setVisible(k < 0.5).setAlpha(1 - k * 2);
+    tf.setPosition(cx + 42, y0 + 12).setVisible(k >= 0.5).setAlpha((k - 0.5) * 2 * a);
+  }
+
   /** GB-27: the Log Room door unlocks: a teal light strip runs down both jambs of the doorway, a teal threshold line
    *  lights, and the door chime plays. Rectangular shapes only. */
   doorUnlocked = false;
