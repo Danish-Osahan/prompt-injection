@@ -483,6 +483,25 @@ export class MailRoom {
     this.updateReplyBlast(dt, !one);
     this.updateCopies(dt);
   }
+  // ---------------- GB-27: paper attack visuals shared by Reply-All and the Unread Badge ----------------
+  private raFx: Phaser.GameObjects.Image[] = []; private ubFx: Phaser.GameObjects.Image[] = [];
+  private fxImg(pool: Phaser.GameObjects.Image[], i: number, frame: number, depth: number) {
+    let im = pool[i];
+    if (!im || !im.active) { im = this.s.add.image(0, 0, 'mr_rider', frame); this.s.objs.push(im); pool[i] = im; }
+    im.setFrame(frame).setDepth(depth).setVisible(true);
+    return im;
+  }
+  private hideFx(pool: Phaser.GameObjects.Image[]) { for (const im of pool) if (im && im.active) im.setVisible(false); }
+  /** paper crumple / scatter: folded scraps tumble out and fade */
+  private paperScatter(x: number, y: number, ang: number, n = 6, tint = 0xffffff) {
+    const s = this.s;
+    for (let i = 0; i < n; i++) {
+      const a = ang + Math.PI + (i - (n - 1) / 2) * 0.42 + (Math.random() - 0.5) * 0.3, d = 26 + Math.random() * 34;
+      const bit = s.add.image(x, y, 'mr_rider', i % 3).setScale(0.1 + Math.random() * 0.06).setRotation(Math.random() * 6).setDepth(3001).setAlpha(0.95).setTint(tint);
+      s.objs.push(bit);
+      s.tweens.add({ targets: bit, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d * 0.6 + 8, rotation: bit.rotation + (Math.random() - 0.5) * 7, scaleX: 0.05, scaleY: 0.07, alpha: 0, duration: 380 + Math.random() * 220, ease: 'Quad.easeOut', onComplete: () => bit.destroy() });
+    }
+  }
   private g() { if (!this.atkG) { this.atkG = this.s.add.graphics().setDepth(-900); this.s.objs.push(this.atkG); } return this.atkG; }
   /** the badge's marks and falling squares draw over the actors (a mark under Noor's feet would hide behind her) */
   private gTop() { if (!this.atkTop) { this.atkTop = this.s.add.graphics().setDepth(3000); this.s.objs.push(this.atkTop); } return this.atkTop; }
@@ -491,7 +510,7 @@ export class MailRoom {
   private updateReplyBlast(dt: number, armed: boolean) {
     const s = this.s, M = MR.sorting, o = { x: M.ra.x - 20, y: M.ra.y - 6 };
     const g = this.g();
-    if (!armed || this.calm || s.dying || this.ended) { if (this.raTell >= 0) { this.raTell = -1; g.clear(); } return; }
+    if (!armed || this.calm || s.dying || this.ended) { if (this.raTell >= 0) { this.raTell = -1; g.clear(); } this.hideFx(this.raFx); return; }
     const dx = s.x - o.x, dy = s.y - o.y, d = Math.hypot(dx, dy);
     if (this.raTell < 0) {
       this.raCool -= dt;
@@ -510,18 +529,48 @@ export class MailRoom {
     g.clear();
     if (this.raTell < RA_TELL) {
       const k = this.raTell / RA_TELL;
+      // GB-27 wind-up: the lead copy lifts off the stack, tilts toward Noor and flutters
+      const fl = Math.sin(this.raTell * 26);
+      const lead = this.fxImg(this.raFx, 0, 2, 3000);
+      lead.setPosition(o.x + ux * 10, o.y + uy * 10 - 16 - 16 * k - 2 * fl).setRotation(this.raAng + 0.12 * fl).setScale(0.36 + 0.1 * k).setAlpha(0.95).setTint(0xd8d6d0);
+      for (let j = 0; j < 4; j++) {
+        const gh = this.fxImg(this.raFx, 1 + j, j % 2 ? 0 : 2, -890), d = 70 + (RA_LEN - 90) * (j / 3);
+        gh.setPosition(o.x + ux * d, o.y + uy * d).setRotation(this.raAng + Math.sin(this.raTell * 9 + j) * 0.08).setScale(0.36).setTint(0xd8d6d0).setAlpha(k * 1.15 > j / 4 ? 0.35 + 0.2 * k : 0.12);
+      }
       g.fillStyle(0xe8e2d0, 0.10 + 0.10 * k); g.fillPoints(lane(RA_LEN * Math.min(1, k * 1.4), RA_HALF), true);
       g.lineStyle(2, 0xe8e2d0, 0.35 + 0.4 * (Math.sin(this.raTell * 28) > 0 ? 1 : 0)); g.strokePoints(lane(RA_LEN, RA_HALF), true);
       return;
     }
+    this.hideFx(this.raFx);
     if (!this.raFired) {
       this.raFired = true; this.raBlasts++; this.play('mr_spit', 0.8); s.cameras.main.shake(90, 0.002);
       const along = dx * ux + dy * uy, perp = Math.abs(dx * nx + dy * ny);
       if (along > -10 && along < RA_LEN + 10 && perp < RA_HALF + 10 && s.hurtNoor('reply all')) { this.raHits++; s.slide(ux * 60, uy * 60); }
-      for (let i = 0; i < 6; i++) {   // the slips: small grey sheets, gone in a beat
-        const off = (i - 2.5) * 8, r = s.add.rectangle(o.x + nx * off, o.y + ny * off, 16, 11, 0xcfcbc2, 0.95).setRotation(this.raAng + (i - 2.5) * 0.12).setDepth(3000);
-        s.objs.push(r);
-        s.tweens.add({ targets: r, x: o.x + ux * (RA_LEN - i * 14) + nx * off * 1.6, y: o.y + uy * (RA_LEN - i * 14) + ny * off * 1.6, alpha: 0, duration: 300 + i * 30, ease: 'Quad.easeOut', onComplete: () => r.destroy() });
+      // GB-27: the slips are animated grey letter copies (mr_rider art, as The Inbox volleys): tilted along the lane,
+      // fluttering, with paper speed streaks, crumpling / scattering into scraps where they land
+      for (let i = 0; i < 6; i++) {
+        const off = (i - 2.5) * 8, delay = i * 18, dur = 300 + i * 30, ang = this.raAng;
+        const ex = o.x + ux * (RA_LEN - i * 14) + nx * off * 1.6, ey = o.y + uy * (RA_LEN - i * 14) + ny * off * 1.6;
+        const r = s.add.image(o.x + nx * off, o.y + ny * off, 'mr_rider', i % 3 === 1 ? 0 : 2).setScale(0.36).setRotation(ang).setDepth(3000).setTint(0xd8d6d0);
+        const trail = s.add.graphics().setDepth(2999);
+        s.objs.push(r, trail);
+        const ph = Math.random() * 6;
+        s.tweens.add({ targets: r, x: ex, y: ey, duration: dur, delay, ease: 'Quad.easeOut',
+          onUpdate: tw => {
+            const p = tw.progress, fl = Math.sin(p * 22 + ph);
+            r.setRotation(ang + 0.24 * fl).setScale(0.36 * (1 + 0.06 * fl), 0.36 * (1 - 0.12 * Math.abs(fl)));
+            trail.clear();
+            for (let q = 1; q <= 3; q++) {
+              const back = 14 * q + 8, side = (q - 2) * 4;
+              const x1 = r.x - ux * back + nx * side, y1 = r.y - uy * back + ny * side;
+              trail.lineStyle(q === 2 ? 2 : 1.2, 0xe8e2d0, 0.5 * (1 - q * 0.22) * (1 - p * 0.5));
+              trail.lineBetween(x1, y1, x1 - ux * (22 - q * 4), y1 - uy * (22 - q * 4));
+            }
+          },
+          onComplete: () => {
+            trail.destroy(); this.paperScatter(r.x, r.y, ang, 5, 0xcfcbc2);
+            s.tweens.add({ targets: r, alpha: 0, scaleX: 0.2, scaleY: 0.28, rotation: r.rotation + 0.8, duration: 160, onComplete: () => r.destroy() });
+          } });
       }
     }
     const k = Math.min(1, (this.raTell - RA_TELL) / 0.3);
@@ -647,7 +696,7 @@ export class MailRoom {
    *  outlines, blinking), then red squares drop onto the marks. Keep moving. Stops once it is READ. */
   private updatePing(dt: number) {
     const s = this.s, U = MR.deadletter.ub, g = this.gTop();
-    if (this.calm || s.dying || this.ended || this.badgeRead()) { if (this.ubTell >= 0) { this.ubTell = -1; this.ubMarks = []; g.clear(); } return; }
+    if (this.calm || s.dying || this.ended || this.badgeRead()) { if (this.ubTell >= 0) { this.ubTell = -1; this.ubMarks = []; g.clear(); } this.hideFx(this.ubFx); return; }
     if (this.ubTell < 0) {
       this.ubCool -= dt;
       if (this.ubCool <= 0 && Math.hypot(s.x - U.x, s.y - U.y) < UB_RANGE && !s.busy && this.phase !== 'carry') {
@@ -663,21 +712,30 @@ export class MailRoom {
     }
     this.ubTell += dt; g.clear();
     const blink = Math.sin(this.ubTell * 24) > 0 ? 0.85 : 0.35;
-    for (const m of this.ubMarks) {
-      const fall = Math.max(0, this.ubTell - UB_TELL) / 0.16;
+    // GB-27: paper, not squares. The tell is a blinking sealed-envelope ghost on the floor; a red-tabbed sealed envelope
+    // drops onto it, spinning slightly, and crumples / scatters into paper scraps on landing (as The Inbox minion).
+    this.ubMarks.forEach((m, i) => {
+      const fall = Math.min(1, Math.max(0, this.ubTell - UB_TELL) / 0.16);
+      const ghost = this.fxImg(this.ubFx, i * 2, 1, -890);
+      const drop = this.fxImg(this.ubFx, i * 2 + 1, 1, 3000);
       if (!m.landed) {
-        g.lineStyle(3, 0xe0463c, blink); g.strokeRect(m.x - 30, m.y - 14, 60, 28); g.fillStyle(0xe0463c, 0.18 * blink); g.fillRect(m.x - 30, m.y - 14, 60, 28);
-        if (this.ubTell > UB_TELL) {   // the square drops from above the mark
-          const yy = m.y - 230 * (1 - Math.min(1, fall));
-          g.fillStyle(0xe0463c, 0.95); g.fillRect(m.x - 14, yy - 30, 28, 28);
+        g.lineStyle(2, 0xe0463c, blink * 0.8); g.strokeRect(m.x - 30, m.y - 14, 60, 28);
+        ghost.setPosition(m.x, m.y - 8).setRotation(0).setScale(0.62, 0.5).setTint(0xff6a58).setAlpha(0.25 + 0.45 * blink).setVisible(true);
+        if (this.ubTell > UB_TELL) {
+          drop.setVisible(true).setPosition(m.x, m.y - 30 - 230 * (1 - fall * fall)).setRotation((1 - fall) * 1.2 + i * 0.3).setScale(0.5 + 0.06 * (1 - fall)).setAlpha(1).setTint(0xffb0a4);
           if (fall >= 1) {
             m.landed = true; this.ubPings++; sfx('block', 0.4);
+            this.paperScatter(m.x, m.y - 8, -Math.PI / 2, 7, 0xf0d8cc);
             if (Math.abs(s.x - m.x) < 30 && Math.abs(s.y - m.y) < 20 && s.hurtNoor('unread')) { this.ubHits++; const a = Math.atan2(s.y - U.y, s.x - U.x); s.slide(Math.cos(a) * 40, Math.sin(a) * 40); }
           }
-        }
-      } else { g.fillStyle(0xe0463c, Math.max(0, 0.6 - (this.ubTell - UB_TELL - 0.16) * 2)); g.fillRect(m.x - 14, m.y - 30, 28, 28); }
-    }
-    if (this.ubTell > UB_TELL + 0.5) { this.ubTell = -1; this.ubMarks = []; this.ubCool = Math.max(2.8, UB_COOL - this.ubStage * 0.7); g.clear(); }
+        } else drop.setVisible(false);
+      } else {
+        const fade = Math.max(0, 1 - (this.ubTell - UB_TELL - 0.16) / 0.34);
+        ghost.setVisible(false);
+        drop.setVisible(true).setPosition(m.x, m.y - 30).setRotation(0).setScale(0.5 * (1 - 0.3 * (1 - fade)), 0.32).setAlpha(fade).setTint(0xffb0a4);
+      }
+    });
+    if (this.ubTell > UB_TELL + 0.5) { this.ubTell = -1; this.ubMarks = []; this.ubCool = Math.max(2.8, UB_COOL - this.ubStage * 0.7); g.clear(); this.hideFx(this.ubFx); }
   }
   private onRead() {
     const s = this.s;

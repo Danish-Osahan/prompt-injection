@@ -101,36 +101,141 @@ export class InboxBoss {
     }
     if (now === 4) this.finish();
   }
-  /** the end of the fight: Noor reads the letter. Its words stay off-screen (docs/story/inbox-boss.md). */
+  /** the end of the fight: Noor reads the letter. Its words stay off-screen (docs/story/inbox-boss.md).
+   *  GB-27: an in-engine cutscene. The room dims behind a warm-tinted vignette, a warm desk-lamp pool comes up, Noor sits
+   *  down with the letter, and an unfolded, creased ivory letter sheet (drawn procedurally: fold creases, handwriting
+   *  strokes, a postage corner) rises into centre frame. The beats play with calm pacing; SPACE / E / click continues
+   *  sooner, and the cutscene always ends by itself so nothing can hang. */
+  letterCutscene = false; private letterClosed = false; private letterT0 = 0;
   private finish() {
     const s = this.s; this.done = true; this.reading = true; s.busy = true;
     this.envSpr.setVisible(false); this.count = 0; this.setCount();
     if (!s.save.seen.includes('ib_done')) s.save.seen.push('ib_done');
     writeSave(s.save);
     this.host.play('mr_flap', 0.6);
-    // the quiet beat: the room settles, a warm pool of light comes up around Noor, she sits down with the letter and reads
-    // (the words stay off-screen). Slow fades, a soft paper sound, a long pause before anyone speaks.
-    const veil = s.add.rectangle(640, 360, 1280, 720, 0x04080c, 0).setDepth(3500); s.objs.push(veil);
-    s.tweens.add({ targets: veil, alpha: 0.5, duration: 2400, ease: 'Sine.easeInOut' });
+    this.letterCutscene = true; this.letterClosed = false; this.letterT0 = s.t;
+    const D = 2400;
+    // 1. warm-tinted vignette: dark edges, warm brown cast
+    const veil = s.add.rectangle(640, 360, 1280, 720, 0x1a0e08, 0).setDepth(3500); s.objs.push(veil); this.readObjs.push(veil);
+    s.tweens.add({ targets: veil, alpha: 0.62, duration: 2000, ease: 'Sine.easeInOut' });
+    const vig = s.add.graphics().setDepth(3501).setAlpha(0); s.objs.push(vig); this.readObjs.push(vig);
+    for (let i = 0; i < 14; i++) {
+      const k = i / 14, inset = i * 16;
+      vig.lineStyle(18, 0x0a0503, 0.10 + 0.30 * (1 - k));
+      vig.strokeRect(inset, inset, 1280 - inset * 2, 720 - inset * 2);
+    }
+    s.tweens.add({ targets: vig, alpha: 1, duration: 2200, ease: 'Sine.easeInOut' });
+    // 2. warm desk-lamp pool around Noor and under the letter
     const nx = s.noor.x, ny = s.noor.y;
     if (s.textures.exists('pool')) {
       const warm = s.add.image(nx, ny - 30, 'pool').setTint(0xffb868).setAlpha(0).setScale(2.6, 1.7).setDepth(ny - 2).setBlendMode(Phaser.BlendModes.ADD);
       s.objs.push(warm); this.readObjs.push(warm);
       s.tweens.add({ targets: warm, alpha: 0.42, duration: 2600, delay: 600, ease: 'Sine.easeInOut' });
-      s.tweens.add({ targets: warm, alpha: 0.34, duration: 2200, delay: 3400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      const lamp = s.add.image(640, 380, 'pool').setTint(0xffc27a).setAlpha(0).setScale(4.2, 3.0).setDepth(3502).setBlendMode(Phaser.BlendModes.ADD);
+      s.objs.push(lamp); this.readObjs.push(lamp);
+      s.tweens.add({ targets: lamp, alpha: 0.38, duration: 2200, delay: 1400, ease: 'Sine.easeInOut' });
     }
     s.tweens.add({ targets: [s.noor, s.shadow], alpha: 0, duration: 700, delay: 500 });
     if (s.textures.exists('noor_read')) {
       const sit = s.add.image(nx, ny + 6, 'noor_read').setOrigin(96 / 192, 160 / 192).setDepth(ny).setAlpha(0);
       s.objs.push(sit); this.readObjs.push(sit);
       s.tweens.add({ targets: sit, alpha: 1, duration: 900, delay: 800, ease: 'Sine.easeInOut' });
-      s.tweens.add({ targets: sit, scaleY: 1.012, duration: 1900, delay: 1700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });   // slow breath
+      s.tweens.add({ targets: sit, scaleY: 1.012, duration: 1900, delay: 1700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
     s.time.delayedCall(1500, () => this.host.play('ib_read', 0.55));
-    this.readObjs.push(veil);
-    s.time.delayedCall(4200, () => s.say('noor', 'Okay. I read it.', 2200, { box: true }));
-    s.time.delayedCall(6800, () => s.say('fern', 'It’s quiet now.', 2200, { box: true }));
-    s.time.delayedCall(9400, () => { this.reading = false; s.busy = false; try { s.dialogue?.clear(); } catch { /* */ } s.showMailEnd(); });
+    // 3. the unfolded letter rises into centre frame
+    const letter = this.drawLetter();
+    letter.setDepth(3550).setAlpha(0).setPosition(640, 470).setScale(0.92);
+    s.objs.push(letter); this.readObjs.push(letter);
+    s.tweens.add({ targets: letter, alpha: 1, y: 350, scaleX: 1, scaleY: 1, duration: 1500, delay: 1500, ease: 'Cubic.easeOut' });
+    s.tweens.add({ targets: letter, rotation: 0.006, duration: 2600, delay: 3000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    // 4. beats
+    s.time.delayedCall(D + 300, () => { if (!this.letterClosed) s.say('noor', 'Papa.', 1800, { box: true }); });
+    s.time.delayedCall(D + 2200, () => { if (!this.letterClosed) s.say('noor', 'Okay. I read it.', 2200, { box: true }); });
+    s.time.delayedCall(D + 4400, () => { if (!this.letterClosed) s.say('fern', 'It’s quiet now.', 2200, { box: true }); });
+    // continue prompt
+    const prompt = s.add.text(640, 640, 'SPACE  /  E   CONTINUE', { fontFamily: '"Barlow Condensed", "Arial Narrow", sans-serif', fontSize: '18px', fontStyle: '800', color: '#f2dcc0', letterSpacing: 3 } as Phaser.Types.GameObjects.Text.TextStyle).setOrigin(0.5).setDepth(3560).setAlpha(0);
+    s.objs.push(prompt); this.readObjs.push(prompt);
+    s.tweens.add({ targets: prompt, alpha: 0.9, duration: 600, delay: D + 800 });
+    s.tweens.add({ targets: prompt, alpha: 0.45, duration: 1100, delay: D + 1400, yoyo: true, repeat: -1 });
+    const kb = s.input.keyboard;
+    const onKey = (e: KeyboardEvent) => { if (e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter') this.closeLetter(); };
+    const onTap = () => this.closeLetter();
+    kb?.on('keydown', onKey); s.input.on('pointerdown', onTap);
+    this.letterOff = () => { kb?.off('keydown', onKey); s.input.off('pointerdown', onTap); };
+    // continue is accepted once the letter is up and the first beat has played
+    this.letterReadyAt = D + 800;
+    s.time.delayedCall(D + 6300, () => this.closeLetter(true));   // ends by itself ~8.7 s in, before the end card
+  }
+  private letterOff?: () => void; private letterReadyAt = 1e9;
+  private closeLetter(force = false) {
+    const s = this.s;
+    if (this.letterClosed || !this.letterCutscene) return;
+    if (!force && (s.t - this.letterT0) * 1000 < this.letterReadyAt) return;
+    this.letterClosed = true; this.letterOff?.();
+    try { s.dialogue?.clear(); } catch { /* */ }
+    for (const o of this.readObjs) { const ob = o as Phaser.GameObjects.Components.Alpha & Phaser.GameObjects.GameObject; s.tweens.killTweensOf(ob); s.tweens.add({ targets: ob, alpha: 0, duration: 700 }); }
+    s.time.delayedCall(750, () => {
+      this.reading = false; this.letterCutscene = false; s.busy = false;
+      s.showMailEnd();
+    });
+  }
+  /** unfolded ivory letter, drawn procedurally: paper shadow, two horizontal fold creases (three panels), a vertical
+   *  centre crease, faint fibre shading, ruled handwriting strokes (illegible on purpose: the words stay off-screen),
+   *  a small postage corner with cancellation bars, and a signature stroke. Rectangular shapes only. */
+  private drawLetter() {
+    const s = this.s, c = s.add.container(0, 0);
+    const W = 380, H = 440;
+    const g = s.add.graphics();
+    g.fillStyle(0x000000, 0.35); g.fillRect(-W / 2 + 10, -H / 2 + 14, W, H);
+    g.fillStyle(0xf1e6cc, 1); g.fillRect(-W / 2, -H / 2, W, H);
+    // panel shading: the middle panel a touch brighter (it caught the light), outer panels slightly warmer
+    g.fillStyle(0xe6d6b4, 0.55); g.fillRect(-W / 2, -H / 2, W, H / 3);
+    g.fillStyle(0xead9b8, 0.45); g.fillRect(-W / 2, H / 6, W, H / 3);
+    // fibre flecks
+    let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let i = 0; i < 160; i++) { g.fillStyle(0xc9b48c, 0.10 + rnd() * 0.12); g.fillRect(-W / 2 + rnd() * W, -H / 2 + rnd() * H, 1 + rnd() * 3, 1); }
+    // fold creases: shadow line + highlight line beside it
+    for (const fy of [-H / 6, H / 6]) {
+      g.fillStyle(0xb59c72, 0.55); g.fillRect(-W / 2, fy, W, 2);
+      g.fillStyle(0xfff8e6, 0.7); g.fillRect(-W / 2, fy + 2, W, 1.5);
+    }
+    g.fillStyle(0xb59c72, 0.22); g.fillRect(-1, -H / 2, 2, H);
+    // worn edges
+    g.lineStyle(2, 0xc7b28a, 0.8); g.strokeRect(-W / 2, -H / 2, W, H);
+    g.fillStyle(0xd8c49c, 0.6); g.fillRect(-W / 2, -H / 2, 14, 14);   // a dog-eared corner shade
+    // date line and salutation strokes
+    const ink = 0x3b4a6b;
+    g.fillStyle(ink, 0.55); g.fillRect(W / 2 - 110, -H / 2 + 34, 76, 3);
+    const stroke = (x: number, y: number, w: number, a = 0.7) => { g.fillStyle(ink, a); g.fillRect(x, y, w, 3); };
+    stroke(-W / 2 + 36, -H / 2 + 70, 64, 0.8);
+    // handwriting: rows of short word-like strokes with gaps, slightly uneven
+    const rows = [104, 130, 156, 206, 232, 258, 284, 334, 360];
+    for (const ry of rows) {
+      let x = -W / 2 + 36; const end = W / 2 - 36 - rnd() * 60;
+      while (x < end) {
+        const w = 14 + rnd() * 40;
+        g.fillStyle(ink, 0.62 + rnd() * 0.2); g.fillRect(x, -H / 2 + ry + (rnd() - 0.5) * 2, Math.min(w, end - x), 3);
+        if (rnd() > 0.7) { g.fillStyle(ink, 0.6); g.fillRect(x + 3, -H / 2 + ry - 6, 2, 5); }   // ascenders
+        x += w + 8 + rnd() * 8;
+      }
+    }
+    // signature stroke
+    g.lineStyle(3, ink, 0.8); g.beginPath();
+    g.moveTo(40, H / 2 - 44); g.lineTo(62, H / 2 - 60); g.lineTo(78, H / 2 - 40); g.lineTo(98, H / 2 - 56); g.lineTo(128, H / 2 - 46);
+    g.strokePath();
+    // postage corner: a small stamp with a perforated edge look (dashed border) and cancellation bars
+    const px = W / 2 - 78, py = -H / 2 + 16;
+    g.fillStyle(0xd9a27a, 1); g.fillRect(px, py, 52, 62);
+    g.fillStyle(0xf1e6cc, 1);
+    for (let i = 0; i < 7; i++) { g.fillRect(px - 2 + i * 8, py - 2, 4, 4); g.fillRect(px - 2 + i * 8, py + 60, 4, 4); }
+    for (let i = 0; i < 8; i++) { g.fillRect(px - 2, py - 2 + i * 8, 4, 4); g.fillRect(px + 50, py - 2 + i * 8, 4, 4); }
+    g.fillStyle(0xb8744e, 1); g.fillRect(px + 8, py + 8, 36, 46);
+    g.fillStyle(0xf0d9b8, 0.9); g.fillRect(px + 14, py + 30, 24, 3); g.fillRect(px + 14, py + 38, 24, 3);
+    g.lineStyle(2, 0x2e2a28, 0.6);
+    for (let i = 0; i < 3; i++) g.lineBetween(px - 34, py + 22 + i * 9, px + 20, py + 14 + i * 9);
+    c.add(g);
+    return c;
   }
 
   // ---------------------------------------------------------------- minions

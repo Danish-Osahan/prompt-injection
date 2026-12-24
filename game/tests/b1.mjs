@@ -66,6 +66,14 @@ export async function b1(browser, { ok, URL_ }) {
   await tp(page, 1062, 330); await walk(page, 'w', 450); await sleep(300);
   s = await st(page);
   ok('b1: the Log Room door stays shut while the slot is BUSY', s.room === 'calendar', info(s));
+  // GB-27: the Calendar Block gates the whole room while BUSY: no walking round its top or bottom to the east side
+  const tries = [];
+  for (const y of [300, 470, 680]) {
+    await tp(page, 420, y); await walk(page, 'd', 3200);
+    const t = await st(page); tries.push({ y, x: Math.round(t.player.x), room: t.room });
+  }
+  ok('b1: while SLOT IS BUSY the Calendar Block barrier stops Noor reaching the east half (top, middle and bottom lanes)', tries.every(t => t.x <= 622 && t.room === 'calendar'), JSON.stringify(tries));
+  await shot(page, 'b1-calendar-hall-gated');
 
   async function trade(from, to, fromAt, fromDir, toAt, toDir) {
     await clear(page); await tp(page, fromAt[0], fromAt[1]); if (fromDir) await face(page, fromDir);
@@ -92,6 +100,9 @@ export async function b1(browser, { ok, URL_ }) {
   ok('b1: FREE from ROOM IS FREE written over BUSY makes SLOT IS FREE', r.ok && words(s, 'b_slot') === 'SLOT IS FREE' && words(s, 'b_room') === 'ROOM IS BUSY', (r.why ?? '') + ' ' + info(s) + ' ' + words(s, 'b_slot'));
   s = await waitFor(page, s => s.b1.slide >= 1, 5000); await sleep(600);
   ok('b1: the block slides west along its rail and parks (teal), and the Log Room door opens', s.b1.blockFree && s.b1.slide >= 1 && Math.abs(s.b1.blockX - 345) < 4 && s.b1.exitOpen, info(s) + ' slide ' + s.b1.slide + ' x ' + s.b1.blockX);
+  await tp(page, 420, 300); await walk(page, 'd', 2600);
+  s = await st(page);
+  ok('b1: once SLOT IS FREE and the block has parked, the east half is reachable', s.player.x > 800 && s.room === 'calendar', info(s));
   await shot(page, 'b1-calendar-hall-free');
   const apart2 = await page.evaluate(() => { const b = window.__pi.state().b1.cards; const a = b.b_room.bounds, k = b.b_slot.bounds; return Math.round(Math.max(a.x0, k.x0) - Math.min(a.x1, k.x1)); });
   ok('b1: parked, SLOT IS FREE and ROOM IS BUSY cards stay separated', apart2 > 10, 'gap ' + apart2);

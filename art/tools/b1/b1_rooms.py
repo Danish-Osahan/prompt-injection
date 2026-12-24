@@ -241,32 +241,90 @@ def shell_room(tracks=True):
     box("dado_trim", (0, Y_WALL - 0.03, 0.605), (X_R - X_L + 2, 0.02, 0.018), anod_l)
     box("skirting", (0, Y_WALL - 0.03, 0.04), (X_R - X_L + 2, 0.03, 0.08), anod)
 
+door_leaf_m = mat("door_leaf", (58, 70, 78), 0.42, 0.55)
+door_panel_m = mat("door_panel", (44, 54, 61), 0.5, 0.4)
+door_glass = mat("door_glass", (120, 150, 156), 0.3, 0.0, emit=0.35, emit_rgb=(120, 156, 162), trans=0.55)
+door_glass_lit = mat("door_glass_lit", (150, 210, 202), 0.3, 0.0, emit=1.1, emit_rgb=(140, 210, 200), trans=0.45)
+chrome = mat("chrome", (196, 204, 208), 0.18, 1.0)
+sign_back = mat("sign_back", (14, 18, 22), 0.5, 0.3)
+sign_text = mat("sign_text", (255, 236, 200), 0.4, emit=2.4, emit_rgb=(255, 226, 176))
+sign_edge = mat("sign_edge", (255, 196, 120), 0.4, emit=1.6, emit_rgb=(255, 186, 104))
+spill_warm = mat("spill_warm", (255, 190, 120), 0.5, emit=1.3, emit_rgb=(255, 184, 110))
+spill_teal = mat("spill_teal", (120, 226, 210), 0.5, emit=1.6, emit_rgb=(110, 222, 206))
+beyond_warm = mat("beyond_warm", (255, 206, 150), 0.6, emit=1.6, emit_rgb=(255, 200, 140))
+
 def wall_door(sx, label, kind='shut', lit=False, side=1):
-    """A frosted door in the back wall at screen x sx. kind: shut | open (leaf slid aside, lit room beyond) | dark.
-    The sign plate sits ON the door head band area, low enough to stay inside the frame (preview: it was cropped)."""
+    """GB-27: a door that reads as a door. Deep dark reveal + thick metal frame set proud of the wall (jamb depth),
+    a panelled leaf with a framed vision window, a bright chrome push bar on standoffs and a vertical pull handle,
+    a lit sign box over the head (dark back, warm glowing letters, thin glowing edge) and a floor light spill
+    fanning out of the threshold (warm while shut, teal when open and lit)."""
     DX = unproj(sx, 262).x
-    box("door_in", (DX, Y_WALL + 0.02, DH / 2), (DW, 0.05, DH), dark_in)
+    open_ = kind == 'open'
+    box("door_in", (DX, Y_WALL + 0.16, (DH + 0.1) / 2), (DW + 0.2, 0.30, DH + 0.1), dark_in)
     for s_ in (-1, 1):
-        box("door_jamb", (DX + s_ * (DW / 2 + 0.045), Y_WALL - 0.04, (DH + 0.09) / 2), (0.09, 0.10, DH + 0.09), anod, bevel=0.006)
-    box("door_head", (DX, Y_WALL - 0.04, DH + 0.045), (DW + 0.18, 0.10, 0.09), anod, bevel=0.006)
+        box("door_jamb", (DX + s_ * (DW / 2 + 0.075), Y_WALL - 0.075, (DH + 0.15) / 2), (0.15, 0.17, DH + 0.15), anod_l, bevel=0.008)
+        box("door_jamb_in", (DX + s_ * (DW / 2 + 0.012), Y_WALL - 0.035, DH / 2), (0.026, 0.10, DH), anod, bevel=0.003)
+    box("door_head", (DX, Y_WALL - 0.075, DH + 0.075), (DW + 0.30, 0.17, 0.15), anod_l, bevel=0.008)
+    box("door_head_in", (DX, Y_WALL - 0.035, DH + 0.012), (DW + 0.05, 0.10, 0.026), anod, bevel=0.003)
+
+    def leaf(cx, lw, z0, z1, glass, window=True):
+        cz = (z0 + z1) / 2; lh = z1 - z0
+        box("door_leaf", (cx, Y_WALL + 0.07, cz), (lw, 0.035, lh), door_leaf_m, bevel=0.004)
+        pz1 = z0 + lh * 0.50
+        box("door_panel", (cx, Y_WALL + 0.05, (z0 + 0.10 + pz1 - 0.06) / 2), (lw - 0.20, 0.012, pz1 - z0 - 0.16), door_panel_m, bevel=0.004)
+        wz0, wz1 = pz1 + 0.08, z1 - 0.10
+        if not window:
+            box("door_panel_u", (cx, Y_WALL + 0.05, (wz0 + wz1) / 2), (lw - 0.20, 0.012, wz1 - wz0), door_panel_m, bevel=0.004)
+        elif wz1 > wz0 + 0.1:
+            box("door_win_frame", (cx, Y_WALL + 0.052, (wz0 + wz1) / 2), (lw - 0.18, 0.012, wz1 - wz0), chrome, bevel=0.003)
+            box("door_win", (cx, Y_WALL + 0.046, (wz0 + wz1) / 2), (lw - 0.24, 0.012, wz1 - wz0 - 0.06), glass)
+        box("door_rail", (cx, Y_WALL + 0.048, pz1 + 0.01), (lw - 0.02, 0.012, 0.05), anod_l)
+
+    def push_bar(cx, lw, z=0.98):
+        bw = lw - 0.16
+        for s_ in (-1, 1):
+            box("door_bar_post", (cx + s_ * (bw / 2 - 0.03), Y_WALL + 0.02, z), (0.035, 0.07, 0.035), anod)
+        box("door_bar", (cx, Y_WALL - 0.03, z), (bw, 0.04, 0.05), chrome, bevel=0.012)
+
+    def pull_handle(cx, z=1.12):
+        for dz in (-0.17, 0.17):
+            box("door_pull_post", (cx, Y_WALL + 0.02, z + dz), (0.03, 0.07, 0.03), anod)
+        box("door_pull", (cx, Y_WALL - 0.025, z), (0.035, 0.035, 0.40), chrome, bevel=0.01)
+
     if kind == 'shut':
-        box("door_leaf", (DX, Y_WALL - 0.005, (DH - 0.02) / 2), (DW - 0.02, 0.025, DH - 0.02), frost_door, bevel=0.004)
-        box("door_bar", (DX, Y_WALL - 0.02, 1.0), (DW - 0.02, 0.03, 0.03), anod_l)
+        leaf(DX, DW - 0.03, 0.0, DH - 0.01, door_glass_lit if lit else door_glass)
+        push_bar(DX, DW - 0.03)
+        pull_handle(DX + DW / 2 - 0.14)
     else:
-        box("door_transom", (DX, Y_WALL - 0.005, DH - 0.20), (DW - 0.04, 0.02, 0.34), frost)
-        box("door_transom_bar", (DX, Y_WALL - 0.02, DH - 0.38), (DW - 0.02, 0.03, 0.025), anod)
-        off = 0.34 if kind == 'open' else 0.0
-        lw = DW - 0.36 if kind == 'open' else DW - 0.02
-        box("door_leaf", (DX + side * off, Y_WALL - 0.012, (DH - 0.40) / 2), (lw, 0.025, DH - 0.40), frost_door, bevel=0.004)
-        box("door_leaf_edge", (DX + side * off - side * lw / 2, Y_WALL - 0.012, (DH - 0.40) / 2), (0.035, 0.035, DH - 0.40), anod_l)
-        if kind == 'open':
-            box("door_beyond", (DX - side * 0.25, Y_WALL + 0.0, 0.55), (0.50, 0.01, 1.1), teal_dim if lit else beyond_cool)
-    box("door_thresh", (DX, Y_WALL - 0.16, 0.003), (DW + 0.1, 0.10, 0.006), steel)
-    box("door_lamp", (DX, Y_WALL - 0.095, DH + 0.045), (DW * 0.55, 0.012, 0.028), teal if lit else lamp_off)
+        lw = DW - 0.04
+        if open_:
+            box("door_beyond", (DX, Y_WALL + 0.14, DH / 2), (DW - 0.02, 0.01, DH - 0.02), teal_dim if lit else beyond_warm)
+            box("door_beyond_floor", (DX, Y_WALL + 0.13, 0.02), (DW - 0.02, 0.01, 0.04), spill_teal if lit else spill_warm)
+            px = DX + side * (DW / 2 + lw / 2 + 0.16)
+            leaf(px, lw, 0.0, DH - 0.01, door_glass, window=False)
+            push_bar(px, lw)
+        else:
+            leaf(DX, lw, 0.0, DH - 0.01, door_glass)
+            push_bar(DX, lw)
+            pull_handle(DX + DW / 2 - 0.14)
+    box("door_thresh", (DX, Y_WALL - 0.17, 0.004), (DW + 0.30, 0.09, 0.008), chrome)
+    sp = spill_teal if (open_ and lit) else spill_warm
+    warm = sp is spill_warm
+    # floor light spill: a thin glowing line along the threshold; the soft pool on the floor comes from the spot below
+    box("door_spill", (DX, Y_WALL - 0.245, 0.004), (DW + 0.26, 0.035, 0.005), sp)
+    light('SPOT', (DX, Y_WALL - 0.75, 1.5), 150.0 if warm else 190.0, (1.0, 0.74, 0.46) if warm else (0.5, 0.95, 0.88),
+          size=0.5, aim=(DX, Y_WALL - 0.7, 0.0), spot=80, blend=0.9)
     if label:
-        lw_ = max(0.62, 0.075 * len(label) + 0.16)
-        box("door_plate", (DX, Y_WALL - 0.035, DH - 0.20), (lw_, 0.02, 0.15), plate_m, bevel=0.004)
-        text("door_label", label, (DX, Y_WALL - 0.05, DH - 0.20), 0.095, steel, font=FONT_B, spacing=1.15)
+        lw_ = max(0.70, 0.080 * len(label) + 0.18)
+        if kind == 'shut':
+            sz, sy = 1.50, Y_WALL - 0.06   # in front of the leaf, below the wall light slit
+        else:
+            sz, sy = 1.66, Y_WALL - 0.06   # in front of the wall face
+        # (no glowing backing plate: on the landing it rendered as a warm band across the sign; the dark plate + lit letters read clearly)
+        box("door_sign", (DX, sy - 0.014, sz), (lw_, 0.02, 0.215), sign_back, bevel=0.004)
+        text("door_label", label, (DX, sy - 0.03, sz), 0.14, sign_text, font=FONT_B, spacing=1.18)
+    else:
+        box("door_lamp", (DX, Y_WALL - 0.17, DH + 0.075), (DW * 0.55, 0.012, 0.03), teal if lit else lamp_off)
     return DX
 
 def wall_clock(sx, sub="B1  SCHEDULE"):
@@ -457,7 +515,7 @@ elif ROOM == "calendar":
     NOBLOCK = STATE in ("busynb", "freenb")
     shell_room()
     side_wall(-1); side_wall(1)
-    DX = wall_door(1062, "LOG ROOM", 'open', lit=FREE)
+    DX = wall_door(1062, "LOG ROOM", 'open' if FREE else 'shut', lit=FREE)   # GB-27: shut while the slot is BUSY
     wall_door(150, None, 'shut')
     wall_clock(470)
     # schedule board: bigger tiles with a slim header strip and day columns, readable at game scale

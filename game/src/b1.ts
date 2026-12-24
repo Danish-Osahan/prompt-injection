@@ -369,7 +369,7 @@ export class B1Room {
   // ---------------------------------------------------------------- exits
   exitOpen() {
     if (this.ended) return false;
-    if (this.id === 'calendar') return this.blockFree();
+    if (this.id === 'calendar') return this.blockFree() && this.slide >= 1;   // GB-27: opens only once the block has slid away
     if (this.id === 'logroom') return this.clockEarly() && this.s.save.seen.includes('b1_reveal');
     if (this.id === 'standup') return false;
     return true;
@@ -444,6 +444,12 @@ export class B1Room {
     this.imgFree?.setX(CUT.block_free.x + (BLOCK_BUSY_X - BLOCK_FREE_X) + dx).setAlpha(this.slide);
     // the collider: the block's footprint on the rail line (thin in depth, so it reads as a partition across the lane)
     this.s.dyn.b1Block = { x: this.blockX - BLOCK_HALF_W, y: RAIL_Y - 26, w: BLOCK_HALF_W * 2, h: 30 };
+    // GB-27: while SLOT IS BUSY the Calendar Block gates the whole room: an invisible full-height barrier from the back
+    // wall to the south edge at the block's parked-BUSY span, so Noor cannot walk round its top or bottom to the Log Room
+    // door. It lifts once SLOT IS FREE and the block has slid fully west.
+    const gate = !this.blockFree() || this.slide < 1;
+    // (a slim 40 px strip: wide enough that a dash cannot tunnel it, slim enough that unstick() can free anyone dropped inside)
+    this.s.dyn.b1Gate = gate ? { x: BLOCK_BUSY_X - 20, y: 0, w: 40, h: 720 } : null;
   }
   private updateCalendar(dt: number) {
     const s = this.s;
@@ -453,9 +459,9 @@ export class B1Room {
       this.slideT += dt;
       const k = Math.min(1, this.slideT / 2.2), e = k * k * (3 - 2 * k);
       this.blockX = this.slideFrom + (BLOCK_FREE_X - this.slideFrom) * e;
-      this.slide = Math.max(this.slide, e);
+      this.slide = k >= 1 ? 1 : Math.max(this.slide, e);
       if (s.bg.free) s.bg.free.setAlpha(e);
-      if (k >= 1) { this.slideT = -2; this.play('b1_clack', 0.6); }
+      if (k >= 1) { this.slideT = -2; this.play('b1_clack', 0.6); this.unlockCue(); }
     }
     if (!free) {
       // push Noor out if she stands inside the block footprint
@@ -472,6 +478,27 @@ export class B1Room {
       g.fillStyle(AMBER, 0.10 + 0.12 * k); g.fillRect(x0, RAIL_Y - 40, (x1 - x0) * k, 84);
       g.lineStyle(2, AMBER, 0.55 + 0.3 * Math.sin(s.t * 10)); g.strokeRect(x0, RAIL_Y - 40, x1 - x0, 84);
     }
+  }
+  /** GB-27: the Log Room door unlocks: a teal light strip runs down both jambs of the doorway, a teal threshold line
+   *  lights, and the door chime plays. Rectangular shapes only. */
+  doorUnlocked = false;
+  private unlockCue() {
+    const s = this.s; this.doorUnlocked = true;
+    this.play('b1_turn', 0.7);
+    const dx = B1.calendar.doorE.x;
+    const g = s.add.graphics().setDepth(2400); s.objs.push(g);
+    const st = { k: 0, a: 1 };
+    const draw = () => {
+      g.clear();
+      const h = 200 * st.k;
+      g.fillStyle(TEAL, 0.95 * st.a); g.fillRect(dx - 66, 262 - h, 5, h); g.fillRect(dx + 61, 262 - h, 5, h);
+      g.fillStyle(TEAL, 0.8 * st.a); g.fillRect(dx - 66, 262, 132 * st.k, 4);
+      g.fillStyle(TEAL, 0.10 * st.a * st.k); g.fillRect(dx - 80, 262, 160, 60);
+    };
+    s.tweens.add({ targets: st, k: 1, duration: 520, ease: 'Cubic.easeOut', onUpdate: draw });
+    s.tweens.add({ targets: st, a: 0.35, duration: 900, delay: 700, yoyo: true, repeat: 1, onUpdate: draw });
+    s.tweens.add({ targets: st, a: 0, duration: 1200, delay: 2600, onUpdate: draw, onComplete: () => g.destroy() });
+    s.floorText(dx, 318, 'LOG ROOM OPEN', '#8fe6da', 15, 1800);
   }
   private updateBlockClose(dt: number) {
     const s = this.s;
@@ -513,6 +540,52 @@ export class B1Room {
     }
   }
 
+  private sweepTexts: Phaser.GameObjects.Text[] = []; private sweepTextN = 0;
+  private sweepText(_g: Phaser.GameObjects.Graphics, str: string, x: number, y: number, alpha: number) {
+    const s = this.s;
+    let t = this.sweepTexts[this.sweepTextN];
+    if (!t || !t.active) {
+      t = s.add.text(0, 0, str, { fontFamily: 'IBM Plex Mono', fontSize: '11px', color: '#ffd9a0' }).setOrigin(0.5).setDepth(-895);
+      s.objs.push(t); this.sweepTexts[this.sweepTextN] = t;
+    }
+    this.sweepTextN++;
+    t.setText(str).setPosition(x, y).setAlpha(alpha).setVisible(true);
+  }
+  private hideSweepTexts(from = 0) { for (let i = from; i < this.sweepTexts.length; i++) this.sweepTexts[i]?.setVisible(false); }
+  /** rectangular corner brackets at the lane ends (and, while retracting, at the receding ends) */
+  private sweepBrackets(g: Phaser.GameObjects.Graphics, b: { x: number; y: number; w: number; h: number }, horiz: boolean, alpha: number, ext: number, srcX = 0, srcY = 0) {
+    if (alpha <= 0.01) return;
+    const L = 16;
+    let x0 = b.x, x1 = b.x + b.w, y0 = b.y, y1 = b.y + b.h;
+    if (horiz && ext < 1) { x0 = Math.min(srcX, srcX + (b.x - srcX) * ext, srcX + (b.x + b.w - srcX) * ext); x1 = Math.max(srcX, srcX + (b.x - srcX) * ext, srcX + (b.x + b.w - srcX) * ext); }
+    if (!horiz && ext < 1) { y0 = Math.min(srcY, srcY + (b.y - srcY) * ext, srcY + (b.y + b.h - srcY) * ext); y1 = Math.max(srcY, srcY + (b.y - srcY) * ext, srcY + (b.y + b.h - srcY) * ext); }
+    g.lineStyle(2, AMBER, alpha);
+    for (const [cx, sx] of [[x0, 1], [x1, -1]] as [number, number][]) for (const [cy, sy] of [[y0, 1], [y1, -1]] as [number, number][]) {
+      g.lineBetween(cx, cy, cx + sx * L, cy); g.lineBetween(cx, cy, cx, cy + sy * L);
+    }
+  }
+  private slowFx?: Phaser.GameObjects.Graphics; private slowTag?: Phaser.GameObjects.Text;
+  slowShown = false;
+  private drawSlowFx(on: boolean) {
+    const s = this.s;
+    if (!this.slowFx) { this.slowFx = s.add.graphics().setDepth(3002); s.objs.push(this.slowFx);
+      this.slowTag = s.add.text(0, 0, 'LATE', { fontFamily: '"Barlow Condensed", "Arial Narrow", sans-serif', fontSize: '13px', fontStyle: '800', color: '#ffc890', letterSpacing: 2 } as Phaser.Types.GameObjects.Text.TextStyle).setOrigin(0.5).setDepth(3002); s.objs.push(this.slowTag); }
+    const g = this.slowFx; g.clear();
+    this.slowShown = on;
+    if (!on) { this.slowTag!.setVisible(false); if (this.slowTinted) { s.noor.clearTint(); this.slowTinted = false; } return; }
+    const x = s.x, y = s.y, w = 30, top = y - 92, bot = y + 6, L = 9;
+    const a = 0.65 + 0.3 * Math.sin(s.t * 6);
+    g.lineStyle(2, AMBER, a);
+    for (const [cx, sxx] of [[x - w, 1], [x + w, -1]] as [number, number][]) for (const [cy, syy] of [[top, 1], [bot, -1]] as [number, number][]) {
+      g.lineBetween(cx, cy, cx + sxx * L, cy); g.lineBetween(cx, cy, cx, cy + syy * L);
+    }
+    // slow "afterimage" ticks trailing behind her feet
+    g.fillStyle(AMBER, 0.35); g.fillRect(x - 18, y + 9, 36, 2);
+    this.slowTag!.setVisible(true).setPosition(x, top - 10).setAlpha(a);
+    if (!s.dying) { s.noor.setTint(0xf2c49a); this.slowTinted = true; }
+  }
+  private slowTinted = false;
+
   // ---------------------------------------------------------------- The Log Room
   private buildLog() {
     const s = this.s;
@@ -534,7 +607,8 @@ export class B1Room {
     const calm = this.clockEarly();
     s.b1Slow = 1;
     const g = this.g; g.clear();
-    if (calm) { this.bands = []; return; }
+    this.sweepTextN = 0;
+    if (calm) { this.bands = []; this.hideSweepTexts(); this.drawSlowFx(false); return; }
     const armed = this.graceT <= 0 && !this.calm && !s.dying && !s.busy;
     this.bandCool -= dt;
     if (armed && this.bandCool <= 0 && Math.hypot(s.x - B1.log.clock.x, s.y - B1.log.clock.y) < 620) {
@@ -545,20 +619,110 @@ export class B1Room {
       this.bands.push({ ...band, t: 0, life: 3.2 });
       this.play('b1_tick', 0.55);
     }
+    // GB-27: the Meeting Clock's sweep is an animated, diegetic light sequence radiating from the monolith (no flat box):
+    //   wind-up (0.9 s): an amber glint runs down the clock face, guide ticks snap out from the monolith along the lane edges
+    //   active: a soft amber light beam with staggered scanlines and drifting timestamp / tick markers, edge brackets
+    //   end: the beam retracts back into the monolith and the scanlines dissipate
+    const ck = B1.log.clock;
+    let slowNow = false;
     for (const b of this.bands) {
       b.t += dt;
-      const fill = Math.min(1, b.t / 0.9);
-      if (b.t < 0.9) {
-        g.lineStyle(2, AMBER, 0.7); g.strokeRect(b.x, b.y, b.w, b.h);
-        g.fillStyle(AMBER, 0.22); if (b.w > b.h) g.fillRect(b.x, b.y, b.w * fill, b.h); else g.fillRect(b.x, b.y, b.w, b.h * fill);
-      } else {
-        const fade = Math.min(1, (0.9 + b.life - b.t) / 0.5);
-        g.fillStyle(AMBER, 0.2 * fade); g.fillRect(b.x, b.y, b.w, b.h);
-        g.lineStyle(2, AMBER, 0.6 * fade); g.strokeRect(b.x, b.y, b.w, b.h);
-        if (s.x > b.x && s.x < b.x + b.w && s.y > b.y && s.y < b.y + b.h) { s.b1Slow = 0.5; }
+      const horiz = b.w > b.h;
+      const life = 0.9 + b.life, out = 0.55;
+      const active = b.t >= 0.9;
+      const fade = b.t > life - out ? Math.max(0, (life - b.t) / out) : 1;
+      // source point on the monolith, projected onto the lane
+      const srcX = horiz ? ck.x : Math.max(b.x, Math.min(b.x + b.w, ck.x));
+      const srcY = horiz ? Math.max(b.y, Math.min(b.y + b.h, ck.y + 20)) : ck.y + 30;
+      if (!active) {
+        const k = Math.min(1, b.t / 0.9);
+        // glint down the clock face
+        const gy = ck.y - 70 + 110 * k;
+        g.fillStyle(0xffd9a0, 0.85 * (1 - k * 0.3)); g.fillRect(ck.x - 26, gy, 52, 3);
+        g.fillStyle(AMBER, 0.25); g.fillRect(ck.x - 26, gy - 8, 52, 8);
+        // guide ticks snap out from the monolith along both lane edges, staggered
+        const N = 14;
+        for (let i = 0; i < N; i++) {
+          const on = k * (N + 2) > i;
+          if (!on) continue;
+          const pop = Math.min(1, (k * (N + 2) - i) / 1.5);
+          if (horiz) {
+            const span = b.w, x = b.x + (i + 0.5) * span / N;
+            for (const ey of [b.y, b.y + b.h]) { g.fillStyle(AMBER, 0.35 + 0.5 * pop); g.fillRect(x - 5, ey - 1.5, 10 * pop + 1, 3); }
+          } else {
+            const span = b.h, y = b.y + (i + 0.5) * span / N;
+            for (const ex of [b.x, b.x + b.w]) { g.fillStyle(AMBER, 0.35 + 0.5 * pop); g.fillRect(ex - 1.5, y - 5, 3, 10 * pop + 1); }
+          }
+        }
+        // edge brackets at the lane ends, drawing in
+        this.sweepBrackets(g, b, horiz, 0.8 * k, 1);
+        // a thin beam grows out of the monolith along the lane centre
+        g.fillStyle(0xffc890, 0.5 * k);
+        if (horiz) { const x0 = srcX + (b.x - srcX) * k, x1 = srcX + (b.x + b.w - srcX) * k; g.fillRect(Math.min(x0, x1), srcY - 1, Math.abs(x1 - x0), 2); }
+        else { const y0 = srcY + (b.y - srcY) * k, y1 = srcY + (b.y + b.h - srcY) * k; g.fillRect(srcX - 1, Math.min(y0, y1), 2, Math.abs(y1 - y0)); }
+        continue;
       }
+      // active sweep: retract toward the monolith while dissipating
+      const ext = fade;
+      const lx0 = horiz ? srcX + (b.x - srcX) * ext : b.x, lx1 = horiz ? srcX + (b.x + b.w - srcX) * ext : b.x + b.w;
+      const ly0 = horiz ? b.y : srcY + (b.y - srcY) * ext, ly1 = horiz ? b.y + b.h : srcY + (b.y + b.h - srcY) * ext;
+      const X0 = Math.min(lx0, lx1), X1 = Math.max(lx0, lx1), Y0 = Math.min(ly0, ly1), Y1 = Math.max(ly0, ly1);
+      // soft beam: stacked bands fading toward the edges (a light, not a filled box)
+      const steps = 6;
+      for (let i = 0; i < steps; i++) {
+        const f = (i + 1) / steps, al = 0.07 * (1 - i / steps) * fade + 0.015 * fade;
+        if (horiz) { const cy = (b.y + b.y + b.h) / 2, hh = b.h * f; g.fillStyle(AMBER, al); g.fillRect(X0, cy - hh / 2, X1 - X0, hh); }
+        else { const cx = (b.x + b.x + b.w) / 2, ww = b.w * f; g.fillStyle(AMBER, al); g.fillRect(cx - ww / 2, Y0, ww, Y1 - Y0); }
+      }
+      // bright core line pulsing
+      const pulse = 0.55 + 0.25 * Math.sin(s.t * 9);
+      g.fillStyle(0xffd9a0, pulse * fade);
+      if (horiz) g.fillRect(X0, srcY - 1, X1 - X0, 2); else g.fillRect(srcX - 1, Y0, 2, Y1 - Y0);
+      // staggered scanlines drifting along the lane
+      const gap = 26;
+      if (horiz) {
+        for (let row = 0; row < 3; row++) {
+          const yy = b.y + 14 + row * ((b.h - 28) / 2);
+          const off = ((s.t * (70 + row * 25) + row * 9) % gap);
+          for (let x = X0 + off - gap; x < X1; x += gap) {
+            const xa = Math.max(X0, x), xb = Math.min(X1, x + 13);
+            if (xb > xa) { g.fillStyle(0xffc890, (0.55 - row * 0.12) * fade); g.fillRect(xa, yy, xb - xa, 2); }
+          }
+        }
+      } else {
+        for (let col = 0; col < 3; col++) {
+          const xx = b.x + 16 + col * ((b.w - 32) / 2);
+          const off = ((s.t * (70 + col * 25) + col * 9) % gap);
+          for (let y = Y0 + off - gap; y < Y1; y += gap) {
+            const ya = Math.max(Y0, y), yb = Math.min(Y1, y + 13);
+            if (yb > ya) { g.fillStyle(0xffc890, (0.55 - col * 0.12) * fade); g.fillRect(xx, ya, 2, yb - ya); }
+          }
+        }
+      }
+      // drifting timestamp / tick markers along the edges
+      const marks = ['11:47', '|', '11:48', '|', 'LATE', '|'];
+      const drift = (s.t * 40) % 120;
+      for (let i = 0; i < 10; i++) {
+        const m = marks[i % marks.length];
+        if (horiz) {
+          const x = X0 + ((i * 120 + drift) % Math.max(1, X1 - X0));
+          const yy = i % 2 ? b.y + b.h - 12 : b.y + 4;
+          if (m === '|') { g.fillStyle(0xffe2b8, 0.7 * fade); g.fillRect(x, yy, 2, 8); }
+          else this.sweepText(g, m, x, yy + 4, 0.75 * fade);
+        } else {
+          const y = Y0 + ((i * 120 + drift) % Math.max(1, Y1 - Y0));
+          const xx = i % 2 ? b.x + b.w - 4 : b.x + 4;
+          if (m === '|') { g.fillStyle(0xffe2b8, 0.7 * fade); g.fillRect(xx - 4, y, 8, 2); }
+          else this.sweepText(g, m, xx + (i % 2 ? -22 : 22), y, 0.75 * fade);
+        }
+      }
+      this.sweepBrackets(g, b, horiz, 0.9 * fade, ext, srcX, srcY);
+      // slow-time on Noor, with clear feedback: amber edge brackets beside her and a small LATE tag
+      if (s.x > b.x && s.x < b.x + b.w && s.y > b.y && s.y < b.y + b.h && fade > 0.2) { s.b1Slow = 0.5; slowNow = true; }
     }
+    this.drawSlowFx(slowNow); this.hideSweepTexts(this.sweepTextN);
     this.bands = this.bands.filter(b => b.t < 0.9 + b.life);
+
   }
   private reveal() {
     const s = this.s; if (this.revealRunning || this.revealed) return;
@@ -865,7 +1029,7 @@ export class B1Room {
     return {
       room: this.id, phase: this.phase, carried: this.carried?.word ?? null, from: this.carried?.from ?? null, inCard: this.inCard, sel: this.sel, trades: this.trades,
       sendTarget: this.phase === 'idle' ? this.sendTarget() : null, writeTarget: this.phase === 'carry' ? this.writeTarget() : null,
-      blockFree: this.blockFree(), blockX: Math.round(this.blockX), slide: +this.slide.toFixed(2), cbState: this.cbState, cbCloses: this.cbCloses, cbHits: this.cbHits,
+      blockFree: this.blockFree(), blockX: Math.round(this.blockX), slide: this.slide >= 1 ? 1 : Math.min(0.99, +this.slide.toFixed(2)), cbState: this.cbState, cbCloses: this.cbCloses, cbHits: this.cbHits,
       clockEarly: this.clockEarly(), bands: this.bands.length, bandsMade: this.bandsMade, slow: this.s.b1Slow, revealed: this.revealed, revealRunning: this.revealRunning,
       bossPhase: this.id === 'standup' ? this.readBossPhase() : null, chState: this.chState, rushes: this.rushes, rushHits: this.rushHits,
       chairs: this.chairs.map(c => ({ x: Math.round(c.x), y: Math.round(c.y) })),
