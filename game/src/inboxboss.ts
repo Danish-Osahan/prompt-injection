@@ -39,7 +39,14 @@ const F_TELL = 6, F_ATTACK = 9, F_FOLD = 12;
 const HOME: { kind: 'ra' | 'ub'; x: number; y: number }[] = [{ kind: 'ra', x: 470, y: 452 }, { kind: 'ra', x: 1010, y: 470 }, { kind: 'ub', x: 760, y: 560 }];
 
 type MiniSt = 'in' | 'live' | 'fold' | 'gone';
-interface Mini { kind: 'ra' | 'ub'; slot: number; root: Phaser.GameObjects.Container; spr: Phaser.GameObjects.Sprite; ft: number; x: number; y: number; hp: number; st: MiniSt; t: number; cool: number; tell: number; ang: number; fired: boolean; mark: { x: number; y: number } | null; flash: number }
+interface Mini { kind: 'ra' | 'ub'; slot: number; root: Phaser.GameObjects.Container; spr: Phaser.GameObjects.Sprite; ft: number; x: number; y: number; hp: number; st: MiniSt; t: number; cool: number; tell: number; ang: number; fired: boolean; mark: { x: number; y: number } | null; flash: number; dive?: boolean; attacks?: number; divesN?: number; diveFrom?: { x: number; y: number } }
+
+type Pat = 'fan' | 'sweep' | 'cross' | 'feint';
+interface Lane { ox: number; oy: number; ang: number; len: number; half: number }
+interface Wave { lanes: Lane[]; d: number; speed: number; kind: 'sweep' | 'cross' | 'fan' | 'dive'; tag: number; envs: { im: Phaser.GameObjects.Image; ln: Lane; back: number; off: number; ph: number }[]; trails: Phaser.GameObjects.Graphics; live: boolean; dead?: boolean }
+const SW_TELL = 1.0, SW_GAP = 150, SW_MIN = 110, SW_MAX = 1170;
+const CR_TELL = 0.65;
+const FE_TELL = 0.8, FE_TELL2 = 0.55;
 
 export class InboxBoss {
   phase = 1;
@@ -87,8 +94,8 @@ export class InboxBoss {
     const s = this.s, was = this.phase, now = this.readPhase();
     if (now === was) return;
     this.phase = now;
-    if (was === 1 && now === 2) {
-      this.vTell = -1; this.g.clear(); s.cameras.main.shake(260, 0.003); this.host.play('mr_rustle', 0.9);
+    this.clearWaves(); this.vTell = -1; this.p2Tell = -1; this.p2Cool = 3.2;
+    if (was === 1 && now === 2) { this.g.clear(); s.cameras.main.shake(260, 0.003); this.host.play('mr_rustle', 0.9);
       if (s.bg.open) s.tweens.add({ targets: s.bg.open, alpha: 1, duration: 1400, ease: 'Sine.easeInOut' });
       s.tweens.addCounter({ from: this.count, to: 37, duration: 1400, onUpdate: tw => { this.count = Math.round(tw.getValue() ?? 37); this.setCount(); } });
       s.time.delayedCall(1500, () => { if (this.phase === 2) { for (let i = 0; i < HOME.length; i++) this.spawnMini(i, false); s.say('fern', 'It still won\u2019t say who sent it.', 2400, { box: true }); } });
@@ -283,6 +290,8 @@ export class InboxBoss {
     if (this.phase === 2) {
       this.graceT = Math.max(0, this.graceT - dt);
       this.top.clear(); this.g.clear();
+      this.updatePhase2Feint(dt);
+      this.updateWaves(dt);
       for (const m of this.minis) this.updateMini(m, dt);
       for (const m of this.minis) if (m.st === 'fold') { m.ft += dt; m.spr.setFrame(F_FOLD + Math.min(5, Math.floor(m.ft / 0.085))); }
       if (this.respawnT >= 0) {
@@ -317,33 +326,286 @@ export class InboxBoss {
       s.tweens.add({ targets: bit, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d * 0.6 + 8, rotation: bit.rotation + (Math.random() - 0.5) * 7, scaleX: 0.05, scaleY: 0.07, alpha: 0, duration: 380 + Math.random() * 220, ease: 'Quad.easeOut', onComplete: () => bit.destroy() });
     }
   }
-  /** phase 1: three lanes fan out toward Noor from the spill, fill (the tell), then the mail flies down them */
+  // ---------------------------------------------------------------- GB-30: varied Inbox attack patterns
+  // Phase 1 used to be one rhythm: the same three-lane fan aimed at Noor every ~3.4 s. Now the Inbox picks from a small
+  // book of patterns and never plays the same one twice in a row:
+  //   fan    aimed 3-envelope burst: a brief lock-on flutter marks the lanes toward where Noor stood, then a tight burst
+  //          (the original volley, kept for the first attack so the lesson stays the same)
+  //   sweep  staggered lane sweep: four vertical lanes of envelopes drop from the trays, one lane left open as the gap;
+  //          three waves, slow / fast / slow, and the gap moves to a different lane for every wave
+  //   cross  cross-cut: a horizontal lane (from the shred-bin side) and a vertical lane (from the trays) cross near Noor;
+  //          0.65 s of chevrons running down both lanes, then a sharp release; the four quadrants stay safe
+  //   feint  tempo feint: a double-beat of aimed bursts with a short false start between them
+  // Every pattern: clear wind-up tell, its own audio cue, damage checked against where the envelopes actually are while they
+  // fly (dash i-frames and post-hit invulnerability respected by hurtNoor), and a rest before the next tell.
+  private pat: Pat = 'fan';
+  private lastPat: Pat | null = null;
+  private patN = 0;
+  private deck: Pat[] = [];
+  patterns: Pat[] = [];
+  private lock = { x: 731, y: 560 };
+  private fanAngs: number[] = [];
+  private sweepLanes: number[] = []; private sweepGap = 0; private sweepWave = 0;
+  private cross = { x: 731, y: 560 };
+  private fired = new Set<number>(); private hitDone = false;
+  private waves: Wave[] = [];
+  private pickPat(): Pat {
+    this.patN++;
+    let p: Pat;
+    if (this.patN <= 2) p = 'fan';   // the opening lesson, twice: lanes fill, step out or dash
+    else {
+      if (!this.deck.length) this.deck = Phaser.Utils.Array.Shuffle(['fan', 'sweep', 'cross', 'feint'] as Pat[]);
+      let i = this.deck.findIndex(q => q !== this.lastPat);
+      if (i < 0) i = 0;
+      p = this.deck.splice(i, 1)[0];
+    }
+    this.lastPat = p; this.patterns.push(p);
+    return p;
+  }
+  private nextTell() {
+    const s = this.s, o = IB.origin;
+    this.pat = this.pickPat();
+    this.vTell = 0; this.vFired = false; this.fired.clear(); this.hitDone = false; this.sweepWave = 0;
+    this.lock = { x: s.x, y: s.y };
+    this.vAng = Math.atan2(s.y - o.y, s.x - o.x);
+    if (this.pat === 'fan') {
+      this.fanAngs = [this.vAng - VOL_SPREAD, this.vAng, this.vAng + VOL_SPREAD];
+      this.host.play('mr_rustle', 0.55);
+    } else if (this.pat === 'feint') {
+      // first beat: two lanes straddling Noor; second beat: the lane straight at her
+      this.fanAngs = [this.vAng - 0.24, this.vAng + 0.24];
+      this.host.play('mr_flap', 0.6); this.host.play('mr_rustle', 0.45);
+    } else if (this.pat === 'sweep') {
+      // four lanes around Noor, the gap never on her lane
+      const x0 = Phaser.Math.Clamp(s.x - 225, SW_MIN, SW_MAX - 3 * SW_GAP);
+      this.sweepLanes = [0, 1, 2, 3].map(i => x0 + i * SW_GAP);
+      let near = 0; for (let i = 1; i < 4; i++) if (Math.abs(this.sweepLanes[i] - s.x) < Math.abs(this.sweepLanes[near] - s.x)) near = i;
+      const gaps = [0, 1, 2, 3].filter(i => i !== near);
+      this.sweepGap = gaps[Math.floor(Math.random() * gaps.length)];
+      this.host.play('mr_rustle', 0.6);
+    } else {
+      this.cross = { x: Phaser.Math.Clamp(s.x, 140, 1140), y: Phaser.Math.Clamp(s.y, 330, 640) };
+      this.host.play('mr_flap', 0.55);
+    }
+  }
+  private tellLen() { return this.pat === 'sweep' ? SW_TELL : this.pat === 'cross' ? CR_TELL : this.pat === 'feint' ? FE_TELL : VOL_TELL; }
+  private spawnWave(lanes: Lane[], speed: number, delay: number, tag: number, kind: Wave['kind'], spacing = 54) {
+    const s = this.s;
+    const w: Wave = { lanes, d: -delay * speed, speed, kind, tag, envs: [], trails: s.add.graphics().setDepth(2999), live: delay <= 0 };
+    s.objs.push(w.trails);
+    for (const ln of lanes) {
+      const ux = Math.cos(ln.ang), uy = Math.sin(ln.ang), nx = -uy, ny = ux;
+      const n = Math.max(2, Math.round(ln.len / spacing));
+      for (let i = 0; i < n; i++) {
+        const off = ((i % 3) - 1) * 8;
+        const im = s.add.image(ln.ox + nx * off, ln.oy + ny * off, 'mr_rider', i % 3 === 1 ? 0 : 1).setScale(0.46).setRotation(ln.ang).setDepth(3000).setVisible(false);
+        s.objs.push(im);
+        w.envs.push({ im, ln, back: i * (ln.len / n) * 0.55, off, ph: Math.random() * 6 });
+      }
+    }
+    this.waves.push(w);
+    if (delay <= 0) this.releaseWave(w);
+  }
+  private releaseWave(w: Wave) {
+    w.live = true;
+    this.host.play('mr_spit', w.kind === 'sweep' ? 0.55 : 0.8); this.s.cameras.main.shake(80, 0.002);
+  }
+  private clearWaves() {
+    for (const w of this.waves) { for (const e of w.envs) e.im.destroy(); w.trails.destroy(); }
+    this.waves = [];
+  }
+  /** move every flying wave; an envelope hurts only while it is on screen and passing Noor */
+  private updateWaves(dt: number) {
+    const s = this.s;
+    for (const w of this.waves) {
+      if (!w.live && !this.armed()) { w.d = Math.min(w.d, -0.001); continue; }
+      w.d += w.speed * dt;
+      if (!w.live && w.d >= 0) this.releaseWave(w);
+      w.trails.clear();
+      let anyVisible = false, done = true;
+      for (const e of w.envs) {
+        const ln = e.ln, ux = Math.cos(ln.ang), uy = Math.sin(ln.ang), nx = -uy, ny = ux;
+        const along = w.d - e.back;
+        if (along < ln.len + 40) done = false;
+        if (!w.live || along < -10 || along > ln.len + 20) { e.im.setVisible(false); continue; }
+        anyVisible = true;
+        const fl = Math.sin(s.t * 24 + e.ph);
+        const ex = ln.ox + ux * along + nx * e.off, ey = ln.oy + uy * along + ny * e.off;
+        e.im.setVisible(true).setPosition(ex, ey).setRotation(ln.ang + 0.22 * fl).setScale(0.46 * (1 + 0.05 * fl), 0.46 * (1 - 0.12 * Math.abs(fl)));
+        for (let q = 1; q <= 2; q++) {
+          const back = 14 * q + 8;
+          w.trails.lineStyle(q === 1 ? 2 : 1.3, q === 1 ? 0xfff4dc : 0xe8dcc0, 0.45);
+          w.trails.lineBetween(ex - ux * back, ey - uy * back, ex - ux * (back + 22 - q * 4), ey - uy * (back + 22 - q * 4));
+        }
+        // Noor is touched by an envelope of this lane while it passes her
+        if (!this.hitDone && this.armed()) {
+          const dx = s.x - ln.ox, dy = s.y - ln.oy, a = dx * ux + dy * uy, p = Math.abs(-dx * uy + dy * ux);
+          const tail = w.d - (w.envs.filter(q => q.ln === ln).reduce((m, q) => Math.max(m, q.back), 0));
+          if (a > -14 && a < ln.len + 10 && p < ln.half + 8 && a > tail - 30 && a < w.d + 26) {
+            if (s.hurtNoor('inbox')) { this.hitDone = true; this.volleyHits++; s.slide(ux * 60, uy * 60); }
+          }
+        }
+      }
+      if (done && w.live) {
+        const last = w.envs[w.envs.length - 1];
+        if (last) { const ln = last.ln; this.crumple(ln.ox + Math.cos(ln.ang) * ln.len, ln.oy + Math.sin(ln.ang) * ln.len, ln.ang, 5); }
+        w.dead = true;
+      }
+      void anyVisible;
+    }
+    for (const w of this.waves) if (w.dead) { for (const e of w.envs) e.im.destroy(); w.trails.destroy(); }
+    this.waves = this.waves.filter(w => !w.dead);
+  }
+  private sweepWaveLanes(wave: number): Lane[] {
+    // the gap moves every wave: gap, gap+1, gap+3 (mod 4)
+    const gap = (this.sweepGap + [0, 1, 3][wave % 3]) % 4;
+    return this.sweepLanes.filter((_, i) => i !== gap).map(x => ({ ox: x, oy: 222, ang: Math.PI / 2, len: 470, half: 24 }));
+  }
+  private fanLanes(angs: number[]): Lane[] {
+    const o = IB.origin;
+    return angs.map(a => ({ ox: o.x, oy: o.y, ang: a, len: VOL_LEN, half: VOL_HALF }));
+  }
+  private crossLanes(): Lane[] {
+    const c = this.cross;
+    const fromLeft = c.x > 640;
+    return [
+      { ox: fromLeft ? 44 : 1236, oy: c.y, ang: fromLeft ? 0 : Math.PI, len: 1192, half: 24 },
+      { ox: c.x, oy: 222, ang: Math.PI / 2, len: 470, half: 24 },
+    ];
+  }
+  private fire(tag: number) {
+    if (this.fired.has(tag)) return;
+    this.fired.add(tag);
+    if (!this.vFired) { this.vFired = true; this.volleys++; }
+    void tag;
+    if (this.pat === 'sweep') {
+      const wave = tag;
+      const lanes = this.sweepWaveLanes(wave);
+      const fast = wave % 2 === 1;
+      this.spawnWave(lanes, fast ? 900 : 520, 0, tag, 'sweep');
+    } else if (this.pat === 'cross') {
+      this.spawnWave(this.crossLanes(), 1100, 0, tag, 'cross', 62);
+    } else if (this.pat === 'feint') {
+      const angs = tag === 0 ? this.fanAngs : [this.vAng];
+      this.spawnWave(this.fanLanes(angs), 980, 0, tag, 'fan', 70);
+    } else {
+      // fan: the tight 3-envelope burst (each lane throws its envelopes in a quick run)
+      for (const a of this.fanAngs) this.flyVolley(IB.origin, a, VOL_LEN, 5, 0.5, this.inLane(IB.origin, a, VOL_LEN, VOL_HALF));
+      this.host.play('mr_spit', 0.8); this.s.cameras.main.shake(90, 0.002);
+      const hit = this.fanAngs.find(a => this.inLane(IB.origin, a, VOL_LEN, VOL_HALF));
+      if (hit !== undefined && this.s.hurtNoor('inbox')) { this.volleyHits++; this.s.slide(Math.cos(hit) * 60, Math.sin(hit) * 60); }
+    }
+  }
+  /** phase 1: pick a pattern, telegraph it, release it */
   private updateVolley(dt: number) {
-    const s = this.s, o = IB.origin, g = this.g;
-    if (!this.armed()) { if (this.vTell >= 0) { this.vTell = -1; g.clear(); } this.hidePool(this.tellFx); return; }
+    const s = this.s, g = this.g;
+    this.updateWaves(dt);
+    if (!this.armed()) { if (this.vTell >= 0) { this.vTell = -1; g.clear(); } this.hidePool(this.tellFx); this.clearWaves(); return; }
     if (this.vTell < 0) {
       this.vCool -= dt;
-      if (this.vCool <= 0 && !this.host.carrying()) { this.vTell = 0; this.vFired = false; this.vAng = Math.atan2(s.y - o.y, s.x - o.x); this.host.play('mr_rustle', 0.55); }
+      if (this.vCool <= 0 && !this.host.carrying()) this.nextTell();
       return;
     }
     this.vTell += dt; g.clear();
-    const angs = [this.vAng - VOL_SPREAD, this.vAng, this.vAng + VOL_SPREAD];
-    if (this.vTell < VOL_TELL) {
-      // GB-26 wind-up: envelopes lift out of the spill, tilt toward Noor and flutter; a lane of faint envelope
-      // ghosts marks where each one will fly (no bare lane rectangles)
-      const k = this.vTell / VOL_TELL;
-      this.volleyTellFx(angs, k);
+    const T = this.tellLen(), t = this.vTell;
+    if (t < T) { this.drawTell(t / T); return; }
+    this.hidePool(this.tellFx);
+    const a = t - T;   // time since the tell ended
+    if (this.pat === 'sweep') {
+      // three waves: slow, fast, slow; the next lane tell shows during the previous wave
+      const starts = [0, 0.95, 1.6];
+      for (let wI = 0; wI < 3; wI++) {
+        if (a >= starts[wI]) this.fire(wI);
+        else if (a >= starts[wI] - 0.55) this.drawSweepTell(wI, (a - (starts[wI] - 0.55)) / 0.55);
+      }
+      if (a >= starts[2] + 1.2 && !this.waves.length) this.endPattern(2.6);
       return;
     }
-    this.hidePool(this.tellFx);
-    if (!this.vFired) {
-      this.vFired = true; this.volleys++; this.host.play('mr_spit', 0.8); s.cameras.main.shake(90, 0.002);
-      const hit = angs.find(a => this.inLane(o, a, VOL_LEN, VOL_HALF));
-      for (const a of angs) this.flyVolley(o, a, VOL_LEN, 5, 0.5, a === hit);
-      if (hit !== undefined && s.hurtNoor('inbox')) { this.volleyHits++; s.slide(Math.cos(hit) * 60, Math.sin(hit) * 60); }
+    if (this.pat === 'feint') {
+      this.fire(0);
+      if (a >= 0.42 && a < 0.42 + FE_TELL2) {
+        // the false start: envelopes lift again toward where Noor is now, fluttering twice as fast
+        this.vAng2 = this.feintLock(a);
+        this.laneTellFx(this.tellFx, 0, IB.origin, this.vAng2, VOL_LEN, (a - 0.42) / FE_TELL2, s.t * 1.8, 0.5);
+      } else if (a >= 0.42 + FE_TELL2) { this.hidePool(this.tellFx); this.fire(1); }
+      if (a > 0.42 + FE_TELL2 + 0.75 && !this.waves.length) this.endPattern(2.8);
+      return;
     }
-    if (this.vTell - VOL_TELL >= 0.62) { this.vTell = -1; this.vCool = VOL_COOL; }
+    this.fire(0);
+    if (this.pat === 'fan') { if (a >= 0.62) this.endPattern(VOL_COOL); return; }
+    if (a >= 1.35 && !this.waves.length) this.endPattern(3.0);
   }
+  private vAng2 = 0; private feintLocked = false;
+  private feintLock(a: number) {
+    // lock on to Noor at the start of the second beat's tell, then hold
+    if (!this.feintLocked || a < 0.46) { this.vAng2 = Math.atan2(this.s.y - IB.origin.y, this.s.x - IB.origin.x); this.feintLocked = a >= 0.46; }
+    return this.vAng2;
+  }
+  private endPattern(cool: number) {
+    this.vTell = -1; this.vCool = cool * (0.85 + Math.random() * 0.3); this.feintLocked = false; this.g.clear(); this.hidePool(this.tellFx);
+  }
+  private drawTell(k: number) {
+    const s = this.s, t = s.t;
+    let i = 0;
+    if (this.pat === 'fan') {
+      for (const a of this.fanAngs) i += this.laneTellFx(this.tellFx, i, IB.origin, a, VOL_LEN, k, t, 0.5);
+    } else if (this.pat === 'feint') {
+      for (const a of this.fanAngs) i += this.laneTellFx(this.tellFx, i, IB.origin, a, VOL_LEN, k, t * 1.6, 0.5);
+    } else if (this.pat === 'sweep') {
+      this.drawSweepTell(0, k); return;
+    } else {
+      this.drawCrossTell(k); return;
+    }
+    // lock-on flutter: a small envelope over Noor's locked spot, fluttering, for the aimed patterns
+    if (k > 0.15) {
+      const lk = this.poolImg(this.tellFx, i++, 2, -890);
+      lk.setPosition(this.lock.x, this.lock.y - 4).setRotation(Math.sin(t * 30) * 0.25).setScale(0.5, 0.36).setAlpha(0.35 + 0.35 * k).setTint(0xffb08a);
+    }
+    this.hidePool(this.tellFx, i);
+  }
+  /** sweep tell: the lanes of this wave are marked by stacked envelope ghosts dropping from the trays; the open gap
+   *  lane gets nothing, so the safe lane reads as empty floor */
+  private drawSweepTell(wave: number, k: number) {
+    const s = this.s, g = this.g, lanes = this.sweepWaveLanes(wave);
+    let i = 0;
+    for (const ln of lanes) {
+      // lane edges: thin bracket ticks at top and bottom
+      g.lineStyle(2, 0xffb08a, 0.35 + 0.45 * k);
+      for (const ex of [ln.ox - ln.half, ln.ox + ln.half]) { g.lineBetween(ex, 236, ex, 236 + 14); g.lineBetween(ex, 676, ex, 690); }
+      const N = 6;
+      for (let j = 0; j < N; j++) {
+        const gh = this.poolImg(this.tellFx, i++, j % 2 ? 0 : 2, -890);
+        const on = k * 1.2 > j / N;
+        gh.setPosition(ln.ox, 270 + j * 70).setRotation(Math.PI / 2 + Math.sin(s.t * 9 + j) * 0.08).setScale(0.5).setAlpha(on ? 0.55 + 0.3 * k : 0.18).setTint(0xffd0a4);
+      }
+      // the lead envelope waits at the tray lip, fluttering
+      const lead = this.poolImg(this.tellFx, i++, 1, 3000);
+      lead.setPosition(ln.ox, 236 - 6 * k + Math.sin(s.t * 26 + ln.ox) * 2).setRotation(Math.PI / 2 + Math.sin(s.t * 22) * 0.12).setScale(0.5 + 0.12 * k).setAlpha(0.95).setTint(0xffc8a0);
+    }
+    this.hidePool(this.tellFx, i);
+  }
+  /** cross-cut tell: chevrons run down the horizontal and vertical lanes toward their crossing, envelopes waiting at both mouths */
+  private drawCrossTell(k: number) {
+    const s = this.s, g = this.g, lanes = this.crossLanes();
+    let i = 0;
+    for (const ln of lanes) {
+      const ux = Math.cos(ln.ang), uy = Math.sin(ln.ang), px = -uy, py = ux;
+      const horiz = Math.abs(ux) > 0.5;
+      g.lineStyle(2, 0xffb08a, 0.3 + 0.45 * k);
+      if (horiz) { g.lineBetween(40, ln.oy - ln.half, 1240, ln.oy - ln.half); g.lineBetween(40, ln.oy + ln.half, 1240, ln.oy + ln.half); }
+      else { g.lineBetween(ln.ox - ln.half, 226, ln.ox - ln.half, 694); g.lineBetween(ln.ox + ln.half, 226, ln.ox + ln.half, 694); }
+      const flow = (s.t * 220) % 48;
+      for (let d = 30 + flow; d < ln.len - 20; d += 48) {
+        const cx = ln.ox + ux * d, cy = ln.oy + uy * d;
+        g.lineStyle(3, 0xffc090, 0.35 + 0.55 * k);
+        g.lineBetween(cx + px * 11, cy + py * 11, cx + ux * 11, cy + uy * 11); g.lineBetween(cx - px * 11, cy - py * 11, cx + ux * 11, cy + uy * 11);
+      }
+      const lead = this.poolImg(this.tellFx, i++, 1, 3000);
+      lead.setPosition(ln.ox + ux * 16, ln.oy + uy * 16 - (horiz ? 0 : 4)).setRotation(ln.ang + Math.sin(s.t * 26) * 0.14).setScale(0.52 + 0.14 * k).setAlpha(0.95).setTint(0xffb890);
+    }
+    this.hidePool(this.tellFx, i);
+  }
+
   // ---------------- GB-26: animated envelope attacks ----------------
   private tellFx: Phaser.GameObjects.Image[] = [];
   private miniFx = new Map<Mini, Phaser.GameObjects.Image[]>();
@@ -430,6 +692,9 @@ export class InboxBoss {
       if (m.cool <= 0 && !this.host.carrying() && d < 620) {
         m.tell = 0; m.fired = false; m.ang = Math.atan2(dy, dx);
         m.mark = m.kind === 'ub' ? { x: s.x, y: s.y } : null;
+        // GB-30: after its first drop, the sealed envelope alternates drops with dives at where Noor last stood
+        m.dive = m.kind === 'ub' && this.miniPings >= 1 && (m.divesN ?? 0) % 2 === 0 && this.miniPings + (m.divesN ?? 0) > 0 && ((m.attacks ?? 0) % 2 === 1);
+        if (m.kind === 'ub') m.attacks = (m.attacks ?? 0) + 1;
         s.tweens.add({ targets: m.root, scaleY: 1.12, duration: 200, yoyo: true });
       }
       return;
@@ -457,6 +722,7 @@ export class InboxBoss {
     }
     // GB-26: the sealed envelope's drop reads as paper: a blinking envelope outline-ghost on the floor marks the spot,
     // then a sealed envelope (wax flap) drops onto it, spinning slightly, and crumples / scatters on landing
+    if (m.dive) { this.updateDive(m); return; }
     const mk = m.mark!, blink = Math.sin(m.tell * 24) > 0 ? 0.85 : 0.35;
     let ghost = this.markFx.get(m);
     if (!ghost || !ghost.active) { ghost = s.add.image(0, 0, 'mr_rider', 1); s.objs.push(ghost); this.markFx.set(m, ghost); }
@@ -496,6 +762,91 @@ export class InboxBoss {
     else fr = F_ATTACK + Math.min(2, Math.floor((m.tell - tell) / 0.09));
     if (Number(m.spr.frame.name) !== fr) m.spr.setFrame(fr);
   }
+  // ---------------------------------------------------------------- GB-30: phase 2 tempo feints and minion dives
+  private p2Cool = 3.2; private p2Tell = -1; private p2Angs: number[] = []; private p2Ang = 0; private p2Fired = new Set<number>();
+  p2Feints = 0; dives = 0;
+  /** phase 2: between the minions' own attacks the trays throw a double-beat feint toward Noor (two lanes, then the
+   *  lane straight at where she is now), so standing still between minion tells is no longer safe */
+  private updatePhase2Feint(dt: number) {
+    const s = this.s, o = IB.origin;
+    if (!this.armed()) { this.p2Tell = -1; this.hidePool(this.p2Fx); return; }
+    if (this.p2Tell < 0) {
+      this.p2Cool -= dt;
+      if (this.p2Cool <= 0 && !this.host.carrying()) {
+        this.p2Tell = 0; this.p2Fired.clear();
+        this.p2Ang = Math.atan2(s.y - o.y, s.x - o.x); this.p2Angs = [this.p2Ang - 0.24, this.p2Ang + 0.24];
+        this.host.play('mr_flap', 0.55);
+      }
+      return;
+    }
+    this.p2Tell += dt;
+    const t = this.p2Tell, pool = this.p2Fx;
+    if (t < FE_TELL) {
+      let i = 0; for (const an of this.p2Angs) i += this.laneTellFx(pool, i, o, an, VOL_LEN, t / FE_TELL, s.t * 1.6, 0.5);
+      this.hidePool(pool, i); return;
+    }
+    const a = t - FE_TELL;
+    if (!this.p2Fired.has(0)) {
+      this.p2Fired.add(0); this.p2Feints++; this.volleys++; this.hitDone = false;
+      this.spawnWave(this.p2Angs.map(an => ({ ox: o.x, oy: o.y, ang: an, len: VOL_LEN, half: VOL_HALF })), 980, 0, 0, 'fan', 70);
+    }
+    if (a >= 0.4 && a < 0.4 + FE_TELL2) {
+      if (a < 0.46) this.p2Ang = Math.atan2(s.y - o.y, s.x - o.x);
+      this.laneTellFx(pool, 0, o, this.p2Ang, VOL_LEN, (a - 0.4) / FE_TELL2, s.t * 1.8, 0.5); this.hidePool(pool, 5);
+      return;
+    }
+    this.hidePool(pool);
+    if (a >= 0.4 + FE_TELL2 && !this.p2Fired.has(1)) {
+      this.p2Fired.add(1); this.hitDone = false;
+      this.spawnWave([{ ox: o.x, oy: o.y, ang: this.p2Ang, len: VOL_LEN, half: VOL_HALF }], 980, 0, 1, 'fan', 70);
+    }
+    if (a > 0.4 + FE_TELL2 + 0.8) { this.p2Tell = -1; this.p2Cool = 4.6 + Math.random() * 1.6; }
+  }
+  private p2Fx: Phaser.GameObjects.Image[] = [];
+
+  /** GB-30: the sealed-envelope minion dives. Tell (0.85 s): it rises, tilts toward where Noor stood when the tell began,
+   *  and envelope ghosts step along that line to a fluttering envelope mark on the floor. Then it darts down the line,
+   *  hits if Noor is still near the mark when it arrives, crumples, and flutters back to its hover. */
+  private updateDive(m: Mini) {
+    const s = this.s, mk = m.mark!, TELL = 0.85, FLY = 0.32;
+    let pool = this.miniFx.get(m); if (!pool) { pool = []; this.miniFx.set(m, pool); }
+    let ghost = this.markFx.get(m);
+    if (!ghost || !ghost.active) { ghost = s.add.image(0, 0, 'mr_rider', 1); s.objs.push(ghost); this.markFx.set(m, ghost); }
+    const from = m.diveFrom ?? (m.diveFrom = { x: m.x, y: m.y - 40 });
+    const ang = Math.atan2(mk.y - from.y, mk.x - from.x), len = Math.hypot(mk.x - from.x, mk.y - from.y);
+    if (m.tell < TELL) {
+      const k = m.tell / TELL;
+      m.root.setPosition(m.x, m.y - 10 - 16 * k - Math.sin(s.t * 24) * 2).setRotation(Math.sin(s.t * 20) * 0.08 + (Math.cos(ang) > 0 ? 0.12 : -0.12) * k);
+      const blink = Math.sin(m.tell * 24) > 0 ? 0.85 : 0.35;
+      ghost.setFrame(1).setPosition(mk.x, mk.y - 8).setRotation(ang).setScale(0.6, 0.46).setDepth(-890).setVisible(true).setTint(0xff7a60).setAlpha(0.25 + 0.45 * blink);
+      const N = 4;
+      for (let j = 0; j < N; j++) {
+        const gh = this.poolImg(pool, j, j % 2 ? 0 : 2, -890), d = (j + 1) / (N + 1);
+        gh.setPosition(from.x + (mk.x - from.x) * d, from.y + (mk.y - from.y) * d).setRotation(ang).setScale(0.36).setAlpha(k * 1.2 > d ? 0.55 + 0.25 * k : 0.15).setTint(0xffd0a4);
+      }
+      this.hidePool(pool, N);
+      return;
+    }
+    this.hidePool(pool);
+    const f = Math.min(1, (m.tell - TELL) / FLY);
+    if (!m.fired) {
+      m.root.setPosition(from.x + (mk.x - from.x) * f, from.y + 40 + (mk.y - from.y - 20) * f).setRotation(ang * 0.3 + f * 1.2);
+      if (f <= 0.02 && m.tell - TELL < 0.05) this.host.play('mr_spit', 0.5);
+      if (f >= 1) {
+        m.fired = true; this.dives++; this.miniPings++; sfx('block', 0.4);
+        this.crumple(mk.x, mk.y - 8, ang, 7);
+        if (Math.hypot(s.x - mk.x, (s.y - mk.y) * 1.3) < 34 && s.hurtNoor('unread')) { this.miniHits++; s.slide(Math.cos(ang) * 40, Math.sin(ang) * 40); }
+      }
+      return;
+    }
+    const back = Math.min(1, (m.tell - TELL - FLY) / 0.45);
+    const h = HOME[m.slot];
+    m.root.setPosition(mk.x + (h.x - mk.x) * back, mk.y - 20 + (h.y - 10 - (mk.y - 20)) * back).setRotation((1 - back) * 0.4 * Math.sin(s.t * 12));
+    ghost.setVisible(true).setAlpha(0.5 * (1 - back));
+    if (back >= 1) { m.tell = -1; m.mark = null; m.dive = false; m.diveFrom = undefined; m.cool = MU_COOL * 0.9; m.root.setRotation(0); ghost.setVisible(false); m.x = h.x; m.y = h.y; }
+    void len;
+  }
+
   /** test hooks: 'volley' (fire now), 'mini' (every minion attacks now) */
   debug(cmd: string) {
     if (cmd === 'volley') { this.vCool = 0; return true; }
@@ -505,7 +856,7 @@ export class InboxBoss {
   state() {
     return {
       phase: this.phase, count: this.count, counter: this.counter.text, done: this.done, reading: this.reading, readPose: this.readObjs.some(o => (o as Phaser.GameObjects.Image).texture?.key === 'noor_read' && (o as Phaser.GameObjects.Image).alpha > 0.9), openAlpha: this.s.bg.open?.alpha ?? null,
-      vTell: this.vTell, volleys: this.volleys, volleyHits: this.volleyHits, miniBlasts: this.miniBlasts, miniPings: this.miniPings, miniHits: this.miniHits, folded: this.folded, torn: this.torn,
+      vTell: this.vTell, pattern: this.pat, patterns: this.patterns.slice(-10), p2Feints: this.p2Feints, dives: this.dives, volleys: this.volleys, volleyHits: this.volleyHits, miniBlasts: this.miniBlasts, miniPings: this.miniPings, miniHits: this.miniHits, folded: this.folded, torn: this.torn,
       minis: this.minis.map(m => ({ kind: m.kind, st: m.st, hp: m.hp, x: Math.round(m.x), y: Math.round(m.y), tell: m.tell })),
       trays: !!this.s.dyn.ibTrays,
     };

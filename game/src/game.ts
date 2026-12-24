@@ -3169,6 +3169,8 @@ export class GameScene extends Phaser.Scene {
       if (readIt && touchRead) f.interact = false;
     }
     // E takes: in the legacy (non-steal) rooms it picks a word up or swaps it. Steal rooms take on the E hold (StealPlay).
+    // GB-30: in The Log Room, once MEETING IS EARLY, E at the open log reads it too (R still reads it)
+    if (control && f.interact && !this.composer && this.b1 && this.b1.nearLog()) { this.b1.readLog(); f.interact = false; }
     if (control && f.interact && !this.composer && !this.stealOn()) this.interact();
     this.words.update(dt);
     this.drawLitMask();

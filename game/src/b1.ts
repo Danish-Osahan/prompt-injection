@@ -31,6 +31,7 @@ export const isB1Room = (id: string) => (B1_ROOMS as string[]).includes(id);
 
 const REACH = 620, TAKE_HOLD = 0.4, SLOT = 2, CS = 1.2;
 const AMBER = 0xe89660, TEAL = 0x6ed6c8;
+const SWEEP_TELL = 0.75, SWEEP_HOLD = 1.9;   // GB-30: Meeting Clock wind-up, then the snap and a short hold
 
 // cut-out placement (game/public/assets/b1/b1_meta.json): top-left of each cropped cut-out in the 1280x720 render
 const CUT = {
@@ -113,10 +114,26 @@ export class B1Room {
   private cbT = 0; private cbCool = 1.6; private cbDir = 1; private cbFrom = BLOCK_BUSY_X; private cbTo = BLOCK_BUSY_X; private cbHit = false;
   cbCloses = 0; cbHits = 0;
   // log room
-  private bands: { x: number; y: number; w: number; h: number; t: number; life: number }[] = [];
+  private bands: { x: number; y: number; w: number; h: number; t: number; life: number; snapped?: boolean; snapT?: number; tick2?: boolean }[] = [];
+  private slowT = 0; sweepHits = 0;
   private bandCool = 1.8;
   bandsMade = 0; slowHits = 0;
   revealed = false; private revealRunning = false;
+  private doorShut?: Phaser.GameObjects.Image; private doorLockG?: Phaser.GameObjects.Graphics; private doorUnlockT = -1;
+  /** GB-30: STANDUP door art follows exitOpen(): shut + amber lock bar while locked, teal once the log is read */
+  standupDoorShown: 'shut' | 'open' = 'shut';
+  private syncLogDoor(instant = false) {
+    if (this.id !== 'logroom') return;
+    const open = this.clockEarly() && this.revealed;
+    this.standupDoorShown = open ? 'open' : 'shut';
+    const shut = this.doorShut;
+    if (shut) {
+      if (open) {
+        if (instant) shut.setAlpha(0).setVisible(false);
+        else if (shut.visible && shut.alpha > 0 && this.doorUnlockT < 0) { this.doorUnlockT = 0; }
+      } else { this.s.tweens.killTweensOf(shut); shut.setVisible(true).setAlpha(1); this.doorUnlockT = -1; }
+    }
+  }
   // standup
   chairs: Chair[] = [];
   private turn = 0; private chState: 'idle' | 'tell' | 'rush' | 'back' = 'idle'; private chT = 0; private chCool = 2.0;
@@ -608,6 +625,45 @@ export class B1Room {
     }
   }
 
+  // GB-30: Calendar Hall clue. If Noor bumps the BUSY barrier twice while carrying nothing, a small Fern sticky note
+  // slides in by the barrier with an arrow pointing west to the LANDING DOOR card (ROOM IS FREE), and that card pulses.
+  private bumpN = 0; private bumpTouch = false; private bumpNote?: Phaser.GameObjects.Container; private bumpPulse = 0;
+  barrierHints = 0;
+  private updateBarrierBump() {
+    const s = this.s;
+    this.bumpPulse = Math.max(0, this.bumpPulse - 0.016);
+    if (this.blockFree()) { this.bumpN = 0; this.bumpTouch = false; return; }
+    const touching = s.x > BLOCK_BUSY_X - 20 - 26 && s.x <= BLOCK_BUSY_X - 20 + 2;
+    if (touching && !this.bumpTouch) {
+      this.bumpTouch = true;
+      if (!this.carried) this.bumpN++;
+      this.bumpPulse = 0.5;
+      if (this.bumpN >= 2 && !this.carried) { this.bumpN = 0; this.showBarrierHint(); }
+    } else if (!touching && s.x < BLOCK_BUSY_X - 60) this.bumpTouch = false;
+    if (this.bumpPulse > 0) {
+      const g = this.g;
+      g.fillStyle(0xfff1dc, 0.35 * Math.min(1, this.bumpPulse / 0.5)); g.fillRect(BLOCK_BUSY_X - 9, 478, 18, 214);
+    }
+  }
+  private showBarrierHint() {
+    const s = this.s; this.barrierHints++;
+    this.bumpNote?.destroy();
+    const c = s.add.container(BLOCK_BUSY_X - 40, 520).setDepth(3200).setAlpha(0);
+    const g = s.add.graphics();
+    const t1 = s.add.text(-8, -12, 'The door on the left holds FREE.', { fontFamily: '"Barlow Condensed", "Arial Narrow", sans-serif', fontSize: '17px', fontStyle: '700', color: '#2a2416' }).setOrigin(1, 0.5);
+    const t2 = s.add.text(-8, 10, 'Take it, write it on the block.', { fontFamily: '"Barlow Condensed", "Arial Narrow", sans-serif', fontSize: '15px', fontStyle: '600', color: '#4a3e28' }).setOrigin(1, 0.5);
+    const w = Math.max(t1.width, t2.width) + 50;
+    g.fillStyle(0x000000, 0.3); g.fillRect(-w + 4, -28, w, 58);
+    g.fillStyle(0xf3e3a6, 1); g.fillRect(-w, -32, w, 58);
+    g.fillStyle(0xd9c47e, 1); g.fillRect(-w, 20, w, 6);
+    g.fillStyle(0x2a2416, 0.9); g.fillRect(-w + 22, -3, 18, 4);
+    g.fillTriangle(-w + 12, -1, -w + 24, -9, -w + 24, 7);
+    c.add([g, t1, t2]); s.objs.push(c); this.bumpNote = c;
+    s.tweens.add({ targets: c, alpha: 1, x: BLOCK_BUSY_X - 52, duration: 350, ease: 'Cubic.easeOut' });
+    s.tweens.add({ targets: c, alpha: 0, duration: 500, delay: 4800, onComplete: () => { if (this.bumpNote === c) this.bumpNote = undefined; c.destroy(); } });
+    this.bumpPulse = 3.5;
+    s.say('fern', 'It won\u2019t move while it says BUSY. The left door says FREE.', 3000, { box: true });
+  }
   private sweepTexts: Phaser.GameObjects.Text[] = []; private sweepTextN = 0;
   private sweepText(_g: Phaser.GameObjects.Graphics, str: string, x: number, y: number, alpha: number) {
     const s = this.s;
@@ -663,6 +719,15 @@ export class B1Room {
     const calm = this.clockEarly();
     if (calm && s.bg.calm) s.bg.calm.setAlpha(1);
     this.revealed = s.save.seen.includes('b1_reveal');
+    // GB-30: the calm plate also lights the STANDUP door teal, but the door only opens once the log has been read.
+    // Until then the shut door from the base plate is laid back over it, so the door never looks open while it says NOT YET.
+    if (s.textures.exists('bg_logroom_base')) {
+      this.doorShut = s.add.image(0, 0, 'bg_logroom_base').setOrigin(0).setDepth(-999.5);
+      this.doorShut.setCrop(1004, 40, 246, 384);
+      s.objs.push(this.doorShut);
+    }
+    this.doorLockG = s.add.graphics().setDepth(-999.4); s.objs.push(this.doorLockG);
+    this.syncLogDoor(true);
     if (!s.save.seen.includes('b1_log')) {
       s.save.seen.push('b1_log'); writeSave(s.save);
       s.time.delayedCall(900, () => s.say('fern', 'The clock keeps every meeting late.', 2600, { box: true }));
@@ -673,42 +738,44 @@ export class B1Room {
   private updateLog(dt: number) {
     const s = this.s;
     const calm = this.clockEarly();
-    s.b1Slow = 1;
+    this.slowT = Math.max(0, this.slowT - dt);
+    s.b1Slow = this.slowT > 0 && !calm ? 0.55 : 1;
     const g = this.g; g.clear();
     this.sweepTextN = 0;
-    if (calm) { this.bands = []; this.hideSweepTexts(); this.drawSlowFx(false); return; }
+    if (calm) { this.bands = []; this.hideSweepTexts(); this.drawSlowFx(false); s.b1Slow = 1; return; }
     const armed = this.graceT <= 0 && !this.calm && !s.dying && !s.busy;
     this.bandCool -= dt;
     if (armed && this.bandCool <= 0 && Math.hypot(s.x - B1.log.clock.x, s.y - B1.log.clock.y) < 620) {
-      this.bandCool = 3.6; this.bandsMade++;
-      // a straight-edged band across the floor through where Noor stands: horizontal or vertical, alternating
+      this.bandCool = 3.1 + Math.random() * 0.6; this.bandsMade++;
+      // GB-30: a straight lane across the floor through Noor's quadrant: horizontal or vertical, alternating, slightly
+      // offset so it is aimed near her rather than always exactly on her
       const horiz = this.bandsMade % 2 === 1;
-      const band = horiz ? { x: 60, y: s.y - 46, w: 1160, h: 92 } : { x: s.x - 60, y: 280, w: 120, h: 420 };
-      this.bands.push({ ...band, t: 0, life: 3.2 });
+      const off = (Math.random() - 0.5) * 36;
+      const band = horiz ? { x: 60, y: Phaser.Math.Clamp(s.y + off, 330, 650) - 46, w: 1160, h: 92 }
+        : { x: Phaser.Math.Clamp(s.x + off, 120, 1160) - 60, y: 280, w: 120, h: 420 };
+      this.bands.push({ ...band, t: 0, life: SWEEP_HOLD, snapped: false });
       this.play('b1_tick', 0.55);
     }
-    // GB-27: the Meeting Clock's sweep is an animated, diegetic light sequence radiating from the monolith (no flat box):
-    //   wind-up (0.9 s): an amber glint runs down the clock face, guide ticks snap out from the monolith along the lane edges
-    //   active: a soft amber light beam with staggered scanlines and drifting timestamp / tick markers, edge brackets
-    //   end: the beam retracts back into the monolith and the scanlines dissipate
+    // GB-30: the Meeting Clock sweep is a 2-stage attack:
+    //   1. wind-up (0.75 s): an amber glint runs down the clock face, guide ticks snap out along the lane edges, crisp ticks
+    //   2. snap: a sharp amber pulse runs the length of the lane; Noor still inside takes 1 HP + knockback out of the lane
+    //      + a brief slow (dash i-frames and post-hit invulnerability are respected by hurtNoor)
+    //   then the beam holds briefly, retracts into the monolith and dissipates.
     const ck = B1.log.clock;
-    let slowNow = false;
+    let slowNow = this.slowT > 0;
     for (const b of this.bands) {
       b.t += dt;
       const horiz = b.w > b.h;
-      const life = 0.9 + b.life, out = 0.55;
-      const active = b.t >= 0.9;
+      const life = SWEEP_TELL + b.life, out = 0.55;
+      const active = b.t >= SWEEP_TELL;
       const fade = b.t > life - out ? Math.max(0, (life - b.t) / out) : 1;
-      // source point on the monolith, projected onto the lane
       const srcX = horiz ? ck.x : Math.max(b.x, Math.min(b.x + b.w, ck.x));
       const srcY = horiz ? Math.max(b.y, Math.min(b.y + b.h, ck.y + 20)) : ck.y + 30;
       if (!active) {
-        const k = Math.min(1, b.t / 0.9);
-        // glint down the clock face
+        const k = Math.min(1, b.t / SWEEP_TELL);
         const gy = ck.y - 70 + 110 * k;
         g.fillStyle(0xffd9a0, 0.85 * (1 - k * 0.3)); g.fillRect(ck.x - 26, gy, 52, 3);
         g.fillStyle(AMBER, 0.25); g.fillRect(ck.x - 26, gy - 8, 52, 8);
-        // guide ticks snap out from the monolith along both lane edges, staggered
         const N = 14;
         for (let i = 0; i < N; i++) {
           const on = k * (N + 2) > i;
@@ -722,31 +789,52 @@ export class B1Room {
             for (const ex of [b.x, b.x + b.w]) { g.fillStyle(AMBER, 0.35 + 0.5 * pop); g.fillRect(ex - 1.5, y - 5, 3, 10 * pop + 1); }
           }
         }
-        // edge brackets at the lane ends, drawing in
         this.sweepBrackets(g, b, horiz, 0.8 * k, 1);
-        // a thin beam grows out of the monolith along the lane centre
+        if (k > 0.6) {
+          const fl = Math.sin(b.t * 40) > 0 ? 0.8 : 0.3;
+          g.lineStyle(2, 0xffd9a0, fl);
+          if (horiz) { g.lineBetween(b.x, b.y, b.x + b.w, b.y); g.lineBetween(b.x, b.y + b.h, b.x + b.w, b.y + b.h); }
+          else { g.lineBetween(b.x, b.y, b.x, b.y + b.h); g.lineBetween(b.x + b.w, b.y, b.x + b.w, b.y + b.h); }
+        }
         g.fillStyle(0xffc890, 0.5 * k);
         if (horiz) { const x0 = srcX + (b.x - srcX) * k, x1 = srcX + (b.x + b.w - srcX) * k; g.fillRect(Math.min(x0, x1), srcY - 1, Math.abs(x1 - x0), 2); }
         else { const y0 = srcY + (b.y - srcY) * k, y1 = srcY + (b.y + b.h - srcY) * k; g.fillRect(srcX - 1, Math.min(y0, y1), 2, Math.abs(y1 - y0)); }
+        if (!b.tick2 && k > 0.5) { b.tick2 = true; this.play('b1_tick', 0.4); }
         continue;
       }
-      // active sweep: retract toward the monolith while dissipating
+      if (!b.snapped) {
+        b.snapped = true; b.snapT = 0;
+        this.play('b1_clack', 0.7); sfx('impact_whoosh', 0.35);
+        const inside = s.x > b.x && s.x < b.x + b.w && s.y > b.y && s.y < b.y + b.h;
+        if (inside && armed) {
+          if (s.hurtNoor('meeting clock')) {
+            this.sweepHits++;
+            if (horiz) s.slide(0, (s.y < b.y + b.h / 2 ? -1 : 1) * 70); else s.slide((s.x < b.x + b.w / 2 ? -1 : 1) * 70, 0);
+            this.slowT = 1.0;
+          }
+        }
+      }
+      b.snapT = (b.snapT ?? 0) + dt;
+      const snapFlash = Math.max(0, 1 - b.snapT / 0.28);
       const ext = fade;
       const lx0 = horiz ? srcX + (b.x - srcX) * ext : b.x, lx1 = horiz ? srcX + (b.x + b.w - srcX) * ext : b.x + b.w;
       const ly0 = horiz ? b.y : srcY + (b.y - srcY) * ext, ly1 = horiz ? b.y + b.h : srcY + (b.y + b.h - srcY) * ext;
       const X0 = Math.min(lx0, lx1), X1 = Math.max(lx0, lx1), Y0 = Math.min(ly0, ly1), Y1 = Math.max(ly0, ly1);
-      // soft beam: stacked bands fading toward the edges (a light, not a filled box)
       const steps = 6;
       for (let i = 0; i < steps; i++) {
-        const f = (i + 1) / steps, al = 0.07 * (1 - i / steps) * fade + 0.015 * fade;
+        const f = (i + 1) / steps, al = (0.07 + 0.16 * snapFlash) * (1 - i / steps) * fade + 0.015 * fade;
         if (horiz) { const cy = (b.y + b.y + b.h) / 2, hh = b.h * f; g.fillStyle(AMBER, al); g.fillRect(X0, cy - hh / 2, X1 - X0, hh); }
         else { const cx = (b.x + b.x + b.w) / 2, ww = b.w * f; g.fillStyle(AMBER, al); g.fillRect(cx - ww / 2, Y0, ww, Y1 - Y0); }
       }
-      // bright core line pulsing
+      if (snapFlash > 0) {
+        g.fillStyle(0xfff4dc, 0.7 * snapFlash);
+        if (horiz) g.fillRect(X0, b.y + 4, X1 - X0, b.h - 8); else g.fillRect(b.x + 4, Y0, b.w - 8, Y1 - Y0);
+        g.fillStyle(0xffffff, 0.5 * snapFlash);
+        if (horiz) g.fillRect(X0, (b.y + b.h) / 2 - 3, X1 - X0, 6); else g.fillRect((b.x + b.w) / 2 - 3, Y0, 6, Y1 - Y0);
+      }
       const pulse = 0.55 + 0.25 * Math.sin(s.t * 9);
       g.fillStyle(0xffd9a0, pulse * fade);
       if (horiz) g.fillRect(X0, srcY - 1, X1 - X0, 2); else g.fillRect(srcX - 1, Y0, 2, Y1 - Y0);
-      // staggered scanlines drifting along the lane
       const gap = 26;
       if (horiz) {
         for (let row = 0; row < 3; row++) {
@@ -767,7 +855,6 @@ export class B1Room {
           }
         }
       }
-      // drifting timestamp / tick markers along the edges
       const marks = ['11:47', '|', '11:48', '|', 'LATE', '|'];
       const drift = (s.t * 40) % 120;
       for (let i = 0; i < 10; i++) {
@@ -785,13 +872,62 @@ export class B1Room {
         }
       }
       this.sweepBrackets(g, b, horiz, 0.9 * fade, ext, srcX, srcY);
-      // slow-time on Noor, with clear feedback: amber edge brackets beside her and a small LATE tag
       if (s.x > b.x && s.x < b.x + b.w && s.y > b.y && s.y < b.y + b.h && fade > 0.2) { s.b1Slow = 0.5; slowNow = true; }
     }
     this.drawSlowFx(slowNow); this.hideSweepTexts(this.sweepTextN);
-    this.bands = this.bands.filter(b => b.t < 0.9 + b.life);
-
+    this.bands = this.bands.filter(b => b.t < SWEEP_TELL + b.life);
   }
+  private updateLogDoor(dt: number) {
+    const s = this.s, g = this.doorLockG;
+    if (this.doorUnlockT >= 0 && this.doorShut) {
+      this.doorUnlockT += dt;
+      const k = Math.min(1, this.doorUnlockT / 1.1);
+      this.doorShut.setAlpha(1 - k);
+      if (k >= 1) { this.doorShut.setVisible(false); this.doorUnlockT = -2; this.play('b1_turn', 0.6); }
+    }
+    if (!g) return;
+    g.clear();
+    const locked = !(this.clockEarly() && this.revealed);
+    if (!locked) return;
+    // amber lock bar across the shut leaf + a small amber lock indicator by the handle (rectangular shapes only)
+    const a = 0.75 + 0.2 * Math.sin(s.t * 3);
+    g.fillStyle(0x1a1208, 0.55); g.fillRect(1066, 164, 128, 9);
+    g.fillStyle(AMBER, a); g.fillRect(1068, 166, 124, 5);
+    g.fillStyle(0xffd9a0, 0.6 * a); g.fillRect(1070, 167, 120, 1.5);
+    g.fillStyle(0x1a1208, 0.8); g.fillRect(1122, 150, 16, 14);
+    g.fillStyle(AMBER, a); g.fillRect(1124, 152, 12, 10);
+    g.fillStyle(0x1a1208, 1); g.fillRect(1128, 155, 4, 4);
+  }
+  /** the open log can be read while the clock is calm and it has not been read yet */
+  logReadable() { return this.id === 'logroom' && this.clockEarly() && !this.revealed && !this.revealRunning; }
+  private readChip?: InteractChip; private bookGlow?: Phaser.GameObjects.Graphics;
+  readPromptShown = false;
+  private updateReadPrompt() {
+    const s = this.s;
+    if (!this.readChip) {
+      this.readChip = new InteractChip(s, 9006, true); s.objs.push(this.readChip.root);
+      this.bookGlow = s.add.graphics().setDepth(-880); s.objs.push(this.bookGlow);
+    }
+    const on = this.logReadable() && !s.busy && !s.dying && !this.ended;
+    this.readPromptShown = on;
+    const g = this.bookGlow!; g.clear();
+    if (!on) { this.readChip.hide(); return; }
+    const c = B1.log.openLog;
+    // warm beacon on the open book: a soft pool under it and pulsing corner brackets around the pages
+    const p = 0.5 + 0.5 * Math.sin(s.t * 3.2);
+    g.fillStyle(0xffd9a0, 0.10 + 0.08 * p); g.fillRect(c.x - 62, 392, 124, 36);
+    g.fillStyle(0xfff1d0, 0.10 + 0.10 * p); g.fillRect(c.x - 44, 398, 88, 24);
+    const L = 10, x0 = c.x - 66, x1 = c.x + 66, y0 = 386, y1 = 432;
+    g.lineStyle(2.5, 0xffd9a0, 0.55 + 0.4 * p);
+    for (const [cx, sx] of [[x0, 1], [x1, -1]] as [number, number][]) for (const [cy, sy] of [[y0, 1], [y1, -1]] as [number, number][]) {
+      g.lineBetween(cx, cy, cx + sx * L, cy); g.lineBetween(cx, cy, cx, cy + sy * L);
+    }
+    // thin beacon line rising from the book to the chip
+    g.fillStyle(0xffd9a0, 0.25 + 0.25 * p); g.fillRect(c.x - 1, 330, 2, 56);
+    const touch = s.ctl.last === 'touch';
+    this.readChip.show(c.x, 318 + Math.sin(s.t * 3.2) * 2, 'read', 0, touch ? 'TAP' : 'R / E');
+  }
+
   private reveal() {
     const s = this.s; if (this.revealRunning || this.revealed) return;
     this.revealRunning = true; s.busy = true;
@@ -814,6 +950,7 @@ export class B1Room {
     s.time.delayedCall(12200, () => {
       this.revealRunning = false; this.revealed = true; s.busy = false;
       s.save.seen.push('b1_reveal'); writeSave(s.save);
+      this.syncLogDoor();
       s.tweens.add({ targets: veil, alpha: 0, duration: 900, onComplete: () => veil.destroy() });
       s.tweens.add({ targets: [claim, stamp, big], alpha: 0, duration: 900, delay: 600, onComplete: () => { claim.destroy(); stamp.destroy(); big.destroy(); } });
       s.say('fern', 'The Standup is through that door.', 2400, { box: true });
@@ -919,6 +1056,29 @@ export class B1Room {
     void horiz;
     this.play('b1_clack', 0.45);
   }
+  private rushIdx = 0; private pairLeft = 0; private crossNext = false; private lastHoriz = false;
+  rushKinds: string[] = [];
+  /** pick the rushing chair: round robin, but for the second rush of a pair prefer a chair whose lane runs across the first */
+  private pickChair(ph: number) {
+    const n = this.chairs.length;
+    let idx = this.turn % n;
+    if (this.crossNext) {
+      this.crossNext = false;
+      for (let k = 1; k < n; k++) {
+        const j = (this.turn + k) % n, c = this.chairs[j];
+        const horizPossible = Math.abs(this.s.x - c.x) > 30;
+        if (this.lastHoriz ? !horizPossible || Math.abs(this.s.y - c.y) > Math.abs(this.s.x - c.x) : horizPossible) { idx = j; break; }
+      }
+      this.rushKinds.push('pair2');
+    } else {
+      this.lastHoriz = false;
+      this.rushKinds.push(ph === 2 && this.pairLeft > 0 ? 'pair1' : 'single');
+    }
+    this.rushIdx = idx;
+    const c = this.chairs[idx];
+    if (!this.rushKinds[this.rushKinds.length - 1].startsWith('pair2')) this.lastHoriz = Math.abs(this.s.x - c.x) > Math.abs(this.s.y - c.y);
+    return c;
+  }
   private updateStandup(dt: number) {
     const s = this.s;
     const ph = this.readBossPhase();
@@ -945,20 +1105,21 @@ export class B1Room {
       this.chCool -= dt;
       if (armed && this.chCool <= 0) {
         this.chState = 'tell'; this.chT = 0; this.rushHit = false;
-        const c = this.chairs[this.turn % this.chairs.length];
+        const c = this.pickChair(ph);
         this.rushFrom = { x: c.x, y: c.y };
         // rush along a straight lane toward Noor: horizontal if she is beside, else vertical, snapped to axis
         const dx = s.x - c.x, dy = s.y - c.y;
         if (Math.abs(dx) > Math.abs(dy)) this.rushTo = { x: Phaser.Math.Clamp(s.x, 80, 1200), y: c.y };
         else this.rushTo = { x: c.x, y: Phaser.Math.Clamp(s.y, 300, 680) };
         this.rushLane = this.laneRect(this.rushFrom, this.rushTo);
+        this.lastHoriz = Math.abs(this.rushTo.y - this.rushFrom.y) < 1;
         this.play('b1_turn', 0.45);
       }
       return;
     }
-    const c = this.chairs[this.turn % this.chairs.length];
+    const c = this.chairs[this.rushIdx % this.chairs.length];
     this.chT += dt;
-    const tell = ph === 2 ? 0.8 : 0.8;
+    const tell = this.rushKinds[this.rushKinds.length - 1] === 'pair2' ? 0.65 : 0.8;
     if (this.chState === 'tell') {
       // GB-26 wind-up: the chair pulls back against the rush and rattles on its casters; chevrons run down the lane
       const k = Math.min(1, this.chT / tell);
@@ -997,7 +1158,28 @@ export class B1Room {
       const rock = k < 0.45 ? Math.sin(k / 0.45 * Math.PI) : 0;
       this.top.clear();
       this.placeChair(c, ux * 7 * rock, uy * 7 * rock, (horiz ? -ux : uy) * 0.09 * rock);
-      if (k >= 1) { this.chState = 'idle'; this.chCool = ph === 1 ? 1.3 : 1.0; this.turn++; this.top.clear(); }
+      if (k >= 1) {
+        this.top.clear();
+        if (this.pairLeft > 0) {
+          // GB-30: phase 2 pair rush: the second chair starts almost at once, from a lane across the first one's
+          this.pairLeft--; this.chState = 'tell'; this.chT = 0; this.rushHit = false; this.crossNext = true;
+          const c2 = this.pickChair(ph);
+          this.rushFrom = { x: c2.x, y: c2.y };
+          const dx = s.x - c2.x, dy = s.y - c2.y;
+          if (this.lastHoriz) this.rushTo = { x: c2.x, y: Phaser.Math.Clamp(s.y, 300, 680) };
+          else if (Math.abs(dx) > 30) this.rushTo = { x: Phaser.Math.Clamp(s.x, 80, 1200), y: c2.y };
+          else this.rushTo = { x: c2.x, y: Phaser.Math.Clamp(s.y, 300, 680) };
+          void dy;
+          this.rushLane = this.laneRect(this.rushFrom, this.rushTo);
+          this.lastHoriz = Math.abs(this.rushTo.y - this.rushFrom.y) < 1;
+          this.play('b1_turn', 0.45);
+        } else {
+          this.chState = 'idle'; this.turn++;
+          // phase 1: single rush, steady; phase 2: every other rush is a quick pair
+          this.chCool = ph === 1 ? 1.3 + (this.turn % 2) * 0.35 : 1.35;
+          if (ph === 2 && this.turn % 2 === 1) this.pairLeft = 1;
+        }
+      }
     }
   }
   private laneRect(a: { x: number; y: number }, b: { x: number; y: number }) {
@@ -1053,6 +1235,8 @@ export class B1Room {
     if (this.id === 'calendar') this.updateCalendar(dt);
     if (this.id === 'logroom') this.updateLog(dt);
     if (this.id === 'standup') this.updateStandup(dt);
+    if (this.id === 'logroom') this.updateLogDoor(dt);
+    if (this.id === 'calendar') this.updateBarrierBump();
     const ride = !!this.carried && (this.phase === 'carry' || this.phase === 'home' || this.phase === 'toW' || this.phase === 'inW' || this.phase === 'bounce');
     this.slip.setVisible(ride);
     if (ride) {
@@ -1069,6 +1253,7 @@ export class B1Room {
     if (this.phase === 'carry' || this.phase === 'idle') this.refreshCards();
     for (const c of Object.values(this.cards)) c!.setGlow(0.55 + 0.45 * Math.sin(s.t * 4));
     this.updateChip();
+    if (this.id === 'logroom') this.updateReadPrompt();
   }
   private updateChip() {
     const s = this.s; let show: [number, number, string, number, string] | null = null;
@@ -1098,7 +1283,7 @@ export class B1Room {
       room: this.id, phase: this.phase, carried: this.carried?.word ?? null, from: this.carried?.from ?? null, inCard: this.inCard, sel: this.sel, trades: this.trades,
       sendTarget: this.phase === 'idle' ? this.sendTarget() : null, writeTarget: this.phase === 'carry' ? this.writeTarget() : null,
       blockFree: this.blockFree(), blockX: Math.round(this.blockX), slide: this.slide >= 1 ? 1 : Math.min(0.99, +this.slide.toFixed(2)), cbState: this.cbState, cbCloses: this.cbCloses, cbHits: this.cbHits,
-      clockEarly: this.clockEarly(), bands: this.bands.length, bandsMade: this.bandsMade, slow: this.s.b1Slow, revealed: this.revealed, revealRunning: this.revealRunning,
+      clockEarly: this.clockEarly(), bands: this.bands.length, bandsMade: this.bandsMade, sweepHits: this.sweepHits, barrierHints: this.barrierHints, readPromptShown: this.readPromptShown, standupDoorShown: this.standupDoorShown, rushKinds: this.rushKinds.slice(-8), slow: this.s.b1Slow, revealed: this.revealed, revealRunning: this.revealRunning,
       bossPhase: this.id === 'standup' ? this.readBossPhase() : null, chState: this.chState, rushes: this.rushes, rushHits: this.rushHits,
       chairs: this.chairs.map(c => ({ x: Math.round(c.x), y: Math.round(c.y) })),
       exitOpen: this.exitOpen(), ended: this.ended, calm: this.calm, calendarRead: this.calendarRead, cards: cs,
