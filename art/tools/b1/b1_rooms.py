@@ -462,6 +462,183 @@ def shadow_catcher():
     o = bpy.context.active_object; o.name = "catcher"; o.is_shadow_catcher = True
     return o
 
+
+# ======================= GB-31: walnut panel doors (approved preview /workspace/b1-door-preview) =======================
+def walnut(name, light_rgb=(150, 100, 60), dark_rgb=(86, 52, 30), rough=0.38, scale=1.0):
+    """Warm walnut veneer: vertical grain streaks (stretched noise + wave) with soft tonal drift, satin finish."""
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    mp = nt.nodes.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (9.0 / scale, 9.0 / scale, 0.55 / scale)
+    nt.links.new(geo.outputs["Position"], mp.inputs["Vector"])
+    ns = nt.nodes.new("ShaderNodeTexNoise"); ns.inputs["Scale"].default_value = 2.2; ns.inputs["Detail"].default_value = 9.0
+    ns.inputs["Roughness"].default_value = 0.62; ns.inputs["Distortion"].default_value = 0.35
+    nt.links.new(mp.outputs["Vector"], ns.inputs["Vector"])
+    wv = nt.nodes.new("ShaderNodeTexWave"); wv.wave_type = 'BANDS'; wv.bands_direction = 'X'
+    wv.inputs["Scale"].default_value = 3.0; wv.inputs["Distortion"].default_value = 7.0; wv.inputs["Detail"].default_value = 3.0
+    nt.links.new(mp.outputs["Vector"], wv.inputs["Vector"])
+    mix = nt.nodes.new("ShaderNodeMix"); mix.data_type = 'FLOAT'; mix.inputs["Factor"].default_value = 0.35
+    nt.links.new(ns.outputs["Fac"], mix.inputs["A"]); nt.links.new(wv.outputs["Fac"], mix.inputs["B"])
+    cr = nt.nodes.new("ShaderNodeValToRGB")
+    cr.color_ramp.elements[0].position = 0.30; cr.color_ramp.elements[0].color = lin(dark_rgb)
+    cr.color_ramp.elements[1].position = 0.70; cr.color_ramp.elements[1].color = lin(light_rgb)
+    nt.links.new(mix.outputs["Result"], cr.inputs["Fac"])
+    bm = nt.nodes.new("ShaderNodeBump"); bm.inputs["Strength"].default_value = 0.10; bm.inputs["Distance"].default_value = 0.002
+    nt.links.new(mix.outputs["Result"], bm.inputs["Height"])
+    p = nt.nodes.new("ShaderNodeBsdfPrincipled"); p.inputs["Roughness"].default_value = rough
+    p.inputs["Coat Weight"].default_value = 0.25; p.inputs["Coat Roughness"].default_value = 0.18
+    nt.links.new(cr.outputs["Color"], p.inputs["Base Color"]); nt.links.new(bm.outputs["Normal"], p.inputs["Normal"])
+    o = nt.nodes.new("ShaderNodeOutputMaterial"); nt.links.new(p.outputs["BSDF"], o.inputs["Surface"])
+    return m
+
+wal = walnut("walnut")
+wal_panel = walnut("walnut_panel", (132, 86, 50), (72, 43, 25), rough=0.42)
+wal_edge = walnut("walnut_edge", (110, 70, 40), (64, 38, 22))
+frame_m = mat("door_frame_dark", (26, 31, 36), 0.34, 0.85)
+frame_l = mat("door_frame_lip", (58, 66, 74), 0.32, 0.9)
+stainless = mat("stainless", (196, 202, 206), 0.24, 1.0)
+stainless_b = mat("stainless_brushed", (160, 167, 172), 0.38, 1.0)
+kick_m = mat("kickplate", (170, 177, 182), 0.34, 1.0)
+vision_shut = mat("vision_shut", (120, 132, 134), 0.5, 0.0, emit=0.18, emit_rgb=(150, 160, 160), trans=0.5)
+vision_open = mat("vision_open", (236, 222, 196), 0.5, 0.0, emit=0.9, emit_rgb=(255, 226, 184), trans=0.4)
+lock_amber = mat("lock_amber", (255, 170, 70), 0.3, emit=6.0, emit_rgb=(255, 150, 50))
+lock_green = mat("lock_green", (90, 240, 180), 0.3, emit=4.0, emit_rgb=(80, 240, 180))
+hall_wall = stone("hall_wall", (96, 92, 84))
+hall_wall_low = stone("hall_wall_low", (70, 66, 60))
+hall_floor = poured_concrete("hall_floor", (96, 92, 84), (62, 58, 52), slab=0.55)
+hall_joint = mat("hall_joint", (58, 54, 48), 0.7)
+hall_border = mat("hall_border", (62, 58, 52), 0.6)
+hall_bench = walnut("hall_bench", (146, 100, 62), (88, 56, 32))
+hall_bench_glow = mat("hall_bench_glow", (255, 206, 150), 0.4, emit=2.2, emit_rgb=(255, 196, 130))
+hall_ceil = mat("hall_ceil", (40, 40, 40), 0.8)
+hall_light = mat("hall_light", (255, 236, 206), 0.4, emit=6.0, emit_rgb=(255, 226, 186))
+sign_plaque = mat("sign_plaque", (12, 15, 18), 0.42, 0.35)
+sign_rim = mat("sign_rim", (120, 128, 134), 0.28, 1.0)
+thresh_dark = mat("thresh_dark", (48, 52, 56), 0.35, 0.9)
+
+def cut_opening(x0, x1, ztop):
+    """Remove the back-wall / dado / skirting stretch behind the doorway so a real room can be seen through it."""
+    for nm in ("back_wall", "dado", "dado_trim", "skirting"):
+        o = bpy.data.objects.get(nm)
+        if o is None: continue
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=((x0 + x1) / 2, Y_WALL + 0.15, ztop / 2 - 0.05))
+        cutter = bpy.context.active_object; cutter.scale = (x1 - x0, 1.2, ztop + 0.1)
+        bpy.ops.object.transform_apply(scale=True)
+        md = o.modifiers.new("cut", 'BOOLEAN'); md.operation = 'DIFFERENCE'; md.object = cutter; md.solver = 'EXACT'
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.modifier_apply(modifier=md.name)
+        bpy.data.objects.remove(cutter, do_unlink=True)
+
+def walnut_door(sx, label, kind='shut', lit=False, side=1):
+    """Approved GB-31 walnut panel door: warm walnut leaf with two moulded panels, frosted vision window, stainless
+    kick plate, lever handle + lock plate, big stainless hinges, dark frame. Shut: dark threshold + big amber lock
+    light, no spill. Open: leaf swung inward, lit tiled room beyond, warm spill on the floor. Sign above the frame."""
+    DX = unproj(sx, 262).x
+    opened = kind == 'open'
+    DW2, DH2 = 1.02, 1.76
+    FW = 0.085
+    FT = 0.045
+    FY = Y_WALL - 0.012
+    x0, x1 = DX - DW2 / 2, DX + DW2 / 2
+    cut_opening(x0 - 0.005, x1 + 0.005, DH2 + 0.005)
+    for s_, xx in ((-1, x0 - FW / 2), (1, x1 + FW / 2)):
+        box("nd_jamb", (xx, Y_WALL - 0.035, (DH2 + FW) / 2), (FW, 0.07, DH2 + FW), frame_m, bevel=0.006)
+        box("nd_jamb_lip", (xx - s_ * (FW / 2 - 0.008), Y_WALL - 0.071, (DH2 + FW) / 2), (0.012, 0.004, DH2 + FW), frame_l)
+        box("nd_reveal", (xx - s_ * (FW / 2 + 0.012) + s_ * 0.012, Y_WALL + 0.17, DH2 / 2), (0.024, 0.36, DH2), frame_m)
+    box("nd_head", (DX, Y_WALL - 0.035, DH2 + FW / 2), (DW2 + 2 * FW, 0.07, FW), frame_m, bevel=0.006)
+    box("nd_head_lip", (DX, Y_WALL - 0.071, DH2 + 0.008), (DW2 + 2 * FW, 0.004, 0.012), frame_l)
+    box("nd_reveal_top", (DX, Y_WALL + 0.17, DH2 - 0.012), (DW2, 0.36, 0.024), frame_m)
+    for xx in (x0 - FW / 2, x1 + FW / 2):
+        box("nd_plinth", (xx, Y_WALL - 0.042, 0.07), (FW + 0.025, 0.085, 0.14), frame_m, bevel=0.004)
+
+    before = set(bpy.data.objects)
+    lw = DW2 - 0.012; lh = DH2 - 0.008
+    lx0 = x0 + 0.006; lcx = lx0 + lw / 2
+    box("nd_leaf", (lcx, FY + FT / 2, lh / 2), (lw, FT, lh), wal, bevel=0.004)
+    def moulding(px0, px1, pz0, pz1, y, m, w=0.028, d=0.012):
+        cx = (px0 + px1) / 2; cz = (pz0 + pz1) / 2
+        box("nd_mould", (cx, y, pz0), (px1 - px0 + w, d, w), m, bevel=0.003)
+        box("nd_mould", (cx, y, pz1), (px1 - px0 + w, d, w), m, bevel=0.003)
+        box("nd_mould", (px0, y, cz), (w, d, pz1 - pz0 + w), m, bevel=0.003)
+        box("nd_mould", (px1, y, cz), (w, d, pz1 - pz0 + w), m, bevel=0.003)
+    fy = FY - 0.012
+    box("nd_panel_lo", (lcx, FY - 0.005, 0.72), (lw - 0.30, 0.012, 0.66), wal_panel, bevel=0.003)
+    moulding(lcx - (lw - 0.30) / 2, lcx + (lw - 0.30) / 2, 0.39, 1.05, fy, wal_edge)
+    vz0, vz1 = 1.20, 1.62
+    box("nd_panel_hi", (lcx, FY - 0.005, (vz0 + vz1) / 2), (lw - 0.30, 0.012, vz1 - vz0), wal_panel, bevel=0.003)
+    moulding(lcx - (lw - 0.30) / 2, lcx + (lw - 0.30) / 2, vz0, vz1, fy, wal_edge)
+    vw = lw - 0.44
+    box("nd_vision_frame", (lcx, FY - 0.006, (vz0 + vz1) / 2), (vw + 0.05, 0.014, vz1 - vz0 - 0.06), stainless_b, bevel=0.003)
+    box("nd_vision", (lcx, FY - 0.012, (vz0 + vz1) / 2), (vw, 0.006, vz1 - vz0 - 0.11), vision_open if opened else vision_shut)
+    box("nd_kick", (lcx, FY - 0.003, 0.15), (lw - 0.05, 0.006, 0.22), kick_m, bevel=0.002)
+    for sxx in (-1, 1):
+        for zz in (0.065, 0.235):
+            cyl("nd_kick_screw", (lcx + sxx * (lw / 2 - 0.055), FY - 0.007, zz), 0.006, 0.004, frame_m, verts=12, rot=(math.radians(90), 0, 0))
+    hx = lx0 + lw - 0.11
+    box("nd_backplate", (hx, FY - 0.004, 0.93), (0.052, 0.008, 0.20), stainless_b, bevel=0.004)
+    cyl("nd_rose", (hx, FY - 0.02, 0.985), 0.020, 0.03, stainless, verts=20, rot=(math.radians(90), 0, 0))
+    box("nd_lever", (hx - 0.065, FY - 0.04, 0.985), (0.15, 0.018, 0.02), stainless, bevel=0.006)
+    cyl("nd_lever_tip", (hx - 0.138, FY - 0.04, 0.985), 0.013, 0.02, stainless, verts=16, rot=(math.radians(90), 0, 0))
+    cyl("nd_escutcheon", (hx, FY - 0.007, 0.885), 0.016, 0.006, stainless, verts=20, rot=(math.radians(90), 0, 0))
+    box("nd_keyhole", (hx, FY - 0.011, 0.883), (0.005, 0.002, 0.014), frame_m)
+    # status light above the handle: big amber = locked / shut, green = open. Dark housing + halo ring so it reads at 1280x720.
+    box("nd_ind_case", (hx, FY - 0.006, 1.10), (0.075, 0.012, 0.085), frame_m, bevel=0.004)
+    box("nd_ind_rim", (hx, FY - 0.012, 1.10), (0.060, 0.004, 0.070), stainless_b)
+    box("nd_ind", (hx, FY - 0.015, 1.10), (0.046, 0.004, 0.056), lock_green if opened else lock_amber)
+    # hinge side (left): three big stainless knuckle hinges with visible leaves
+    for zz in (0.26, lh / 2, lh - 0.26):
+        cyl("nd_hinge", (lx0 + 0.004, FY - 0.016, zz), 0.024, 0.15, stainless, verts=16)
+        box("nd_hinge_leaf", (lx0 + 0.045, FY - 0.009, zz), (0.080, 0.006, 0.12), stainless, bevel=0.002)
+        box("nd_hinge_pin", (lx0 + 0.004, FY - 0.016, zz), (0.012, 0.004, 0.156), frame_l)
+
+    leaf_objs = [o for o in bpy.data.objects if o not in before]
+    if opened:
+        piv = bpy.data.objects.new("nd_pivot", None); sc.collection.objects.link(piv)
+        piv.location = (lx0, FY + FT, 0.0)
+        bpy.context.view_layer.update()
+        for o in leaf_objs:
+            o.parent = piv; o.matrix_parent_inverse = piv.matrix_world.inverted()
+        piv.rotation_euler = (0, 0, math.radians(72))
+
+    box("nd_thresh", (DX, Y_WALL + 0.02, 0.004), (DW2 + 2 * FW, 0.40, 0.008), thresh_dark if not opened else stainless_b)
+
+    # ---- room behind the doorway ----
+    yb0 = Y_WALL - 0.02; yb1 = Y_WALL + 1.55
+    box("hall_floor", (DX, (yb0 + yb1) / 2, -0.017), (DW2 + 0.1, yb1 - yb0, 0.04), hall_floor)
+    ny = int((yb1 - yb0) / 0.36)
+    for i in range(1, ny + 1):
+        yy = yb0 + i * 0.36
+        if yy < yb1 - 0.05: box("hall_joint", (DX, yy, 0.0035), (DW2, 0.012, 0.002), hall_joint)
+    for s_ in (-1, 1):
+        box("hall_joint_l", (DX + s_ * 0.17, (yb0 + yb1) / 2, 0.0035), (0.012, yb1 - yb0, 0.002), hall_joint)
+        box("hall_border", (DX + s_ * (DW2 / 2 - 0.05), (yb0 + yb1) / 2, 0.004), (0.05, yb1 - yb0, 0.002), hall_border)
+    for s_ in (-1, 1):
+        box("hall_side", (DX + s_ * (DW2 / 2 + 0.05), (yb0 + yb1) / 2, 1.2), (0.10, yb1 - yb0, 2.4), hall_wall)
+        box("hall_dado", (DX + s_ * (DW2 / 2 + 0.0), (yb0 + yb1) / 2, 0.30), (0.012, yb1 - yb0, 0.60), hall_wall_low)
+    box("hall_ceil", (DX, (yb0 + yb1) / 2, 2.0), (DW2 + 0.2, yb1 - yb0, 0.04), hall_ceil)
+    box("hall_end", (DX, yb1 + 0.05, 1.2), (DW2 + 0.2, 0.10, 2.4), hall_wall)
+    box("hall_end_dado", (DX, yb1 - 0.006, 0.30), (DW2, 0.012, 0.60), hall_wall_low)
+    box("hall_end_skirt", (DX, yb1 - 0.008, 0.04), (DW2, 0.016, 0.08), frame_m)
+    BX_ = DX + 0.12
+    box("hall_bench_seat", (BX_, yb1 - 0.22, 0.40), (0.66, 0.36, 0.045), hall_bench, bevel=0.008)
+    box("hall_bench_edge", (BX_, yb1 - 0.395, 0.40), (0.66, 0.012, 0.05), wal_edge, bevel=0.003)
+    for s_ in (-1, 1):
+        box("hall_bench_leg", (BX_ + s_ * 0.27, yb1 - 0.22, 0.19), (0.04, 0.30, 0.38), frame_m, bevel=0.004)
+    box("hall_bench_rail", (BX_, yb1 - 0.22, 0.12), (0.56, 0.025, 0.025), frame_m)
+    box("hall_bench_glow", (BX_, yb1 - 0.402, 0.368), (0.60, 0.004, 0.008), hall_bench_glow)
+    if opened:
+        light('AREA', (DX, yb1 - 0.5, 1.9), 16.0, (1.0, 0.86, 0.68), size=0.5, size_y=0.6, aim=(DX, yb1 - 0.3, 0.6))
+        light('POINT', (DX, yb0 + 0.6, 1.5), 5.0, (1.0, 0.86, 0.68), size=0.3)
+        light('SPOT', (DX, Y_WALL + 0.25, 1.4), 45.0, (1.0, 0.82, 0.60), size=0.4, aim=(DX, Y_WALL - 0.85, 0.0), spot=70, blend=0.9)
+
+    if label:
+        sz = DH2 + FW + 0.13
+        lw_ = max(0.70, 0.080 * len(label) + 0.20)
+        box("nd_sign_rim", (DX, Y_WALL - 0.018, sz), (lw_ + 0.03, 0.024, 0.215), sign_rim, bevel=0.004)
+        box("nd_sign", (DX, Y_WALL - 0.030, sz), (lw_, 0.02, 0.19), sign_plaque, bevel=0.004)
+        text("nd_label", label, (DX, Y_WALL - 0.043, sz), 0.125, sign_text, font=FONT_B, spacing=1.18)
+        box("nd_sign_lamp", (DX, Y_WALL - 0.07, sz + 0.125), (lw_ * 0.6, 0.025, 0.018), frame_m)
+    return DX
+
 # ======================= rooms =======================
 ANCH = {}
 def anchor(name, x, y, z=0.0):
@@ -470,7 +647,7 @@ def anchor(name, x, y, z=0.0):
 if ROOM == "landing":
     shell_room()
     side_wall(-1, frosted=False); side_wall(1)
-    light_slits(((-40, 250), (420, 820), (1000, 1320)))
+    light_slits(((-40, 250), (420, 820)))   # GB-31: no slit over the CALENDAR HALL sign
     # west: the stairs up to Floor 1 (Noor comes down them): a straight flight climbing toward the back-west wall between
     # two solid concrete side walls, slim anodized handrail, a cool light strip at the top.
     SX = unproj(150, 262).x
@@ -499,7 +676,7 @@ if ROOM == "landing":
     box("st_top_wall", (SX, y_back + 0.08, 1.9), (SW_ + 0.5, 0.16, 3.8), wall_low)
     box("st_top_light", (SX, y_back - 0.01, N_ST * RISE + 1.05), (SW_ - 0.1, 0.02, 0.05), ceil_strip)
     # east door to Calendar Hall
-    wall_door(1130, "CALENDAR HALL", 'shut')
+    walnut_door(1130, "CALENDAR HALL", 'shut')
     # the August wall calendar: a hanging paper month sheet with a square day grid, the month AUGUST across the top
     KX = unproj(470, 262).x
     box("cal_board", (KX, Y_WALL - 0.03, 1.50), (1.02, 0.04, 1.20), anod, bevel=0.008)
@@ -514,7 +691,7 @@ if ROOM == "landing":
             box("cal_cell", (xx, Y_WALL - 0.057, zz), (0.112, 0.003, 0.112), paper_d if day != 14 else mat("cal_today", (226, 160, 112), 0.7))
             text("cal_day", str(day), (xx, Y_WALL - 0.06, zz), 0.062, mat("cal_ink", (40, 44, 48), 0.8), font=FONT_M)
     wall_clock(800)
-    planter(unproj(985, 318).x, Y_WALL - 0.45, 1.0, seed=5)
+    planter(unproj(905, 318).x, Y_WALL - 0.45, 1.0, seed=5)   # GB-31: moved left, clear of the CALENDAR HALL door
     base_lights()
     light("AREA", (SX, Y_WALL - 1.6, 2.6), 26.0, (0.78, 0.90, 0.94), size=1.4, size_y=2.0, aim=(SX, Y_WALL - 1.5, 0.6))
     anchor("calendar", KX, Y_WALL - 0.05, 0.9)
@@ -526,8 +703,8 @@ elif ROOM == "calendar":
     NOBLOCK = STATE in ("busynb", "freenb")
     shell_room()
     side_wall(-1); side_wall(1)
-    DX = wall_door(1062, "LOG ROOM", 'open' if FREE else 'shut', lit=FREE)   # GB-27: shut while the slot is BUSY
-    wall_door(150, None, 'shut')
+    DX = walnut_door(1062, "LOG ROOM", 'open' if FREE else 'shut', lit=FREE)   # GB-27: shut while the slot is BUSY
+    walnut_door(150, None, 'shut')
     wall_clock(470)
     # schedule board: bigger tiles with a slim header strip and day columns, readable at game scale
     BX = unproj(760, 262).x; CZ = 1.62
@@ -606,10 +783,10 @@ elif ROOM == "log":
     CALM = STATE in ("calm", "clockcalm")
     shell_room(tracks=False)
     side_wall(-1); side_wall(1)
-    wall_door(150, None, 'shut')
-    DX = wall_door(1130, "STANDUP", 'open' if CALM else 'shut', lit=CALM)
+    walnut_door(150, None, 'shut')
+    DX = walnut_door(1130, "STANDUP", 'open' if CALM else 'shut', lit=CALM)
     wall_clock(640)
-    light_slits(((-40, 300), (900, 1320)))
+    light_slits(((-40, 300), (900, 1010), (1250, 1320)))   # GB-31: no slit over the STANDUP sign
     # low shelving of bound logs along the back wall, left and right of the clock
     for (a, b) in ((250, 520), (770, 1010)):
         x0, x1 = unproj(a, 262).x, unproj(b, 262).x
@@ -674,7 +851,7 @@ elif ROOM == "standup":
     NOCHAIRS = STATE in ("chairsnone", "chair")
     shell_room(tracks=False)
     side_wall(-1); side_wall(1)
-    wall_door(120, None, 'shut')
+    walnut_door(120, None, 'shut')
     wall_clock(470)
     light_slits(((230, 400), (600, 760), (820, 1000)))
     # agenda board on the wall, east

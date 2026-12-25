@@ -508,9 +508,9 @@ export class B1Room {
     const free = this.blockFree();
     const k = free ? Math.min(1, this.slide) : 0;
     if (!this.gateBusy) {
-      const st = { fontFamily: 'IBM Plex Mono', fontSize: '11px', color: '#ffd2a0', letterSpacing: 2 } as Phaser.Types.GameObjects.Text.TextStyle;
+      const st = { fontFamily: 'IBM Plex Mono', fontSize: '13px', fontStyle: 'bold', color: '#ffc27a', letterSpacing: 2, backgroundColor: 'rgba(6,10,14,0.82)', padding: { x: 6, y: 2 }, stroke: '#05080b', strokeThickness: 2 } as Phaser.Types.GameObjects.Text.TextStyle;
       this.gateBusy = s.add.text(0, 0, 'BUSY', st).setOrigin(0.5).setDepth(-895);
-      this.gateFree = s.add.text(0, 0, 'FREE', { ...st, color: '#9feee2' }).setOrigin(0.5).setDepth(-895);
+      this.gateFree = s.add.text(0, 0, 'FREE', { ...st, color: '#a8fff2' }).setOrigin(0.5).setDepth(-895);
       s.objs.push(this.gateBusy, this.gateFree);
     }
     const tb = this.gateBusy!, tf = this.gateFree!;
@@ -669,7 +669,7 @@ export class B1Room {
     const s = this.s;
     let t = this.sweepTexts[this.sweepTextN];
     if (!t || !t.active) {
-      t = s.add.text(0, 0, str, { fontFamily: 'IBM Plex Mono', fontSize: '11px', color: '#ffd9a0' }).setOrigin(0.5).setDepth(-895);
+      t = s.add.text(0, 0, str, { fontFamily: 'IBM Plex Mono', fontSize: '13px', fontStyle: 'bold', color: '#ffc27a', backgroundColor: 'rgba(6,10,14,0.82)', padding: { x: 5, y: 2 }, stroke: '#05080b', strokeThickness: 2 }).setOrigin(0.5).setDepth(-895);
       s.objs.push(t); this.sweepTexts[this.sweepTextN] = t;
     }
     this.sweepTextN++;
@@ -693,7 +693,7 @@ export class B1Room {
   private drawSlowFx(on: boolean) {
     const s = this.s;
     if (!this.slowFx) { this.slowFx = s.add.graphics().setDepth(3002); s.objs.push(this.slowFx);
-      this.slowTag = s.add.text(0, 0, 'LATE', { fontFamily: '"Barlow Condensed", "Arial Narrow", sans-serif', fontSize: '13px', fontStyle: '800', color: '#ffc890', letterSpacing: 2 } as Phaser.Types.GameObjects.Text.TextStyle).setOrigin(0.5).setDepth(3002); s.objs.push(this.slowTag); }
+      this.slowTag = s.add.text(0, 0, 'LATE', { fontFamily: '"Barlow Condensed", "Arial Narrow", sans-serif', fontSize: '16px', fontStyle: '800', color: '#ffb347', letterSpacing: 2, backgroundColor: 'rgba(6,10,14,0.84)', padding: { x: 7, y: 2 }, stroke: '#05080b', strokeThickness: 3 } as Phaser.Types.GameObjects.Text.TextStyle).setOrigin(0.5).setDepth(3002); s.objs.push(this.slowTag); }
     const g = this.slowFx; g.clear();
     this.slowShown = on;
     if (!on) { this.slowTag!.setVisible(false); if (this.slowTinted) { s.noor.clearTint(); this.slowTinted = false; } return; }
@@ -933,12 +933,29 @@ export class B1Room {
     this.revealRunning = true; s.busy = true;
     const veil = s.add.rectangle(640, 360, 1280, 720, 0x04080c, 0).setDepth(3500); s.objs.push(veil);
     s.tweens.add({ targets: veil, alpha: 0.62, duration: 1600, ease: 'Sine.easeInOut' });
-    const claim = s.add.text(608, 392, 'CLAIM #4471 — DENIED', { fontFamily: '"Barlow Condensed", "Arial Narrow", sans-serif', fontSize: '22px', fontStyle: '800', color: '#f0e6d2', letterSpacing: 2 } as Phaser.Types.GameObjects.Text.TextStyle).setOrigin(0.5).setDepth(3600).setAlpha(0);
-    const stamp = s.add.text(608, 416, 'LOGGED  AUG 02 · 09:12', { fontFamily: 'IBM Plex Mono', fontSize: '13px', color: '#e8b080' }).setOrigin(0.5).setDepth(3600).setAlpha(0);
-    s.objs.push(claim, stamp);
-    s.tweens.add({ targets: [claim, stamp], alpha: 1, duration: 700, delay: 900 });
+    // GB-31: readable over the bright table and the book glow: one dark translucent plate with padding behind both lines,
+    // near-white main line, saturated amber date line, dark stroke + shadow, slightly larger.
+    const claim = s.add.text(608, 388, 'CLAIM #4471 — DENIED', { fontFamily: '"Barlow Condensed", "Arial Narrow", sans-serif', fontSize: '26px', fontStyle: '800', color: '#fbf7ee', letterSpacing: 2, stroke: '#05080b', strokeThickness: 4 } as Phaser.Types.GameObjects.Text.TextStyle).setOrigin(0.5).setDepth(3601).setAlpha(0);
+    const stamp = s.add.text(608, 416, 'LOGGED  AUG 02 · 09:12', { fontFamily: 'IBM Plex Mono', fontSize: '15px', fontStyle: 'bold', color: '#ffb347', stroke: '#05080b', strokeThickness: 3 }).setOrigin(0.5).setDepth(3601).setAlpha(0);
+    claim.setShadow(0, 2, '#000000', 6, false, true); stamp.setShadow(0, 2, '#000000', 5, false, true);
+    const plateW = Math.max(claim.width, stamp.width) + 36;
+    const plate = s.add.graphics().setDepth(3600).setAlpha(0);
+    plate.fillStyle(0x000000, 0.35); plate.fillRoundedRect(608 - plateW / 2 + 3, 370 + 4, plateW, 64, 6);
+    plate.fillStyle(0x060a0e, 0.86); plate.fillRoundedRect(608 - plateW / 2, 370, plateW, 64, 6);
+    plate.lineStyle(1.5, 0xffb347, 0.55); plate.strokeRoundedRect(608 - plateW / 2, 370, plateW, 64, 6);
+    s.objs.push(plate, claim, stamp);
+    s.tweens.add({ targets: [claim, stamp, plate], alpha: 1, duration: 700, delay: 900 });
     s.time.delayedCall(2600, () => s.say('noor', 'Logged August second.', 1800, { box: true }));
-    const big = s.add.text(640, 250, '', { fontFamily: '"Barlow Condensed", "Arial Narrow", sans-serif', fontSize: '44px', fontStyle: '800', color: '#f4efe2', letterSpacing: 3 } as Phaser.Types.GameObjects.Text.TextStyle).setOrigin(0.5).setDepth(3600);
+    // GB-31: the big reveal line crosses the shelves and the Meeting Clock, so it gets the same dark plate
+    const bigPlate = s.add.graphics().setDepth(3599).setAlpha(0);
+    { const bw = 640, bh = 66;
+      bigPlate.fillStyle(0x000000, 0.35); bigPlate.fillRoundedRect(640 - bw / 2 + 3, 250 - bh / 2 + 4, bw, bh, 6);
+      bigPlate.fillStyle(0x060a0e, 0.86); bigPlate.fillRoundedRect(640 - bw / 2, 250 - bh / 2, bw, bh, 6);
+      bigPlate.lineStyle(1.5, 0xffb347, 0.45); bigPlate.strokeRoundedRect(640 - bw / 2, 250 - bh / 2, bw, bh, 6); }
+    s.objs.push(bigPlate);
+    s.time.delayedCall(4600, () => s.tweens.add({ targets: bigPlate, alpha: 1, duration: 400 }));
+    const big = s.add.text(640, 250, '', { fontFamily: '"Barlow Condensed", "Arial Narrow", sans-serif', fontSize: '44px', fontStyle: '800', color: '#fbf7ee', letterSpacing: 3, stroke: '#05080b', strokeThickness: 6 } as Phaser.Types.GameObjects.Text.TextStyle).setOrigin(0.5).setDepth(3600);
+    big.setShadow(0, 3, '#000000', 8, false, true);
     s.objs.push(big);
     const line = 'It was denied before the fire.';
     s.time.delayedCall(4600, () => {
@@ -952,7 +969,7 @@ export class B1Room {
       s.save.seen.push('b1_reveal'); writeSave(s.save);
       this.syncLogDoor();
       s.tweens.add({ targets: veil, alpha: 0, duration: 900, onComplete: () => veil.destroy() });
-      s.tweens.add({ targets: [claim, stamp, big], alpha: 0, duration: 900, delay: 600, onComplete: () => { claim.destroy(); stamp.destroy(); big.destroy(); } });
+      s.tweens.add({ targets: [claim, stamp, big, plate, bigPlate], alpha: 0, duration: 900, delay: 600, onComplete: () => { claim.destroy(); stamp.destroy(); big.destroy(); plate.destroy(); bigPlate.destroy(); } });
       s.say('fern', 'The Standup is through that door.', 2400, { box: true });
     });
   }

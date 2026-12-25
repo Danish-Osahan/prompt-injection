@@ -977,8 +977,12 @@ export class GameScene extends Phaser.Scene {
     this.time.delayedCall(n.ms, () => this.nextSub());
   }
   floorText(x: number, y: number, s: string, color = C.ink, size = 22, life = 2600) {
-    const t = this.add.text(x, y, s, { fontFamily: 'JetBrains Mono', fontSize: `${size}px`, fontStyle: 'bold', color, backgroundColor: 'rgba(4,12,18,0.6)', padding: { x: 10, y: 5 } }).setOrigin(0.5).setDepth(3500).setAlpha(0);
-    t.setShadow(0, 0, color, 9, true, true);
+    // GB-31: on B1 every floating world text gets a darker backing plate, near-white letters, a bigger size and a dark stroke
+    const b1 = isB1Room(this.room.id);
+    const t = b1
+      ? this.add.text(x, y, s, { fontFamily: 'JetBrains Mono', fontSize: `${Math.max(size + 3, 16)}px`, fontStyle: 'bold', color: '#fbf7ee', backgroundColor: 'rgba(6,10,14,0.86)', padding: { x: 12, y: 6 }, stroke: '#05080b', strokeThickness: 3 }).setOrigin(0.5).setDepth(3500).setAlpha(0)
+      : this.add.text(x, y, s, { fontFamily: 'JetBrains Mono', fontSize: `${size}px`, fontStyle: 'bold', color, backgroundColor: 'rgba(4,12,18,0.6)', padding: { x: 10, y: 5 } }).setOrigin(0.5).setDepth(3500).setAlpha(0);
+    if (b1) t.setShadow(0, 2, '#000000', 6, false, true); else t.setShadow(0, 0, color, 9, true, true);
     this.objs.push(t);
     this.tweens.add({ targets: t, alpha: 1, duration: 200 });
     if (life > 0) this.time.delayedCall(life, () => this.tweens.add({ targets: t, alpha: 0, duration: 300, onComplete: () => t.destroy() }));
