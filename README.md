@@ -2,6 +2,28 @@
 
 A narrative action game built with Phaser 4 + TypeScript + Vite. Art is rendered in Blender from Python scripts (`art/tools/`).
 
+## Screenshots
+
+> **In development.** Prompt Injection is still being built, so scenes, art and UI may change.
+
+![Boss fight against the Draft](docs/screenshots/boss-fight.gif)
+*Boss fight against the Draft: Noor dodges its attacks and strikes back.*
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/01-title-screen.png" alt="Title screen"><br><sub>Title screen</sub></td>
+    <td width="50%"><img src="docs/screenshots/02-story-fern.png" alt="Fern talks to Noor in the office"><br><sub>Story beat: Fern tells Noor, "That send wasn't yours."</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/03-story-words.png" alt="Words floating around Noor"><br><sub>Words drift around Noor in the office during the opening story</sub></td>
+    <td width="50%"><img src="docs/screenshots/04-hub-mirror.png" alt="The hub, with a mirror and the void"><br><sub>The hub: Noor between the mirror world above and the void below</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/05-archive.png" alt="The Archive"><br><sub>The Archive, with its keeper at the desk and a book-carrying machine</sub></td>
+    <td width="50%"><img src="docs/screenshots/06-boss-draft.png" alt="Boss fight against the Draft"><br><sub>Boss fight: caught inside the Draft's Rephrase ring</sub></td>
+  </tr>
+</table>
+
 ## Play it on a Mac
 You need [Node.js](https://nodejs.org) 20 or newer (`brew install node` works) and git (comes with Xcode Command Line Tools: `xcode-select --install`).
 
